@@ -17,7 +17,7 @@ const PERIODS = [[0, 'Sempre'], [1, 'Oggi'], [7, 'Ultimi 7 giorni'], [30, 'Ultim
 // filtered: la sezione usa i filtri; local: disponibile solo nel programma
 const VIEWS = [
   { id: 'panoramica', label: 'Panoramica', draw: overview, filtered: true },
-  { id: 'compagni', label: 'Compagni', draw: mates, filtered: true },
+  { id: 'teammates', label: 'Teammates', draw: mates, filtered: true },
   { id: 'specialita', label: 'Specialità', draw: specialties, filtered: true },
   { id: 'partite', label: 'Partite', draw: matchList, filtered: true },
   { id: 'controlli', label: 'Controlli', draw: checks, local: true },

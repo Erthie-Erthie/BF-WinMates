@@ -12,11 +12,11 @@ const COLUMNS = [
   { label: 'Migliore', value: (row) => format.whole(row.best) },
 ];
 
-export function specialties({ matches, filters }) {
+export function specialties({ matches, allMatches, filters }) {
   const name = filters.player;
   const mine = gamesOf(name, matches);
   const together = mine.map(({ match }) => match);
-  const frequent = frequentTeammates(name, matches);
+  const frequent = frequentTeammates(name, matches, allMatches);
 
   return el('div', { class: 'stack' },
     el('p', { class: 'note' }, 'Quante volte il gioco ha assegnato ogni specialità e con quali valori: per esempio '
@@ -24,7 +24,7 @@ export function specialties({ matches, filters }) {
     el('div', { class: 'grid' },
       playerCard(name, mine, 'partite'),
       frequent.map((mate) => playerCard(mate.name, gamesOf(mate.name, together), 'partite insieme'))),
-    el('p', { class: 'note' }, `Compaiono i compagni con almeno ${FREQUENT_MATCHES} partite insieme a ${name} nel periodo scelto.`));
+    el('p', { class: 'note' }, `Compaiono i compagni con almeno ${FREQUENT_MATCHES} partite insieme a ${name} in totale.`));
 }
 
 function playerCard(name, games, unit) {

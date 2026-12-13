@@ -109,7 +109,7 @@ const weightedWinRate = (games, overall) => weightedAverage(
   overall,
 );
 
-const byWinRate = (a, b) => b.weightedWinRate - a.weightedWinRate || b.matches - a.matches
+export const byWinRate = (a, b) => b.weightedWinRate - a.weightedWinRate || b.matches - a.matches
   || a.placement - b.placement;
 
 // Come va "name" con ogni compagno: risultati insieme e medie di entrambi
@@ -132,11 +132,13 @@ export function teammates(name, matches) {
   }).sort(byWinRate);
 }
 
-// I compagni abituali, dal più frequente: esclude chi ha solo riempito la squadra
+// I compagni abituali, dal più frequente: esclude chi ha solo riempito la squadra.
+// Il minimo si conta su tutte le partite, le statistiche solo su quelle del periodo scelto.
 export const FREQUENT_MATCHES = 5;
-export function frequentTeammates(name, matches) {
-  return teammates(name, matches)
-    .filter((mate) => mate.matches >= FREQUENT_MATCHES)
+export function frequentTeammates(name, matches, allMatches = matches) {
+  const frequent = new Set(teammates(name, allMatches)
+    .filter((mate) => mate.matches >= FREQUENT_MATCHES).map((mate) => mate.name));
+  return teammates(name, matches).filter((mate) => frequent.has(mate.name))
     .sort((a, b) => b.matches - a.matches);
 }
 

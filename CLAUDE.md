@@ -71,7 +71,8 @@ Tema chiaro/scuro: colori in `docs/style.css` con `light-dark()`, scelta in `doc
 
 ## Decisioni e fatti verificati
 
-- **Compagni pesati sulle partite** (chiesto dall'utente): media bayesiana in `stats.js`,
+- **Scheda Teammates** (nome scelto dall'utente, non "Compagni"): solo chi ha almeno 5 partite insieme in totale,
+  anche nelle squadre. Valori pesati sulle partite: media bayesiana in `stats.js`,
   `(somma + 10 × media generale) / (partite + 10)`. Media generale = vittorie dell'utente nel
   periodo, oppure punteggio medio di tutti i compagni. Il peso 10 (`PRIOR_MATCHES`) è una scelta
   di Claude. Classifiche e ordinamento usano i valori pesati; le tabelle mostrano anche i reali.
@@ -87,7 +88,7 @@ Tema chiaro/scuro: colori in `docs/style.css` con `light-dark()`, scelta in `doc
   Nel foglio una partita già scritta da un altro PC con un altro id viene riconosciuta: si adotta
   quell'id e le correzioni del foglio.
 - **Nickname corretti a mano** (Controlli): restano nella tabella `renames` e valgono anche per le letture
-  future. L'elenco mostra solo i compagni con almeno 5 partite (`frequentTeammates`), su richiesta
+  future. Anche qui solo i compagni con almeno 5 partite (`frequentTeammates`), su richiesta
   dell'utente: chi ha solo riempito la squadra non interessa.
 - **Specialità**: scheda a parte, per il giocatore e i compagni con almeno 5 partite insieme. I valori
   esistono solo per le partite in cui il gioco ha assegnato quella specialità.

@@ -3,7 +3,9 @@
 import { horizontalBars } from '../charts.js';
 import { card, el, table } from '../dom.js';
 import * as format from '../format.js';
-import { gamesOf, PRIOR_MATCHES, squads, summarize, teammates } from '../stats.js';
+import {
+  byWinRate, FREQUENT_MATCHES, frequentTeammates, gamesOf, PRIOR_MATCHES, squads, summarize,
+} from '../stats.js';
 
 const CHART_ROWS = 12;
 
@@ -15,25 +17,30 @@ const RESULTS = [
   { label: 'Pos. media', value: (row) => format.decimal(row.placement) },
 ];
 
-export function mates({ matches, filters }) {
+export function mates({ matches, allMatches, filters }) {
   const name = filters.player;
-  const others = teammates(name, matches);
-  if (!others.length) return el('p', { class: 'empty' }, 'Nessun compagno in questo periodo.');
+  const others = frequentTeammates(name, matches, allMatches).sort(byWinRate);
+  if (!others.length) {
+    return el('p', { class: 'empty' },
+      `In questo periodo non ci sono teammates con almeno ${FREQUENT_MATCHES} partite insieme a ${name} in totale.`);
+  }
+  const names = new Set(others.map((mate) => mate.name));
+  const regularSquads = squads(name, matches).filter((squad) => squad.others.every((other) => names.has(other)));
   const me = { name, ...summarize(gamesOf(name, matches)) };
   me.killsOfPlayer = me.kills;
 
   return el('div', { class: 'stack' },
     el('p', { class: 'note' }, 'I valori pesati tengono conto delle partite giocate insieme: con poche '
       + `partite restano vicini alla media generale, con ${PRIOR_MATCHES} il risultato reale conta per metà, `
-      + 'poi sempre di più.'),
+      + `poi sempre di più. Compaiono solo i teammates con almeno ${FREQUENT_MATCHES} partite insieme in totale.`),
     el('div', { class: 'grid' },
-      ranking('Vittorie insieme', `Percentuale pesata di vittorie di ${name} con ogni compagno. `
+      ranking('Vittorie insieme', `Percentuale pesata di vittorie di ${name} con ogni teammate. `
         + `Media generale: ${format.percent(me.winRate)}. Fra parentesi le partite insieme`,
       others, { weighted: 'weightedWinRate', real: 'winRate', show: format.percent, max: 1 }),
-      ranking('Punteggio dei compagni', 'Punteggio medio pesato nelle partite insieme',
+      ranking('Punteggio dei teammates', 'Punteggio medio pesato nelle partite insieme',
         [...others].sort((a, b) => b.weightedScore - a.weightedScore),
         { weighted: 'weightedScore', real: 'score', show: format.whole })),
-    card('Tutti i compagni', `La prima riga è ${name}. Medie reali, tranne le colonne pesate.`, table([
+    card('Teammates abituali', `La prima riga è ${name}. Medie reali, tranne le colonne pesate.`, table([
       { label: 'Giocatore', text: true, value: (row) => row.name },
       ...RESULTS,
       { label: 'Punteggio', value: (row) => format.whole(row.score) },
@@ -44,12 +51,12 @@ export function mates({ matches, filters }) {
       { label: 'K/D', value: (row) => format.ratio(row.killDeath) },
       { label: `Kill di ${name} insieme`, value: (row) => format.decimal(row.killsOfPlayer) },
     ], [me, ...others])),
-    card('Squadre', 'Risultati con la stessa formazione, in ordine di vittorie pesate', table([
+    card('Squadre', 'Risultati con la stessa formazione, in ordine di vittorie pesate. Solo squadre di teammates abituali', table([
       { label: `${name} con`, text: true, value: (row) => row.others.join(', ') || 'nessuno' },
       ...RESULTS,
       { label: 'Kill squadra', value: (row) => format.decimal(row.squadKills) },
       { label: 'Danni squadra', value: (row) => format.whole(row.squadDamage) },
-    ], squads(name, matches))));
+    ], regularSquads)));
 }
 
 function ranking(title, note, rows, { weighted, real, show, max }) {
