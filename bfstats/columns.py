@@ -1,0 +1,87 @@
+"""Lo schema dei dati: una partita è un dizionario con queste chiavi.
+
+È l'unica definizione dei campi: database, controlli, foglio Google e
+interfaccia web la usano tutti, quindi per aggiungere un dato basta
+aggiungere qui la colonna (e leggerla in reading/reader.py).
+"""
+from dataclasses import dataclass
+
+SQUAD_SIZE = {"Quad": 4, "Duo": 2}
+MAX_PLAYERS = 4
+CONFIRMED = "Sì"
+
+
+@dataclass(frozen=True)
+class Column:
+    key: str
+    label: str
+    kind: str                # "text" o "number"
+    editable: bool = True
+
+
+_MATCH_START = [
+    Column("id", "ID", "text", editable=False),
+    Column("date", "Data", "text"),
+    Column("time", "Ora", "text"),
+    Column("mode", "Modalità", "text"),
+    Column("map", "Mappa", "text"),
+    Column("duration", "Durata", "text"),
+    Column("placement", "Posizione", "number"),
+    Column("squad_kills", "Kill squadra", "number"),
+    Column("squad_damage", "Danni squadra", "number"),
+]
+PLAYER_FIELDS = [
+    Column("name", "", "text"),
+    Column("level", "livello", "number"),
+    Column("score", "punteggio", "number"),
+    Column("kills", "kill", "number"),
+    Column("deaths", "morti", "number"),
+    Column("assists", "assist", "number"),
+    Column("highlight", "specialità", "text"),
+    Column("highlight_value", "specialità n.", "number"),
+]
+_MATCH_END = [
+    Column("confirmed", "Confermata", "text"),
+    Column("check", "Verifica", "text", editable=False),
+    Column("file", "File", "text", editable=False),
+]
+
+
+def player_key(slot, field):
+    """Il giocatore 1 sei tu, dal 2 in poi i compagni."""
+    return f"p{slot}_{field}"
+
+
+def _player_columns(slot):
+    who = "Io" if slot == 1 else f"Compagno {slot - 1}"
+    return [
+        Column(player_key(slot, field.key), f"{who} {field.label}".strip(), field.kind)
+        for field in PLAYER_FIELDS
+    ]
+
+
+COLUMNS = (
+    _MATCH_START
+    + [column for slot in range(1, MAX_PLAYERS + 1) for column in _player_columns(slot)]
+    + _MATCH_END
+)
+# Dati della squadra che si leggono dallo screenshot
+MATCH_FIELDS = ["mode", "map", "duration", "placement", "squad_kills", "squad_damage"]
+BY_KEY = {column.key: column for column in COLUMNS}
+EDITABLE = [column for column in COLUMNS if column.editable]
+NAME_KEYS = [player_key(slot, "name") for slot in range(1, MAX_PLAYERS + 1)]
+
+
+def parse_value(key, value):
+    """Converte un valore digitato a mano. Vuoto -> None, numero errato -> ValueError."""
+    text = "" if value is None else str(value).strip()
+    if not text:
+        return None
+    if BY_KEY[key].kind == "number":
+        return int(text.replace(".", "").replace(",", ""))
+    return text
+
+
+def slots_used(match):
+    """Quanti giocatori ci si aspetta: dipende dalla modalità."""
+    return SQUAD_SIZE.get(match.get("mode"), MAX_PLAYERS)

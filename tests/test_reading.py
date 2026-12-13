@@ -1,0 +1,90 @@
+"""Lettura degli screenshot verificati a mano (saltata se non ci sono)."""
+import tempfile
+import unittest
+from pathlib import Path
+
+from PIL import Image
+
+from bfstats.columns import NAME_KEYS
+from bfstats.names import skeleton
+from bfstats.reading import layout
+from bfstats.reading.reader import NotAMatchScreenshot, read_match
+from tests.local_data import load_verified
+
+VERIFIED = load_verified()
+
+
+def is_21_9(path):
+    with Image.open(path) as image:
+        return image.width > image.height * 2
+
+
+ORIGINAL_21_9 = [entry for entry in VERIFIED if is_21_9(entry[0])]
+
+
+def to_16_9(image, height):
+    """Simula altre risoluzioni 16:9: centro invariato, testata e durata spostate verso i bordi."""
+    old_width, old_height = image.size
+    new_width = old_height * 16 // 9
+    cut = (old_width - new_width) // 2
+    result = image.crop((cut, 0, cut + new_width, old_height))
+    for region, shift in ((layout.HEADER, 0), (layout.MATCH_TIME, new_width - old_width)):
+        left, top, right, bottom = region.to_pixels(old_width, old_height)
+        result.paste(image.crop((left, top, right, bottom)), (left + shift, top))
+    return result.resize((height * 16 // 9, height), Image.LANCZOS)
+
+
+@unittest.skipUnless(VERIFIED, "nessuno screenshot verificato su questo PC")
+class ReadingTest(unittest.TestCase):
+    def assert_same(self, got, expected):
+        """I nick si confrontano a meno delle lettere che l'OCR non distingue."""
+        for key, value in expected.items():
+            if key in NAME_KEYS:
+                if key != NAME_KEYS[0]:     # il proprio nick è corretto da NameBook
+                    self.assertEqual(skeleton(got[key]), skeleton(value), key)
+            else:
+                self.assertEqual(got[key], value, key)
+
+    def test_original_screenshots(self):
+        for path, expected, _ in VERIFIED:
+            with self.subTest(path.name):
+                self.assert_same(read_match(path), expected)
+
+    def test_simulated_16_9(self):
+        for height in (1440, 1080):
+            for path, expected, _ in ORIGINAL_21_9:
+                with self.subTest(path.name, height=height), tempfile.TemporaryDirectory() as folder:
+                    target = Path(folder) / "16-9.png"
+                    with Image.open(path) as image:
+                        to_16_9(image.convert("RGB"), height).save(target)
+                    got = read_match(target)
+                    numbers = {k: v for k, v in expected.items() if isinstance(v, int)}
+                    self.assertEqual({k: got.get(k) for k in numbers}, numbers)
+                    self.assertEqual(got["mode"], expected["mode"])
+                    self.assertEqual(got["duration"], expected["duration"])
+
+    def test_simulated_duo(self):
+        """Due schede centrate, come ci si aspetta nelle partite Duo."""
+        path, expected, order = VERIFIED[0]
+        with Image.open(path) as source, tempfile.TemporaryDirectory() as folder:
+            image = source.convert("RGB")
+            card = (layout.REF_WIDTH // 2 - layout.CARD_PITCH // 2, 790,
+                    layout.REF_WIDTH // 2 + layout.CARD_PITCH // 2, 1210)
+            quad, duo = layout.card_offsets(4), layout.card_offsets(2)
+            cards = [image.crop((card[0] + dx, card[1], card[2] + dx, card[3])) for dx in quad[2:]]
+            image.paste((10, 14, 16), (0, card[1], image.width, card[3]))
+            for content, dx in zip(cards, duo):
+                image.paste(content, (card[0] + dx, card[1]))
+            target = Path(folder) / "duo.png"
+            image.save(target)
+            got = read_match(target)
+        for slot, original in zip((1, 2), sorted(order[2:])):
+            self.assertEqual(got[f"p{slot}_score"], expected[f"p{original}_score"])
+        self.assertNotIn("p3_score", got)
+
+    def test_other_images_are_rejected(self):
+        with tempfile.TemporaryDirectory() as folder:
+            target = Path(folder) / "altro.png"
+            Image.new("RGB", (1920, 1080), (40, 60, 80)).save(target)
+            with self.assertRaises(NotAMatchScreenshot):
+                read_match(target)

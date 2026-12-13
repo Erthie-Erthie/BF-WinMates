@@ -1,0 +1,56 @@
+"""Nickname: rimedia alle lettere che l'OCR non può distinguere (I, l, 1, O, 0, _)."""
+from difflib import SequenceMatcher
+
+from .columns import MAX_PLAYERS, NAME_KEYS, PLAYER_FIELDS, player_key
+
+_LOOKALIKES = str.maketrans({"l": "1", "i": "1", "|": "1", "o": "0", "_": " "})
+MIN_SIMILARITY = 0.6
+
+
+def skeleton(name):
+    """Forma ridotta: due letture diverse dello stesso nick danno lo stesso risultato."""
+    return " ".join(name.lower().translate(_LOOKALIKES).split())
+
+
+class NameBook:
+    """Riporta ogni nick letto alla grafia già usata nelle partite salvate."""
+
+    def __init__(self, matches, my_name=""):
+        self._my_name = my_name
+        self._known = {
+            skeleton(match[key]): match[key]
+            for match in matches for key in NAME_KEYS if match.get(key)
+        }
+
+    def apply(self, match):
+        for key in NAME_KEYS:
+            name = match.get(key)
+            if name:
+                match[key] = self._known.setdefault(skeleton(name), name)
+        # La scheda 1 è quella con l'etichetta YOU: basta una forte somiglianza.
+        read_name = match.get(NAME_KEYS[0]) or ""
+        if self._my_name and _similarity(read_name, self._my_name) >= MIN_SIMILARITY:
+            match[NAME_KEYS[0]] = self._my_name
+        _put_first(match, self._my_name)
+
+
+def _put_first(match, my_name):
+    """Negli screenshot fatti dai compagni il giocatore 1 è un altro: li scambia."""
+    slot = next((s for s in range(2, MAX_PLAYERS + 1)
+                 if my_name and match.get(player_key(s, "name")) == my_name), None)
+    if slot and match.get(NAME_KEYS[0]) != my_name:
+        for field in PLAYER_FIELDS:
+            mine, other = player_key(slot, field.key), player_key(1, field.key)
+            match[mine], match[other] = match.get(other), match.get(mine)
+
+
+def _similarity(first, second):
+    return SequenceMatcher(None, skeleton(first), skeleton(second)).ratio()
+
+
+def rename(match, old, new):
+    """Corregge un nick nella partita. Restituisce True se è cambiato qualcosa."""
+    keys = [key for key in NAME_KEYS if match.get(key) == old]
+    for key in keys:
+        match[key] = new
+    return bool(keys)

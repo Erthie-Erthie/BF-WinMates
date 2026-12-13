@@ -1,0 +1,11 @@
+# Dati personali: mai nel repository
+data/
+tests/local/
+Battlefield*_6/
+
+# Segna il PC su cui si modifica il programma (vedi bfstats/updates.py)
+.dev
+
+.venv/
+__pycache__/
+*.pyc

@@ -1,0 +1,118 @@
+# Battlefield Stats: informazioni per Claude
+
+Questo file lo mantiene Claude: aggiornalo quando cambiano struttura, decisioni o stato.
+Con l'utente si parla in italiano. Il repository è **pubblico**: non scrivere qui (né in
+altri file pubblicati) ID, token, link del foglio o nickname dei compagni. Stanno in
+`data/config.json` e `tests/local/`, che restano solo sul PC.
+
+## Cosa vuole l'utente
+
+- Programma **leggero e gratuito**: niente librerie pesanti, niente servizi a pagamento.
+- Screenshot REDSEC letti da una cartella a scelta, 21:9 e 16:9. Quad e Duo sempre separati.
+- Un solo foglio Google, una riga per partita, con i giocatori e le loro statistiche nelle colonne.
+- Correzioni soprattutto nell'interfaccia, a volte nel foglio.
+- Avvio da un'icona: niente `.bat` da usare ogni volta né terminale aperto.
+- "Vittoria" = 1° posto; interessa anche la top 3. Dell'orario basta l'ora.
+- Un nickname cambiato conta come un altro giocatore.
+- Grafici con la **media giornaliera**, non partita per partita. In evidenza la partita migliore
+  di oggi, della settimana in corso (lunedì-domenica) e di sempre. "Migliore" = punteggio più
+  alto (criterio scelto da Claude, l'utente può cambiarlo).
+- Importazione all'avvio e con un pulsante. Pagina condivisibile con gli amici.
+- Codice: DRY, YAGNI, KISS, SOLID; moduli con una sola responsabilità.
+
+## Comandi
+
+```
+installa.bat                                   una volta sola: crea .venv e l'icona sul desktop
+icona "Battlefield Stats" sul desktop          avvio normale, senza terminale (pythonw -m bfstats)
+.venv\Scripts\python -m bfstats --no-browser   avvio senza aprire il browser (porta 8626)
+.venv\Scripts\python -m unittest               test
+.venv\Scripts\python -m tools.build_digits     ricrea i modelli delle cifre
+.venv\Scripts\python -m tools.push_github "messaggio"   pubblica su GitHub
+```
+
+Git non è installato e non serve: `push_github` usa `gh` (già autenticato con `GH_TOKEN`)
+e pubblica solo i percorsi elencati in `PUBLISHED`.
+
+**Due PC**: Claude lavora su una macchina virtuale, l'utente gioca sul suo PC. Il programma sul
+suo PC si aggiorna da GitHub a ogni avvio (`updates.py`), quindi ogni pubblicazione arriva
+subito a lui: prima di `push_github` eseguire i test e provare l'interfaccia. Il file `.dev`
+(contiene il nome del PC, non è pubblicato) disattiva gli aggiornamenti sulla macchina virtuale,
+dove cancellerebbero il lavoro non pubblicato: non toglierlo. I dati (`data/`) dei due PC sono separati.
+
+## Struttura
+
+| Percorso | Ruolo |
+|---|---|
+| `bfstats/columns.py` | **Schema unico** dei dati, usato da database, foglio e interfaccia |
+| `bfstats/reading/layout.py` | Posizione dei dati nella schermata, relativa all'altezza |
+| `bfstats/reading/digits.py` | Numeri: confronto con modelli (`digit_templates.json`) |
+| `bfstats/reading/text.py` | Testi: OCR integrato in Windows |
+| `bfstats/reading/reader.py` | Immagine → partita |
+| `bfstats/names.py` | Nick ambigui e ordine dei giocatori (slot 1 = utente) |
+| `bfstats/importer.py` | Cartella → nuove partite |
+| `bfstats/checks.py` | Dati mancanti, totali errati |
+| `bfstats/duplicates.py` | Riconosce la stessa partita dai dati, non dal file |
+| `bfstats/storage.py` | SQLite in `data/bfstats.db` |
+| `bfstats/sheets.py` + `google/Code.gs` | Sincronizzazione con il foglio |
+| `bfstats/official.py` | Totali ufficiali da gametools.network |
+| `bfstats/app.py`, `server.py` | Operazioni disponibili; server HTTP locale |
+| `bfstats/__main__.py`, `program.py` | Avvio: prima l'aggiornamento, poi il programma vero e proprio |
+| `bfstats/updates.py` | Installa la versione pubblicata su GitHub. Dipende solo da `config` |
+| `bfstats/presence.py` | Chiude il programma un minuto dopo che l'ultima pagina è stata chiusa |
+| `bfstats/shortcut.py` | Icona e collegamento sul desktop |
+| `docs/` | Interfaccia (JS senza librerie). È in `docs` per poterla pubblicare con GitHub Pages |
+
+Le statistiche si calcolano solo in `docs/js/stats.js`, così valgono sia in locale sia
+nella pagina per gli amici (`?sheet=ID`, legge il CSV del foglio).
+
+Tema chiaro/scuro: colori in `docs/style.css` con `light-dark()`, scelta in `docs/js/theme.js`
+(segue il sistema finché l'utente non preme il pulsante, poi resta salvata nel browser).
+
+## Decisioni e fatti verificati
+
+- **Compagni pesati sulle partite** (chiesto dall'utente): media bayesiana in `stats.js`,
+  `(somma + 10 × media generale) / (partite + 10)`. Media generale = vittorie dell'utente nel
+  periodo, oppure punteggio medio di tutti i compagni. Il peso 10 (`PRIOR_MATCHES`) è una scelta
+  di Claude. Classifiche e ordinamento usano i valori pesati; le tabelle mostrano anche i reali.
+
+- L'OCR di Windows legge bene i testi ma sbaglia i numeri (virgola letta come 1): per questo
+  esiste `digits.py`. Nel font del gioco `I`, `l` e `1` sono uguali, quindi i nick nuovi
+  possono richiedere una correzione, che poi vale anche per le partite future.
+- La somma delle kill dei giocatori è sempre uguale alle kill di squadra: è il controllo principale.
+- Uno screenshot fatto troppo presto non contiene kill e danni di squadra (animazione in corso).
+- **Doppioni**: mai fidarsi del nome del file. Prima si confronta il contenuto del file (`id` = hash),
+  poi i dati letti: stessa partita se almeno 4 valori coincidono e al massimo 1 è diverso. La copia
+  (anche lo screenshot di un compagno) riempie solo i dati mancanti, abbinando per nickname.
+  Nel foglio una partita già scritta da un altro PC con un altro id viene riconosciuta: si adotta
+  quell'id e le correzioni del foglio.
+- **Specialità**: scheda a parte, per il giocatore e i compagni con almeno 5 partite insieme. I valori
+  esistono solo per le partite in cui il gioco ha assegnato quella specialità.
+- Foglio: riga 1 nascosta con le chiavi, riga 2 intestazioni. Unione a tre vie in `sheets.merge`.
+- tracker.gg blocca i programmi (403) e non ha un'API pubblica per BF6: c'è solo il link al profilo.
+- gametools.network: la ricerca per nome non funziona. Servono `persona_id` (numero nel link di
+  tracker.gg) e `nucleus_id` (`userId` nei dati della pagina
+  ea.com/games/battlefield/battlefield-6/player-stats/NICK). `GraniteSquad0` = Quad,
+  `GraniteDuo0` = Duo. Stagioni 1 e 2 inaffidabili.
+- **Dati senza screenshot**: l'API dà solo totali, ma si aggiorna entro pochi minuti. Il 13/12/2026
+  la differenza fra due letture ha dato esattamente kill, morti, assist e punteggio dell'utente
+  nella partita giocata. Dà anche vittoria e top 2/3/4/5/10. Mancano piazzamento esatto, compagni e
+  kill/danni di squadra. Per separare le partite serve una lettura fra l'una e l'altra, quindi il
+  programma deve restare attivo mentre si gioca.
+
+## Stato (13/12/2026)
+
+Funzionano lettura, controlli, interfaccia, correzioni e confronto ufficiale.
+Verificati 9 screenshot reali: 8 in 21:9 e 1 in 16:9, tutti Quad.
+
+Da fare:
+- [ ] L'utente deve scaricare una volta lo ZIP da GitHub sul suo PC; poi il programma si aggiorna da solo.
+- [ ] L'utente deve collegare il foglio (Impostazioni > Foglio Google). `Code.gs` è stato provato
+      solo con un foglio simulato.
+- [ ] Verificare uno screenshot **Duo** reale: finora solo simulato con due schede centrate.
+- [ ] Pagina per gli amici: attivare GitHub Pages (ramo main, cartella /docs) se l'utente conferma.
+      I nickname dei compagni diventano visibili a chi ha il link.
+- [ ] Proposta fatta, in attesa di risposta: registrare da soli le partite dell'utente dalle
+      differenze dei totali ufficiali, per quelle senza screenshot. Seconda conferma: la Quad
+      delle 22:52 del 13/12 era stata ricavata così prima che arrivasse lo screenshot, e i dati
+      coincidono tutti (vittoria, 14 kill, 2 morti, 15 assist, 13.925 punti).

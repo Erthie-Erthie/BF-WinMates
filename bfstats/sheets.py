@@ -1,0 +1,120 @@
+"""Sincronizzazione con il foglio Google.
+
+Il foglio è raggiunto tramite un piccolo script (google/Code.gs) che l'utente
+incolla nel foglio stesso: nessuna libreria Google e nessuna chiave da gestire.
+"""
+import json
+import urllib.request
+
+from .checks import find_issues, summary
+from .columns import COLUMNS, EDITABLE, parse_value
+from .duplicates import find_same
+
+TIMEOUT = 60
+
+
+class SheetError(Exception):
+    pass
+
+
+class SheetClient:
+    def __init__(self, url, token):
+        self._url, self._token = url, token
+
+    def read(self):
+        """Righe del foglio come testo: {id: {chiave: testo}}."""
+        values = self._call(action="read")["rows"]
+        if not values:
+            return {}
+        keys = values[0]
+        rows = [dict(zip(keys, row)) for row in values[2:]]     # 0 chiavi, 1 intestazioni
+        return {row["id"]: row for row in rows if row.get("id")}
+
+    def write(self, matches, deleted_ids):
+        self._call(
+            action="write",
+            columns=[{"key": c.key, "label": c.label, "kind": c.kind} for c in COLUMNS],
+            rows=[[_cell(match.get(c.key)) for c in COLUMNS] for match in matches],
+            deleted=sorted(deleted_ids),
+        )
+
+    def _call(self, **payload):
+        body = json.dumps({"token": self._token, **payload}).encode()
+        request = urllib.request.Request(
+            self._url, data=body, headers={"Content-Type": "application/json"})
+        try:
+            with urllib.request.urlopen(request, timeout=TIMEOUT) as response:
+                answer = json.loads(response.read())
+        except ValueError as error:
+            raise SheetError("Risposta non valida dal foglio Google: controlla l'indirizzo "
+                             "dello script e che l'accesso sia impostato su Chiunque") from error
+        except OSError as error:
+            raise SheetError(f"Foglio Google non raggiungibile: {error}") from error
+        if "error" in answer:
+            raise SheetError(f"Errore dal foglio Google: {answer['error']}")
+        return answer
+
+
+def synchronize(client, storage, nickname):
+    """Riporta qui le correzioni fatte nel foglio, poi aggiorna il foglio."""
+    remote = client.read()
+    _link_same_matches(remote, storage)
+    base = storage.synced()
+    for match in storage.matches():
+        row = remote.get(match["id"])
+        if row is None:
+            continue
+        if match["id"] in base:
+            merged = merge(match, base[match["id"]], row)
+        else:       # riga scritta da un altro PC: può contenere correzioni che qui mancano
+            merged = merge(match, match, {key: text for key, text in row.items() if text != ""})
+        if merged != match:
+            storage.save_match(merged)
+
+    matches = with_check(storage.matches(), nickname)
+    changed = [m for m in matches if m["id"] not in remote or _differs(m, remote[m["id"]])]
+    deleted = storage.deleted_ids() & remote.keys()
+    if changed or deleted:
+        client.write(changed, deleted)
+    storage.mark_synced(matches)
+    return len(changed)
+
+
+def _link_same_matches(remote, storage):
+    """Se il foglio ha già una partita con un altro id, si usa quello invece di ripeterla."""
+    local_ids = {match["id"] for match in storage.matches()}
+    others = [merge({"id": key}, {}, row) for key, row in remote.items()
+              if key not in local_ids | storage.deleted_ids()]
+    for match in storage.matches():
+        same = find_same(match, others) if match["id"] not in remote else None
+        if same:
+            storage.change_id(match["id"], same["id"])
+            others.remove(same)
+
+
+def merge(local, base, remote):
+    """Vince chi ha modificato il valore; se l'hanno fatto entrambi, vince il programma."""
+    merged = dict(local)
+    for column in EDITABLE:
+        key = column.key
+        if key not in remote or local.get(key) != base.get(key):
+            continue
+        try:
+            merged[key] = parse_value(key, remote[key])
+        except ValueError:
+            pass        # testo in una colonna numerica: si tiene il valore valido
+    return merged
+
+
+def with_check(matches, nickname):
+    """Partite con la colonna "Verifica" calcolata."""
+    issues = find_issues(matches, nickname)
+    return [{**match, "check": summary(issues.get(match["id"], []))} for match in matches]
+
+
+def _differs(match, remote_row):
+    return any(_cell(match.get(c.key)) != remote_row.get(c.key, "") for c in COLUMNS)
+
+
+def _cell(value):
+    return "" if value is None else str(value)

@@ -1,0 +1,212 @@
+import os
+import tempfile
+import unittest
+from datetime import datetime
+from pathlib import Path
+from unittest.mock import patch
+
+from bfstats import official, sheets
+from bfstats.checks import find_issues
+from bfstats.columns import COLUMNS, parse_value
+from bfstats.importer import import_folder, played_at
+from bfstats.names import NameBook, rename
+from bfstats.presence import Presence
+from bfstats.storage import Storage
+
+
+def make_match(match_id="p-1", mode="Duo", **changes):
+    match = {
+        "id": match_id, "date": "2026-01-02", "time": "15:00", "mode": mode, "map": "Fort Lyndon",
+        "duration": "20:10", "placement": 1, "squad_kills": 5, "squad_damage": 1000, "file": "a.png",
+    }
+    for slot, (name, kills) in enumerate((("Io", 3), ("Amico", 2)), start=1):
+        match.update({
+            f"p{slot}_name": name, f"p{slot}_level": 10, f"p{slot}_score": 100 * slot,
+            f"p{slot}_kills": kills, f"p{slot}_deaths": 0, f"p{slot}_assists": 1,
+            f"p{slot}_highlight": "Headshot kills", f"p{slot}_highlight_value": 2,
+        })
+    return {**match, **changes}
+
+
+def messages(*matches, my_name="Io"):
+    return {key: [i["message"] for i in issues] for key, issues in find_issues(matches, my_name).items()}
+
+
+class ChecksTest(unittest.TestCase):
+    def test_complete_match_has_no_issues(self):
+        self.assertEqual(messages(make_match()), {})
+
+    def test_missing_value_wrong_total_and_wrong_player(self):
+        self.assertEqual(messages(make_match(p2_deaths=None)), {"p-1": ["Manca: Compagno 1 morti"]})
+        self.assertIn("fanno 5, il totale è 9", messages(make_match(squad_kills=9))["p-1"][0])
+        self.assertIn("non Altro", messages(make_match(), my_name="Altro")["p-1"][0])
+
+    def test_quad_with_two_players_is_incomplete(self):
+        self.assertEqual(len(messages(make_match(mode="Quad"))["p-1"]), 2)
+
+    def test_duplicates_and_confirmation(self):
+        copy = make_match("p-2", file="b.png")
+        self.assertEqual(messages(make_match(), copy), {"p-2": ["Sembra uguale a a.png"]})
+        self.assertEqual(messages(make_match(), {**copy, "confirmed": "Sì"}), {})
+
+
+class NamesTest(unittest.TestCase):
+    def test_lookalike_names_become_the_known_one(self):
+        book = NameBook([{"p2_name": "TRI_91"}], my_name="Erthie")
+        match = {"p1_name": "Frthie", "p2_name": "TRl 9I", "p3_name": "Nuovo"}
+        book.apply(match)
+        self.assertEqual(match, {"p1_name": "Erthie", "p2_name": "TRI_91", "p3_name": "Nuovo"})
+
+    def test_someone_else_is_not_renamed_to_me(self):
+        match = {"p1_name": "Completamente"}
+        NameBook([], my_name="Erthie").apply(match)
+        self.assertEqual(match["p1_name"], "Completamente")
+
+    def test_i_am_always_the_first_player(self):
+        match = {"p1_name": "Amico", "p1_kills": 2, "p3_name": "Erthie", "p3_kills": 7}
+        NameBook([], my_name="Erthie").apply(match)
+        self.assertEqual((match["p1_name"], match["p1_kills"]), ("Erthie", 7))
+        self.assertEqual((match["p3_name"], match["p3_kills"]), ("Amico", 2))
+
+    def test_rename(self):
+        match = {"p2_name": "a", "p3_name": "b"}
+        self.assertTrue(rename(match, "a", "c"))
+        self.assertFalse(rename(match, "zzz", "c"))
+        self.assertEqual(match, {"p2_name": "c", "p3_name": "b"})
+
+
+class PlayedAtTest(unittest.TestCase):
+    def played(self, name, modified):
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / name
+            path.touch()
+            stamp = datetime.fromisoformat(modified).timestamp()
+            os.utime(path, (stamp, stamp))
+            return played_at(path)
+
+    def test_minutes_come_from_the_file_only_if_coherent(self):
+        name = "3 - 2026-12-13 - 16h.png"
+        self.assertEqual(self.played(name, "2026-12-13T16:06"), ("2026-12-13", "16:06"))
+        self.assertEqual(self.played(name, "2026-12-20T10:30"), ("2026-12-13", "16:00"))
+        self.assertEqual(self.played("altro.png", "2026-12-20T10:30"), ("2026-12-20", "10:30"))
+
+
+class ImportTest(unittest.TestCase):
+    """Due screenshot della stessa partita: il mio, incompleto, e quello di un amico."""
+
+    def test_friend_screenshot_completes_mine(self):
+        def blocks(*names):
+            return {f"p{slot}_{field}": make_match()[f"p{1 if name == 'Io' else 2}_{field}"]
+                    for slot, name in enumerate(names, start=1)
+                    for field in ("name", "level", "score", "kills", "deaths", "assists")}
+
+        common = {"mode": "Duo", "map": "Fort Lyndon", "duration": "20:10", "placement": 1}
+        mine = {**common, "squad_kills": None, "squad_damage": None, **blocks("Io", "Amico")}
+        friend = {**common, "squad_kills": 5, "squad_damage": 1000, **blocks("Amico", "Io")}
+        with tempfile.TemporaryDirectory() as folder:
+            shots = Path(folder) / "screen"
+            shots.mkdir()
+            (shots / "1.png").write_bytes(b"mio")
+            (shots / "2.png").write_bytes(b"amico")
+            storage = Storage(Path(folder) / "test.db")
+            with patch("bfstats.importer.read_match", side_effect=[mine, friend]) as read:
+                self.assertEqual(import_folder(shots, storage, "Io"), 1)
+                self.assertEqual(import_folder(shots, storage, "Io"), 0)
+                self.assertEqual(read.call_count, 2)
+            [match] = storage.matches()
+        self.assertEqual((match["squad_kills"], match["p1_name"], match["file"]), (5, "Io", "1.png"))
+
+
+class FakeSheet:
+    """Si comporta come google/Code.gs, tenendo le righe in memoria."""
+
+    def __init__(self):
+        self.rows, self.writes = {}, 0
+
+    def read(self):
+        return {key: dict(row) for key, row in self.rows.items()}
+
+    def write(self, matches, deleted_ids):
+        self.writes += 1
+        for match in matches:
+            self.rows[match["id"]] = {
+                c.key: "" if match.get(c.key) is None else str(match[c.key]) for c in COLUMNS}
+        for match_id in deleted_ids:
+            self.rows.pop(match_id, None)
+
+
+class SheetSyncTest(unittest.TestCase):
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.storage = Storage(Path(folder.name) / "test.db")
+        self.storage.save_match(make_match())
+        self.sheet = FakeSheet()
+        self.sync()
+
+    def sync(self):
+        sheets.synchronize(self.sheet, self.storage, "Io")
+
+    def test_second_sync_writes_nothing(self):
+        self.sync()
+        self.assertEqual(self.sheet.writes, 1)
+
+    def test_correction_in_the_sheet_comes_back(self):
+        self.sheet.rows["p-1"].update(p2_kills="4", squad_kills="7")
+        self.sync()
+        self.assertEqual(self.storage.match("p-1")["p2_kills"], 4)
+        self.assertEqual(self.sheet.rows["p-1"]["check"], "OK")
+
+    def test_program_wins_when_both_changed(self):
+        self.storage.save_match(make_match(map="Programma"))
+        self.sheet.rows["p-1"]["map"] = "Foglio"
+        self.sync()
+        self.assertEqual(self.storage.match("p-1")["map"], "Programma")
+        self.assertEqual(self.sheet.rows["p-1"]["map"], "Programma")
+
+    def test_text_in_a_number_cell_is_ignored(self):
+        self.sheet.rows["p-1"]["p1_kills"] = "boh"
+        self.sync()
+        self.assertEqual(self.sheet.rows["p-1"]["p1_kills"], "3")
+
+    def test_deleted_match_leaves_the_sheet(self):
+        self.storage.delete_match("p-1")
+        self.sync()
+        self.assertEqual(self.sheet.rows, {})
+
+
+class OfficialTest(unittest.TestCase):
+    def test_totals_and_comparison(self):
+        def answer(matches):
+            scope = [{"name": "GameMode", "value": "GraniteDuo0"}, {"name": "Season", "value": "Season5"}]
+            return {"playerStats": [{"categories": [{"catFields": [
+                {"name": "played_match_total", "value": matches, "fields": scope},
+                {"name": "played_match_total", "value": 999, "fields": scope[:1]},
+            ]}]}]}
+
+        snapshots = [
+            {"taken_at": "2026-01-02T14:00:00", "totals": official.parse_totals(answer(10))},
+            {"taken_at": "2026-01-02T18:00:00", "totals": official.parse_totals(answer(12))},
+        ]
+        result = official.compare(snapshots, [make_match(), make_match("p-2", date="2026-01-01")])
+        self.assertEqual(result["modes"]["Duo"], {"official": 2, "screenshots": 1})
+        self.assertIsNone(official.compare(snapshots[:1], []))
+
+
+class PresenceTest(unittest.TestCase):
+    def test_over_only_when_no_page_is_open(self):
+        presence = Presence(grace=-1)
+        self.assertTrue(presence.is_over())
+        with presence:
+            self.assertFalse(presence.is_over())
+        self.assertTrue(presence.is_over())
+        self.assertFalse(Presence(grace=60).is_over())
+
+
+class ParseValueTest(unittest.TestCase):
+    def test_values_typed_by_hand(self):
+        self.assertEqual(parse_value("p1_score", "10,070"), 10070)
+        self.assertEqual(parse_value("p1_score", "10.070"), 10070)
+        self.assertIsNone(parse_value("map", "  "))
+        with self.assertRaises(ValueError):
+            parse_value("placement", "primo")

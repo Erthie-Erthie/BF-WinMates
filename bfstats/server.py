@@ -1,0 +1,121 @@
+"""Server web locale: serve l'interfaccia e la collega ad App."""
+import json
+import time
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from urllib.parse import parse_qs, urlsplit
+
+WEB_DIR = Path(__file__).resolve().parent.parent / "docs"
+CONTENT_TYPES = {
+    ".html": "text/html; charset=utf-8", ".css": "text/css; charset=utf-8",
+    ".js": "text/javascript; charset=utf-8", ".svg": "image/svg+xml",
+    ".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".bmp": "image/bmp",
+}
+PRESENCE_SECONDS = 5
+
+
+def create_server(app, presence, port):
+    class Handler(_Handler):
+        pass
+
+    Handler.app, Handler.presence = app, presence
+    return _Server(("127.0.0.1", port), Handler)
+
+
+class _Server(ThreadingHTTPServer):
+    # Su Windows il valore predefinito permette a due programmi di usare la stessa porta
+    allow_reuse_address = False
+
+
+class _Handler(BaseHTTPRequestHandler):
+    app = None
+    presence = None
+
+    def do_GET(self):
+        if not self._is_local():
+            return
+        url = urlsplit(self.path)
+        if url.path == "/api/state":
+            self._send_json(self.app.state())
+        elif url.path == "/api/presence":
+            self._follow_page()
+        elif url.path == "/api/sheet-script":
+            self._send_json({"script": self.app.sheet_script()})
+        elif url.path == "/api/screenshot":
+            match_id = parse_qs(url.query).get("id", [""])[0]
+            self._send_file(self.app.storage.match_path(match_id))
+        else:
+            self._send_static(url.path)
+
+    def do_POST(self):
+        if not self._is_local():
+            return
+        # Un altro sito non può inviare JSON a questo server senza il permesso
+        # del browser: basta questo controllo a impedire richieste indesiderate.
+        if self.headers.get("Content-Type", "") != "application/json":
+            self._send_json({"error": "Richiesta non valida"}, 400)
+            return
+        actions = {
+            "/api/refresh": lambda data: self.app.updater.start(),
+            "/api/match": lambda data: self.app.edit_match(data["id"], data["values"]),
+            "/api/match/delete": lambda data: self.app.delete_match(data["id"]),
+            "/api/rename": lambda data: self.app.rename_player(data["old"], data["new"]),
+            "/api/config": self.app.save_config,
+            "/api/choose-folder": lambda data: {"folder": self.app.choose_folder()},
+        }
+        action = actions.get(self.path)
+        if action is None:
+            self._send_json({"error": "Indirizzo sconosciuto"}, 404)
+            return
+        try:
+            body = self.rfile.read(int(self.headers.get("Content-Length", 0)))
+            self._send_json(action(json.loads(body or b"{}")) or {})
+        except (ValueError, KeyError) as error:
+            self._send_json({"error": str(error)}, 400)
+
+    def _is_local(self):
+        """Rifiuta le richieste arrivate tramite un nome di dominio esterno."""
+        host = self.headers.get("Host", "").rsplit(":", 1)[0]
+        if host in ("127.0.0.1", "localhost"):
+            return True
+        self.send_error(403)
+        return False
+
+    def _follow_page(self):
+        """Connessione che dura quanto la pagina: scrivere fallisce quando si chiude."""
+        self.send_response(200)
+        self.send_header("Content-Type", "text/event-stream")
+        self.end_headers()
+        with self.presence:
+            try:
+                while True:
+                    self.wfile.write(b":\n\n")
+                    time.sleep(PRESENCE_SECONDS)
+            except OSError:
+                pass
+
+    def _send_static(self, path):
+        file = (WEB_DIR / path.lstrip("/")).resolve()
+        if file == WEB_DIR:
+            file = WEB_DIR / "index.html"
+        self._send_file(file if file.is_relative_to(WEB_DIR) else None)
+
+    def _send_file(self, file):
+        if file is None or not file.is_file():
+            self.send_error(404)
+            return
+        self._send(file.read_bytes(), CONTENT_TYPES.get(file.suffix.lower(), "application/octet-stream"))
+
+    def _send_json(self, data, status=200):
+        self._send(json.dumps(data, ensure_ascii=False).encode(), "application/json", status)
+
+    def _send(self, body, content_type, status=200):
+        self.send_response(status)
+        self.send_header("Content-Type", content_type)
+        self.send_header("Content-Length", str(len(body)))
+        self.send_header("Cache-Control", "no-cache")
+        self.end_headers()
+        self.wfile.write(body)
+
+    def log_message(self, *args):
+        pass        # niente rumore nella finestra del programma

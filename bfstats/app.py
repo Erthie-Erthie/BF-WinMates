@@ -1,0 +1,148 @@
+"""Le operazioni disponibili all'interfaccia, senza dettagli HTTP."""
+import subprocess
+import sys
+import threading
+
+from . import config as config_module
+from . import official, sheets, updates
+from .checks import find_issues
+from .columns import COLUMNS, EDITABLE, parse_value
+from .importer import import_folder
+from .names import rename
+
+SCRIPT_PATH = config_module.PROJECT_DIR / "google" / "Code.gs"
+
+_FOLDER_DIALOG = """
+import sys, tkinter
+from tkinter import filedialog
+sys.stdout.reconfigure(encoding="utf-8")
+root = tkinter.Tk(); root.withdraw(); root.attributes("-topmost", True)
+print(filedialog.askdirectory(initialdir=sys.argv[1], title="Cartella degli screenshot"), end="")
+"""
+
+
+class App:
+    def __init__(self, config, storage):
+        self.config = config
+        self.storage = storage
+        self.updater = Updater(config, storage)
+
+    def state(self):
+        """Tutto ciò che serve all'interfaccia per disegnarsi."""
+        matches = self.storage.matches()
+        snapshots = self.storage.snapshots()
+        settings = {k: v for k, v in vars(self.config).items() if k != "sheet_token"}
+        return {
+            "columns": [vars(column) for column in COLUMNS],
+            "matches": sheets.with_check(matches, self.config.nickname),
+            "issues": find_issues(matches, self.config.nickname),
+            "rejected": self.storage.rejected_files(),
+            "official": {
+                "latest": snapshots[-1] if snapshots else None,
+                "comparison": official.compare(snapshots, matches),
+            },
+            "config": settings,
+            "job": self.updater.status,
+            "version": updates.status(),
+        }
+
+    def edit_match(self, match_id, values):
+        match = self.storage.match(match_id)
+        if match is None:
+            raise ValueError("Partita non trovata")
+        for column in EDITABLE:
+            if column.key in values:
+                try:
+                    match[column.key] = parse_value(column.key, values[column.key])
+                except ValueError:
+                    raise ValueError(f"{column.label}: serve un numero") from None
+        self.storage.save_match(match)
+        self.updater.start(only_sheet=True)
+
+    def delete_match(self, match_id):
+        self.storage.delete_match(match_id)
+        self.updater.start(only_sheet=True)
+
+    def rename_player(self, old, new):
+        new = new.strip()
+        if not new:
+            raise ValueError("Scrivi il nickname corretto")
+        for match in self.storage.matches():
+            if rename(match, old, new):
+                self.storage.save_match(match)
+        self.updater.start(only_sheet=True)
+
+    def save_config(self, values):
+        self.config.update(values)
+        config_module.save(self.config)
+        self.updater.start()
+
+    def choose_folder(self):
+        """Finestra di Windows per scegliere la cartella (in un processo a parte)."""
+        result = subprocess.run(
+            [sys.executable, "-c", _FOLDER_DIALOG, self.config.screenshots_dir],
+            capture_output=True, encoding="utf-8", check=True)
+        return result.stdout
+
+    def sheet_script(self):
+        return SCRIPT_PATH.read_text(encoding="utf-8").replace(
+            "__TOKEN__", self.config.sheet_token)
+
+
+class Updater:
+    """Esegue importazione e sincronizzazione in sottofondo, una alla volta."""
+
+    def __init__(self, config, storage):
+        self._config, self._storage = config, storage
+        self._lock = threading.Lock()
+        self._requested = None      # None, "sheet" oppure "all"
+        self.status = {"running": False, "text": "", "errors": []}
+
+    def start(self, only_sheet=False):
+        with self._lock:
+            if self._requested != "all":
+                self._requested = "sheet" if only_sheet else "all"
+            if self.status["running"]:
+                return          # il lavoro in corso ripartirà con la nuova richiesta
+            self.status = {"running": True, "text": "Avvio…", "errors": []}
+        threading.Thread(target=self._run, daemon=True).start()
+
+    def _run(self):
+        while True:
+            with self._lock:
+                requested, self._requested = self._requested, None
+                if requested is None:
+                    self.status = {**self.status, "running": False}
+                    return
+                self.status = {**self.status, "errors": []}
+            if requested == "all":
+                self._step(self._import)
+            else:
+                self.status["text"] = "Modifiche salvate"
+            self._step(self._sync_sheet)
+            if requested == "all":
+                self._step(self._official)
+
+    def _step(self, action):
+        try:
+            action()
+        except Exception as error:      # un passo fallito non deve bloccare gli altri
+            self.status["errors"].append(str(error))
+
+    def _import(self):
+        def progress(done, total):
+            self.status["text"] = f"Lettura screenshot {done + 1} di {total}…"
+
+        self.status["text"] = "Ricerca di nuovi screenshot…"
+        added = import_folder(
+            self._config.screenshots_dir, self._storage, self._config.nickname, progress)
+        self.status["text"] = f"{added} nuove partite" if added else "Nessuna nuova partita"
+
+    def _sync_sheet(self):
+        if not self._config.sheet_script_url:
+            return
+        client = sheets.SheetClient(self._config.sheet_script_url, self._config.sheet_token)
+        sheets.synchronize(client, self._storage, self._config.nickname)
+
+    def _official(self):
+        official.update_snapshot(self._config, self._storage)

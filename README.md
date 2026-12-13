@@ -1,1 +1,65 @@
-# Battlefield-Stats
+# Battlefield Stats
+
+Legge gli screenshot di fine partita di Battlefield REDSEC (Quad e Duo), salva i
+dati in un foglio Google e mostra le statistiche in una pagina web locale.
+
+- Legge gli screenshot 21:9 e 16:9 sul tuo PC, senza servizi a pagamento
+- Separa Quad e Duo
+- Confronta i compagni: con chi si vince di più e che punteggi fanno
+- Segnala dati mancanti, totali che non tornano e partite doppie
+- Confronta i risultati con i totali ufficiali del giocatore
+- Può offrire agli amici una pagina in sola lettura
+
+## Requisiti
+
+Windows 10 o 11 e Python 3.10 o successivo:
+
+```
+winget install Python.Python.3.13
+```
+
+## Installazione e avvio
+
+1. Scarica il progetto (**Code > Download ZIP**) ed estrailo.
+2. Fai doppio clic su `installa.bat`, una volta sola. Dopo circa un minuto crea l'icona
+   **Battlefield Stats** sul desktop e apre il programma.
+3. Nella pagina che si apre vai in **Impostazioni**, scegli la cartella degli screenshot e scrivi il tuo nickname.
+
+Da lì in poi basta l'icona. Il programma si chiude da solo un minuto dopo aver chiuso la pagina.
+Se sposti la cartella, esegui di nuovo `installa.bat`.
+
+Gli screenshot nuovi vengono importati a ogni avvio e con il pulsante **Aggiorna**.
+La schermata giusta è **Your squad**, dopo che sono comparsi tutti i numeri.
+
+Data e ora si ricavano da nomi come `3 - 2026-12-13 - 16h.png`. Per gli altri
+file si usa la data di modifica.
+
+## Aggiornamenti
+
+A ogni avvio il programma controlla se qui c'è una versione nuova e la installa da solo.
+Impostazioni, partite e screenshot non vengono toccati. Senza connessione parte con la
+versione che ha già. In **Impostazioni > Versione del programma** si vede quella installata.
+
+## Foglio Google
+
+In **Impostazioni > Foglio Google** c'è la procedura guidata, da fare una volta sola.
+Le correzioni si possono fare sia nel programma sia nel foglio. Se lo stesso
+valore è stato cambiato in entrambi, vale quello del programma.
+
+Per eliminare una partita usa il programma: una riga cancellata solo dal foglio
+viene riscritta all'aggiornamento successivo.
+
+## Pagina per gli amici
+
+La cartella `docs` può essere pubblicata con GitHub Pages. Aperta con
+`?sheet=ID_DEL_FOGLIO` mostra i dati del foglio in sola lettura, anche a PC
+spento. Il foglio deve essere visibile a chiunque abbia il link.
+
+## Dati personali
+
+Impostazioni, partite e screenshot restano nella cartella `data` e nella
+cartella scelta: non fanno parte di questo repository. Le statistiche ufficiali
+arrivano da [gametools.network](https://gametools.network), un servizio non
+ufficiale a cui vengono inviati solo gli ID del giocatore.
+
+Progetto amatoriale, non affiliato a Electronic Arts.
