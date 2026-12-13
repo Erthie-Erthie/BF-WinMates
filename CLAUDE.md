@@ -86,6 +86,9 @@ Tema chiaro/scuro: colori in `docs/style.css` con `light-dark()`, scelta in `doc
   (anche lo screenshot di un compagno) riempie solo i dati mancanti, abbinando per nickname.
   Nel foglio una partita già scritta da un altro PC con un altro id viene riconosciuta: si adotta
   quell'id e le correzioni del foglio.
+- **Nickname corretti a mano** (Controlli): restano nella tabella `renames` e valgono anche per le letture
+  future. L'elenco mostra solo i compagni con almeno 5 partite (`frequentTeammates`), su richiesta
+  dell'utente: chi ha solo riempito la squadra non interessa.
 - **Specialità**: scheda a parte, per il giocatore e i compagni con almeno 5 partite insieme. I valori
   esistono solo per le partite in cui il gioco ha assegnato quella specialità.
 - Foglio: riga 1 nascosta con le chiavi, riga 2 intestazioni. Unione a tre vie in `sheets.merge`.

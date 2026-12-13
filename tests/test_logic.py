@@ -7,6 +7,7 @@ from unittest.mock import patch
 from urllib.error import HTTPError
 
 from bfstats import official, sheets
+from bfstats.app import App
 from bfstats.checks import find_issues
 from bfstats.columns import COLUMNS, parse_value
 from bfstats.config import Config
@@ -69,6 +70,17 @@ class NamesTest(unittest.TestCase):
         NameBook([], my_name="Erthie").apply(match)
         self.assertEqual((match["p1_name"], match["p1_kills"]), ("Erthie", 7))
         self.assertEqual((match["p3_name"], match["p3_kills"]), ("Amico", 2))
+
+    def test_names_corrected_by_hand_are_remembered(self):
+        with tempfile.TemporaryDirectory() as folder:
+            storage = Storage(Path(folder) / "test.db")
+            storage.save_rename("Marco", "Mirco")
+            storage.save_rename("Mirco", "Mirko")
+            match = {"p1_name": "Erthie", "p2_name": "Marco", "p3_name": "Mirco"}
+            NameBook([{"p2_name": "Marco"}], "Erthie", storage.renames()).apply(match)
+            self.assertEqual((match["p2_name"], match["p3_name"]), ("Mirko", "Mirko"))
+            storage.save_rename("Mirko", "Mirco")       # ci si può ripensare
+            self.assertEqual(storage.renames(), {"Mirko": "Mirco", "Marco": "Mirco"})
 
     def test_rename(self):
         match = {"p2_name": "a", "p3_name": "b"}
@@ -233,6 +245,22 @@ class PresenceTest(unittest.TestCase):
             self.assertFalse(presence.is_over())
         self.assertTrue(presence.is_over())
         self.assertFalse(Presence(grace=60).is_over())
+
+
+class RenamePlayerTest(unittest.TestCase):
+    def test_every_correction_says_what_happened(self):
+        with tempfile.TemporaryDirectory() as folder:
+            storage = Storage(Path(folder) / "test.db")
+            storage.save_match(make_match())
+            storage.save_match(make_match("p-2"))
+            app = App(Config(nickname="Io"), storage)
+            with patch.object(app.updater, "start"):
+                self.assertEqual(app.rename_player("Amico", " Amica "), 2)
+                for old, new in (("Amica", "Amica"), ("Amica", " "), ("Nessuno", "Altro")):
+                    with self.subTest(old), self.assertRaises(ValueError):
+                        app.rename_player(old, new)
+            self.assertEqual(storage.match("p-1")["p2_name"], "Amica")
+            self.assertEqual(storage.renames(), {"Amico": "Amica"})
 
 
 class ParseValueTest(unittest.TestCase):

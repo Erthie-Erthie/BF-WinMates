@@ -61,7 +61,7 @@ class _Handler(BaseHTTPRequestHandler):
             "/api/refresh": lambda data: self.app.updater.start(),
             "/api/match": lambda data: self.app.edit_match(data["id"], data["values"]),
             "/api/match/delete": lambda data: self.app.delete_match(data["id"]),
-            "/api/rename": lambda data: self.app.rename_player(data["old"], data["new"]),
+            "/api/rename": lambda data: {"matches": self.app.rename_player(data["old"], data["new"])},
             "/api/config": self.app.save_config,
             "/api/find-ea-user": lambda data: {"user_id": official.find_user_id(data["ea_id"])},
             "/api/choose-folder": lambda data: {"folder": self.app.choose_folder()},

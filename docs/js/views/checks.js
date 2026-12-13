@@ -2,10 +2,10 @@
 import { send } from '../data.js';
 import { card, el } from '../dom.js';
 import * as format from '../format.js';
-import { playerNames } from '../stats.js';
+import { FREQUENT_MATCHES, frequentTeammates } from '../stats.js';
 import { editMatch } from './matches.js';
 
-export function checks({ allMatches, issues, rejected, columns, refresh }) {
+export function checks({ allMatches, issues, rejected, renames, config, columns, refresh }) {
   const wrong = allMatches.filter((match) => issues[match.id]).reverse();
   return el('div', { class: 'stack' },
     card('Partite da controllare',
@@ -24,25 +24,44 @@ export function checks({ allMatches, issues, rejected, columns, refresh }) {
           el('div', { class: 'grow' }, file, el('div', { class: 'note' }, error))))
         : el('p', {}, '✓ Nessuno.')),
     card('Correggi un nickname',
-      'Alcune lettere sono identiche nel font del gioco (I, l, 1). La correzione vale per tutte le partite, anche future.',
-      renameForm(allMatches, refresh)));
+      'Facoltativo: serve solo se un nome qui sotto è scritto male. Alcune lettere sono identiche nel font del gioco '
+        + '(I, l, 1). La correzione vale per tutte le partite, anche future.',
+      renameForm(frequentTeammates(config.nickname, allMatches), refresh),
+      renameHistory(renames ?? {})));
 }
 
-function renameForm(matches, refresh) {
+// Dopo una correzione la pagina si ridisegna: l’esito va ricordato per poterlo mostrare
+let lastRename = '';
+
+function renameForm(mates, refresh) {
+  if (!mates.length) return el('p', {}, `Nessun compagno con almeno ${FREQUENT_MATCHES} partite insieme.`);
   const select = el('select', { 'aria-label': 'Nickname letto male' },
-    playerNames(matches).map(({ name }) => el('option', {}, name)));
-  const input = el('input', { placeholder: 'Nickname corretto', 'aria-label': 'Nickname corretto' });
-  const error = el('p', { role: 'alert' });
+    mates.map(({ name, matches }) => el('option', { value: name }, `${name} (${matches} partite)`)));
+  const input = el('input', { value: select.value, 'aria-label': 'Nickname corretto' });
+  const result = el('p', { role: 'status' }, lastRename);
   select.addEventListener('change', () => { input.value = select.value; });
   return el('form', {
     onsubmit: async (event) => {
       event.preventDefault();
+      const [old, corrected] = [select.value, input.value.trim()];
       try {
-        await send('rename', { old: select.value, new: input.value });
+        const { matches } = await send('rename', { old, new: corrected });
+        lastRename = `✓ Salvato: ${old} ora è ${corrected} in ${matches} ${matches === 1 ? 'partita' : 'partite'}.`;
         await refresh();
       } catch (problem) {
-        error.textContent = problem.message;
+        result.textContent = `⚠ ${problem.message}`;
       }
     },
-  }, el('div', { class: 'row' }, select, input, el('button', { class: 'primary' }, 'Correggi')), error);
+  },
+  el('div', { class: 'row' }, select, input, el('button', { class: 'primary' }, 'Correggi')),
+  result,
+  el('p', { class: 'note' }, `Compaiono i compagni con almeno ${FREQUENT_MATCHES} partite insieme. `
+    + 'Per gli altri apri la partita dalla scheda Partite.'));
+}
+
+function renameHistory(renames) {
+  const entries = Object.entries(renames);
+  if (!entries.length) return null;
+  return el('details', {}, el('summary', {}, `Correzioni salvate (${entries.length})`),
+    el('ul', {}, entries.map(([old, corrected]) => el('li', {}, `${old} → ${corrected}`))));
 }

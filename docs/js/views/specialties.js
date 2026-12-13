@@ -2,9 +2,7 @@
 // per il giocatore scelto e per i compagni con cui ha giocato di più.
 import { card, el, table } from '../dom.js';
 import * as format from '../format.js';
-import { gamesOf, highlights, teammates } from '../stats.js';
-
-const MIN_MATCHES = 5;
+import { FREQUENT_MATCHES, frequentTeammates, gamesOf, highlights } from '../stats.js';
 
 const COLUMNS = [
   { label: 'Specialità', text: true, value: (row) => row.label },
@@ -18,9 +16,7 @@ export function specialties({ matches, filters }) {
   const name = filters.player;
   const mine = gamesOf(name, matches);
   const together = mine.map(({ match }) => match);
-  const frequent = teammates(name, matches)
-    .filter((mate) => mate.matches >= MIN_MATCHES)
-    .sort((a, b) => b.matches - a.matches);
+  const frequent = frequentTeammates(name, matches);
 
   return el('div', { class: 'stack' },
     el('p', { class: 'note' }, 'Quante volte il gioco ha assegnato ogni specialità e con quali valori: per esempio '
@@ -28,7 +24,7 @@ export function specialties({ matches, filters }) {
     el('div', { class: 'grid' },
       playerCard(name, mine, 'partite'),
       frequent.map((mate) => playerCard(mate.name, gamesOf(mate.name, together), 'partite insieme'))),
-    el('p', { class: 'note' }, `Compaiono i compagni con almeno ${MIN_MATCHES} partite insieme a ${name} nel periodo scelto.`));
+    el('p', { class: 'note' }, `Compaiono i compagni con almeno ${FREQUENT_MATCHES} partite insieme a ${name} nel periodo scelto.`));
 }
 
 function playerCard(name, games, unit) {

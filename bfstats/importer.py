@@ -24,7 +24,7 @@ def import_folder(folder, storage, nickname="", on_progress=lambda done, total: 
         if path.suffix.lower() in IMAGE_TYPES and known.get(str(path)) != _stamp(path)
     ]
     matches = storage.matches()
-    names = NameBook(matches, nickname)
+    names = NameBook(matches, nickname, storage.renames())
     seen = {match["id"] for match in matches} | storage.deleted_ids()
     added = 0
     for done, path in enumerate(new_files):

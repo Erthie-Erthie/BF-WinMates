@@ -37,6 +37,7 @@ class App:
             "matches": sheets.with_check(matches, self.config.nickname),
             "issues": find_issues(matches, self.config.nickname),
             "rejected": self.storage.rejected_files(),
+            "renames": self.storage.renames(),
             "official": {
                 "latest": snapshots[-1] if snapshots else None,
                 "comparison": official.compare(snapshots, matches),
@@ -64,13 +65,20 @@ class App:
         self.updater.start(only_sheet=True)
 
     def rename_player(self, old, new):
+        """Corregge un nick in tutte le partite, anche future. Restituisce quante ne ha cambiate."""
         new = new.strip()
         if not new:
             raise ValueError("Scrivi il nickname corretto")
-        for match in self.storage.matches():
-            if rename(match, old, new):
-                self.storage.save_match(match)
+        if new == old:
+            raise ValueError(f"{old} è già scritto così: modifica il nome prima di premere Correggi")
+        changed = [match for match in self.storage.matches() if rename(match, old, new)]
+        if not changed:
+            raise ValueError("Nickname non trovato: ricarica la pagina")
+        for match in changed:
+            self.storage.save_match(match)
+        self.storage.save_rename(old, new)
         self.updater.start(only_sheet=True)
+        return len(changed)
 
     def save_config(self, values):
         self.config.update(values)

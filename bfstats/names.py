@@ -15,12 +15,13 @@ def skeleton(name):
 class NameBook:
     """Riporta ogni nick letto alla grafia già usata nelle partite salvate."""
 
-    def __init__(self, matches, my_name=""):
+    def __init__(self, matches, my_name="", renames=None):
         self._my_name = my_name
         self._known = {
             skeleton(match[key]): match[key]
             for match in matches for key in NAME_KEYS if match.get(key)
         }
+        self._known.update({skeleton(old): new for old, new in (renames or {}).items()})
 
     def apply(self, match):
         for key in NAME_KEYS:

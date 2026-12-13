@@ -21,6 +21,7 @@ CREATE TABLE IF NOT EXISTS files (
     error TEXT                  -- perché il file non è diventato una partita
 );
 CREATE TABLE IF NOT EXISTS deleted (match_id TEXT PRIMARY KEY);
+CREATE TABLE IF NOT EXISTS renames (old TEXT PRIMARY KEY, new TEXT NOT NULL);     -- nick corretti a mano
 CREATE TABLE IF NOT EXISTS snapshots (taken_at TEXT PRIMARY KEY, data TEXT NOT NULL);
 """
 
@@ -100,6 +101,17 @@ class Storage:
     def match_path(self, match_id):
         rows = self._query("SELECT path FROM files WHERE match_id = ?", match_id)
         return next((Path(path) for path, in rows if Path(path).exists()), None)
+
+    # Nickname corretti a mano
+    def renames(self):
+        """{nick letto: nick corretto}, dalla correzione più recente."""
+        return dict(self._query("SELECT old, new FROM renames ORDER BY rowid DESC"))
+
+    def save_rename(self, old, new):
+        with closing(self._connect()) as db, db:
+            db.execute("UPDATE renames SET new = ? WHERE new = ?", (new, old))
+            db.execute("INSERT OR REPLACE INTO renames VALUES (?, ?)", (old, new))
+            db.execute("DELETE FROM renames WHERE old = new")       # correzione annullata
 
     # Fotografie dei totali ufficiali
     def snapshots(self):

@@ -132,6 +132,14 @@ export function teammates(name, matches) {
   }).sort(byWinRate);
 }
 
+// I compagni abituali, dal più frequente: esclude chi ha solo riempito la squadra
+export const FREQUENT_MATCHES = 5;
+export function frequentTeammates(name, matches) {
+  return teammates(name, matches)
+    .filter((mate) => mate.matches >= FREQUENT_MATCHES)
+    .sort((a, b) => b.matches - a.matches);
+}
+
 // Risultati delle squadre complete in cui ha giocato "name"
 export function squads(name, matches) {
   const groups = new Map();
