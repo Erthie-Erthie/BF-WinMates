@@ -8,7 +8,9 @@ import subprocess
 import sys
 
 from bfstats import config
+from bfstats.columns import NAME_KEYS
 from bfstats.config import PROJECT_DIR
+from bfstats.storage import Storage
 from bfstats.updates import BRANCH, REPOSITORY
 
 AUTHOR = {"name": "Erthie-Erthie", "email": "Erthie-Erthie@users.noreply.github.com"}
@@ -50,12 +52,13 @@ def _published_files():
 
 def _refuse_private_data(files):
     settings = config.load()
-    for name in PRIVATE_SETTINGS:
-        value = getattr(settings, name)
+    private = {getattr(settings, name): name for name in PRIVATE_SETTINGS}
+    private |= {match[key]: "nickname di un compagno"
+                for match in Storage().matches() for key in NAME_KEYS[1:] if match.get(key)}
+    for value, what in private.items():
         for path, content in files.items():
-            if value and value in content:
-                sys.exit(f"Annullato: {path} contiene un dato privato ({name}).")
-
+            if value and value.lower() in content.lower():
+                sys.exit(f"Annullato: {path} contiene un dato privato ({what}).")
 
 def _api(path, method=None, **body):
     command = ["gh", "api", f"repos/{REPOSITORY}/{path}", "--method", method or ("POST" if body else "GET")]
