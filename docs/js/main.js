@@ -8,6 +8,7 @@ import { mates } from './views/mates.js';
 import { officialView } from './views/official.js';
 import { overview } from './views/overview.js';
 import { settings } from './views/settings.js';
+import { scriptNotice } from './views/sheet.js';
 import { specialties } from './views/specialties.js';
 
 const POLL_MS = 700;
@@ -62,7 +63,7 @@ async function pollJob() {
   }
   polling = false;
   if (!document.querySelector('dialog[open]') && currentView().id !== 'impostazioni') draw();
-  else document.querySelector('.messages').replaceWith(errors());
+  else document.querySelector('.messages').replaceWith(notices());
 }
 
 function draw() {
@@ -76,7 +77,7 @@ function draw() {
   const isEmpty = view.filtered
     && !(view.id === 'partite' ? matches.length : playerNames(matches).some(({ name }) => name === filters.player));
   find('view').replaceChildren(
-    errors(),
+    notices(),
     isEmpty ? el('p', { class: 'empty' }, emptyText()) : view.draw(context));
 }
 
@@ -88,8 +89,9 @@ function emptyText() {
   return `Nessuna partita ${filters.mode} di ${filters.player} in questo periodo.`;
 }
 
-function errors() {
+function notices() {
   return el('div', { class: 'messages' },
+    state.script_outdated ? scriptNotice() : null,
     (state.job?.errors ?? []).map((text) => el('p', { class: 'message', role: 'alert' }, `⚠ ${text}`)));
 }
 

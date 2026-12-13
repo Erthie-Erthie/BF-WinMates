@@ -10,8 +10,6 @@ from .columns import COLUMNS, EDITABLE, parse_value
 from .importer import import_folder
 from .names import rename
 
-SCRIPT_PATH = config_module.PROJECT_DIR / "google" / "Code.gs"
-
 _FOLDER_DIALOG = """
 import sys, tkinter
 from tkinter import filedialog
@@ -44,6 +42,7 @@ class App:
             },
             "config": settings,
             "job": self.updater.status,
+            "script_outdated": self.updater.script_outdated,
             "version": updates.status(),
         }
 
@@ -102,8 +101,7 @@ class App:
         return result.stdout
 
     def sheet_script(self):
-        return SCRIPT_PATH.read_text(encoding="utf-8").replace(
-            "__TOKEN__", self.config.sheet_token)
+        return sheets.script_for(self.config.sheet_token)
 
 
 class Updater:
@@ -115,6 +113,7 @@ class Updater:
         self._working = threading.Lock()        # un solo lavoro alla volta sui dati
         self._requested = None      # None, "sheet" oppure "all"
         self.status = {"running": False, "text": "", "errors": []}
+        self.script_outdated = False        # lo script nel foglio va sostituito
 
     def start(self, only_sheet=False):
         with self._lock:
@@ -164,9 +163,13 @@ class Updater:
 
     def _sync_sheet(self, restore=False):
         if not self._config.sheet_script_url:
+            self.script_outdated = False
             return 0
         client = sheets.SheetClient(self._config.sheet_script_url, self._config.sheet_token)
-        return sheets.synchronize(client, self._storage, self._config.nickname, restore)
+        try:
+            return sheets.synchronize(client, self._storage, self._config.nickname, restore)
+        finally:
+            self.script_outdated = client.outdated
 
     def _official(self):
         official.update_snapshot(self._config, self._storage)

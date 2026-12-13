@@ -5,6 +5,7 @@
  * @OnlyCurrentDoc
  */
 const TOKEN = '__TOKEN__';
+const VERSION = '__VERSION__';     // se non è l'ultima, il programma avvisa
 const SHEET_NAME = 'Partite';
 const HEADER_ROWS = 2;
 
@@ -28,7 +29,7 @@ function doPost(event) {
 }
 
 function reply(data) {
-  return ContentService.createTextOutput(JSON.stringify(data))
+  return ContentService.createTextOutput(JSON.stringify({ version: VERSION, ...data }))
     .setMimeType(ContentService.MimeType.JSON);
 }
 

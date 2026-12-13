@@ -45,6 +45,9 @@ valore è stato cambiato in entrambi, vale quello del programma.
 Per eliminare una partita usa il programma: una riga cancellata solo dal foglio
 viene riscritta all'aggiornamento successivo.
 
+Il programma si aggiorna da solo, lo script nel foglio no: quando va sostituito, in tutte
+le schermate compare un avviso con i passaggi da seguire.
+
 Il foglio è anche la copia di backup online delle partite. Se cambi PC o perdi i dati:
 
 1. Installa il programma sul PC nuovo.

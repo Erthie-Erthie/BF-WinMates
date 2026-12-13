@@ -1,3 +1,4 @@
+import json
 import os
 import tempfile
 import unittest
@@ -237,6 +238,33 @@ class RestoreTest(unittest.TestCase):
         with patch("urllib.request.urlopen", side_effect=OSError("rete")):
             with self.assertRaisesRegex(ValueError, "non raggiungibile"):
                 app.restore_from_sheet()
+
+
+class ScriptVersionTest(unittest.TestCase):
+    """Lo script nel foglio non si aggiorna da solo: bisogna accorgersi che è vecchio."""
+
+    def outdated_after(self, **answer):
+        with tempfile.TemporaryDirectory() as folder:
+            app = App(Config(sheet_script_url="https://example.invalid/exec"), Storage(Path(folder) / "t.db"))
+            with patch("urllib.request.urlopen") as urlopen:
+                urlopen.return_value.__enter__.return_value.read.return_value = json.dumps(answer).encode()
+                try:
+                    app.restore_from_sheet()
+                except ValueError:
+                    pass
+            return app.state()["script_outdated"]
+
+    def test_only_an_old_script_is_reported(self):
+        self.assertFalse(self.outdated_after(rows=[], version=sheets.script_version()))
+        self.assertTrue(self.outdated_after(rows=[], version="vecchia"))
+        self.assertTrue(self.outdated_after(rows=[]))       # script precedente alle versioni
+        self.assertTrue(self.outdated_after(error="qualcosa", version="vecchia"))
+
+    def test_the_copied_script_contains_token_and_version(self):
+        script = sheets.script_for("segreto")
+        self.assertIn("'segreto'", script)
+        self.assertIn(f"'{sheets.script_version()}'", script)
+        self.assertNotIn("__", script)
 
 
 class OfficialTest(unittest.TestCase):

@@ -3,14 +3,28 @@
 Il foglio è raggiunto tramite un piccolo script (google/Code.gs) che l'utente
 incolla nel foglio stesso: nessuna libreria Google e nessuna chiave da gestire.
 """
+import hashlib
 import json
 import urllib.request
 
 from .checks import find_issues, summary
 from .columns import COLUMNS, EDITABLE, parse_value
+from .config import PROJECT_DIR
 from .duplicates import find_same
 
+SCRIPT_PATH = PROJECT_DIR / "google" / "Code.gs"
 TIMEOUT = 60
+
+
+def script_version():
+    """Ricavata dal contenuto: cambia da sola ogni volta che cambia Code.gs."""
+    return hashlib.sha1(SCRIPT_PATH.read_text(encoding="utf-8").encode()).hexdigest()[:8]
+
+
+def script_for(token):
+    """Lo script da incollare nel foglio."""
+    source = SCRIPT_PATH.read_text(encoding="utf-8")
+    return source.replace("__TOKEN__", token).replace("__VERSION__", script_version())
 
 
 class SheetError(Exception):
@@ -20,6 +34,7 @@ class SheetError(Exception):
 class SheetClient:
     def __init__(self, url, token):
         self._url, self._token = url, token
+        self.outdated = False       # si scopre dalla prima risposta dello script
 
     def read(self):
         """Righe del foglio come testo: {id: {chiave: testo}}."""
@@ -50,6 +65,7 @@ class SheetClient:
                              "dello script e che l'accesso sia impostato su Chiunque") from error
         except OSError as error:
             raise SheetError(f"Foglio Google non raggiungibile: {error}") from error
+        self.outdated = answer.get("version") != script_version()
         if "error" in answer:
             raise SheetError(f"Errore dal foglio Google: {answer['error']}")
         return answer

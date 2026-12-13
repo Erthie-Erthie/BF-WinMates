@@ -98,6 +98,10 @@ Tema chiaro/scuro: colori in `docs/style.css` con `light-dark()`, scelta in `doc
   foglio" (`synchronize(restore=True)`), che aggiunge e non cancella; quelle eliminate sul PC non tornano.
   Nel foglio non ci sono screenshot, impostazioni, correzioni dei nick e storico ufficiale. Un PC nuovo
   ha un altro token, quindi lo script va ricopiato nel foglio.
+- **Versione dello script** (chiesta dall'utente): lo script nel foglio non si può aggiornare da qui. La sua
+  versione è l'hash di `Code.gs` (`sheets.script_version`), inclusa in ogni risposta; se è diversa compare un
+  avviso in tutte le schermate (`scriptNotice` in `views/sheet.js`). Quindi **ogni** modifica a `Code.gs`, anche
+  un commento, obbliga l'utente a ricopiarlo a mano: modificarlo solo se serve davvero.
 - tracker.gg blocca i programmi (403) e non ha un'API pubblica per BF6: c'è solo il link al profilo.
 - gametools.network: la ricerca per nome non funziona. Serve solo `nucleus_id`, il numero utente EA:
   `official.find_user_id` lo ricava dall'EA ID (`userId` nei dati della pagina
