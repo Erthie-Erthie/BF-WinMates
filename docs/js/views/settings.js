@@ -42,10 +42,11 @@ export function settings({ config, version, refresh }) {
       el('label', {}, 'Cartella', el('div', { class: 'row' }, folder,
         el('button', { type: 'button', onclick: choose }, 'Sfoglia…'))),
       el('label', {}, 'Il tuo nickname nel gioco', input('nickname')))),
-    card('Foglio Google', null, sheetGuide(config, message), el('div', { class: 'form' },
+    card('Foglio Google', null, backupNotice(config), sheetGuide(config, message), el('div', { class: 'form' },
       el('label', {}, 'Link del foglio', input('sheet_id')),
       el('label', {}, 'Indirizzo dello script (finisce con /exec)',
-        input('sheet_script_url', { type: 'url', placeholder: 'https://script.google.com/macros/s/…/exec' })))),
+        input('sheet_script_url', { type: 'url', placeholder: 'https://script.google.com/macros/s/…/exec' }))),
+      restoreFromSheet(config, refresh)),
     card('Statistiche ufficiali', 'Facoltative: servono a confrontare gli screenshot con i totali registrati dal gioco.',
       officialGuide(), el('div', { class: 'form' },
         el('label', {}, 'Nome del tuo account EA (EA ID)', el('div', { class: 'row' }, eaId,
@@ -69,6 +70,42 @@ function versionInfo({ installed, development, problem }) {
     installed.sha ? `Versione del ${published}: ${installed.message}` : 'Nessun aggiornamento ancora installato.',
     problem ? `⚠ Ultimo controllo non riuscito: ${problem}` : 'Gli aggiornamenti arrivano da GitHub a ogni avvio.',
   ];
+}
+
+function backupNotice({ sheet_script_url: connected }) {
+  return el('div', { class: `message ${connected ? 'info' : 'warning'}` },
+    el('strong', {}, 'Il foglio Google è la copia di backup online delle tue partite.'),
+    el('p', {}, connected
+      ? 'A ogni aggiornamento le partite vengono copiate nel foglio. Se cambi PC o perdi i dati, puoi recuperarle da lì.'
+      : '⚠ Non è ancora collegato: le partite sono salvate solo su questo PC. Se il PC si rompe o lo cambi, le perdi.'));
+}
+
+// Dopo il ripristino la pagina si ridisegna: l’esito va ricordato per poterlo mostrare
+let lastRestore = '';
+
+function restoreFromSheet({ sheet_script_url: connected }, refresh) {
+  const result = el('span', { role: 'status' }, lastRestore);
+  const restore = async ({ target: button }) => {
+    button.disabled = true;
+    result.textContent = 'Ripristino in corso…';
+    try {
+      const { restored } = await send('restore');
+      lastRestore = restored
+        ? `✓ ${restored} ${restored === 1 ? 'partita recuperata' : 'partite recuperate'} dal foglio.`
+        : '✓ Nessuna partita da recuperare: quelle del foglio sono già su questo PC.';
+      await refresh();
+    } catch (problem) {
+      result.textContent = `⚠ ${problem.message}`;
+      button.disabled = false;
+    }
+  };
+  return el('div', { class: 'restore' },
+    el('div', { class: 'row' },
+      el('button', { type: 'button', disabled: !connected, onclick: restore }, 'Ripristina le partite dal foglio'), result),
+    el('p', { class: 'note' }, connected
+      ? 'Aggiunge le partite che sono nel foglio ma non su questo PC. Non cancella nulla.'
+      : 'Disponibile dopo aver collegato il foglio. Su un PC nuovo ripeti la procedura qui sopra con lo stesso foglio, '
+        + 'salva e poi premi questo pulsante.'));
 }
 
 function sheetGuide(config, message) {

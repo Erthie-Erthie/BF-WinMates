@@ -63,6 +63,7 @@ class _Handler(BaseHTTPRequestHandler):
             "/api/match/delete": lambda data: self.app.delete_match(data["id"]),
             "/api/rename": lambda data: {"matches": self.app.rename_player(data["old"], data["new"])},
             "/api/config": self.app.save_config,
+            "/api/restore": lambda data: {"restored": self.app.restore_from_sheet()},
             "/api/find-ea-user": lambda data: {"user_id": official.find_user_id(data["ea_id"])},
             "/api/choose-folder": lambda data: {"folder": self.app.choose_folder()},
         }

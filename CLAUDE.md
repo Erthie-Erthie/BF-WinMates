@@ -93,6 +93,11 @@ Tema chiaro/scuro: colori in `docs/style.css` con `light-dark()`, scelta in `doc
 - **Specialità**: scheda a parte, per il giocatore e i compagni con almeno 5 partite insieme. I valori
   esistono solo per le partite in cui il gioco ha assegnato quella specialità.
 - Foglio: riga 1 nascosta con le chiavi, riga 2 intestazioni. Unione a tre vie in `sheets.merge`.
+- **Il foglio è il backup online** (chiesto dall'utente, avviso nelle Impostazioni). La sincronizzazione
+  normale non scarica le partite che sono solo nel foglio: lo fa il pulsante "Ripristina le partite dal
+  foglio" (`synchronize(restore=True)`), che aggiunge e non cancella; quelle eliminate sul PC non tornano.
+  Nel foglio non ci sono screenshot, impostazioni, correzioni dei nick e storico ufficiale. Un PC nuovo
+  ha un altro token, quindi lo script va ricopiato nel foglio.
 - tracker.gg blocca i programmi (403) e non ha un'API pubblica per BF6: c'è solo il link al profilo.
 - gametools.network: la ricerca per nome non funziona. Serve solo `nucleus_id`, il numero utente EA:
   `official.find_user_id` lo ricava dall'EA ID (`userId` nei dati della pagina
@@ -113,8 +118,8 @@ Verificati 9 screenshot reali: 8 in 21:9 e 1 in 16:9, tutti Quad.
 
 Da fare:
 - [ ] L'utente deve scaricare una volta lo ZIP da GitHub sul suo PC; poi il programma si aggiorna da solo.
-- [ ] L'utente deve collegare il foglio (Impostazioni > Foglio Google). `Code.gs` è stato provato
-      solo con un foglio simulato. `@OnlyCurrentDoc` limita il permesso a quel foglio: da confermare
+- [ ] L'utente deve collegare il foglio (Impostazioni > Foglio Google): finora i dati sono solo in
+      locale. `Code.gs` e il ripristino sono stati provati solo con un foglio simulato. `@OnlyCurrentDoc` limita il permesso a quel foglio: da confermare
       dal vivo che funzioni con `doPost` (la documentazione di Google non lo dice).
 - [ ] Verificare uno screenshot **Duo** reale: finora solo simulato con due schede centrate.
 - [ ] Pagina per gli amici: attivare GitHub Pages (ramo main, cartella /docs) se l'utente conferma.

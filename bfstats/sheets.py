@@ -55,10 +55,14 @@ class SheetClient:
         return answer
 
 
-def synchronize(client, storage, nickname):
-    """Riporta qui le correzioni fatte nel foglio, poi aggiorna il foglio."""
+def synchronize(client, storage, nickname, restore=False):
+    """Riporta qui le correzioni fatte nel foglio, poi aggiorna il foglio.
+
+    Con restore aggiunge anche le partite che sono solo nel foglio. Restituisce quante.
+    """
     remote = client.read()
     _link_same_matches(remote, storage)
+    restored = _restore_missing(remote, storage) if restore else 0
     base = storage.synced()
     for match in storage.matches():
         row = remote.get(match["id"])
@@ -77,7 +81,7 @@ def synchronize(client, storage, nickname):
     if changed or deleted:
         client.write(changed, deleted)
     storage.mark_synced(matches)
-    return len(changed)
+    return restored
 
 
 def _link_same_matches(remote, storage):
@@ -90,6 +94,15 @@ def _link_same_matches(remote, storage):
         if same:
             storage.change_id(match["id"], same["id"])
             others.remove(same)
+
+
+def _restore_missing(remote, storage):
+    """Ricrea le partite presenti solo nel foglio, tranne quelle eliminate dall'utente."""
+    known = {match["id"] for match in storage.matches()} | storage.deleted_ids()
+    missing = [row for match_id, row in remote.items() if match_id not in known]
+    for row in missing:
+        storage.save_match(merge({"id": row["id"], "file": row.get("file")}, {}, row))
+    return len(missing)
 
 
 def merge(local, base, remote):

@@ -13,7 +13,7 @@ function doPost(event) {
   lock.waitLock(30000);
   try {
     const request = JSON.parse(event.postData.contents);
-    if (request.token !== TOKEN) return reply({ error: 'token non valido' });
+    if (request.token !== TOKEN) return reply({ error: 'lo script appartiene a un altro PC. Ripeti la procedura "Come collegarlo" nelle Impostazioni' });
     if (request.action === 'read') return reply({ rows: readRows() });
     if (request.action === 'write') {
       writeRows(request);

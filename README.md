@@ -45,6 +45,15 @@ valore è stato cambiato in entrambi, vale quello del programma.
 Per eliminare una partita usa il programma: una riga cancellata solo dal foglio
 viene riscritta all'aggiornamento successivo.
 
+Il foglio è anche la copia di backup online delle partite. Se cambi PC o perdi i dati:
+
+1. Installa il programma sul PC nuovo.
+2. Ripeti la procedura guidata con lo stesso foglio, sostituendo lo script che contiene, e salva.
+3. Premi **Ripristina le partite dal foglio**.
+
+Vengono aggiunte solo le partite che mancano sul PC. Nel foglio non ci sono le immagini,
+le impostazioni e lo storico dei totali ufficiali.
+
 ## Pagina per gli amici
 
 La cartella `docs` può essere pubblicata con GitHub Pages. Aperta con

@@ -116,6 +116,9 @@ details > summary { cursor: pointer; color: var(--text-2); font-size: 13px; marg
 /* Segnalazioni e impostazioni */
 .messages { display: grid; gap: 8px; margin-bottom: 16px; }
 .message { border: 1px solid var(--border); border-left: 4px solid var(--critical); background: var(--surface); border-radius: 6px; padding: 8px 12px; }
+.message.info { border-left-color: var(--accent); }
+.message.warning { border-left-color: var(--warning); }
+.restore { display: grid; gap: 6px; margin-top: 16px; }
 .issue { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; padding: 10px 0; border-bottom: 1px solid var(--grid); }
 .issue:last-child { border: 0; }
 .issue ul { margin: 2px 0 0; padding-left: 18px; }

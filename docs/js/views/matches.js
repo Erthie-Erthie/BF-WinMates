@@ -75,7 +75,7 @@ export function editMatch(match, { issues, columns, refresh }) {
   const dialog = el('dialog', { onclose: () => dialog.remove() },
     el('h2', {}, `${match.file} – ${format.date(match.date)}, ${format.hour(match.time)}`),
     found.length ? el('ul', {}, found.map(({ message }) => el('li', {}, message))) : null,
-    el('img', { src: screenshotUrl(match.id), alt: 'Screenshot della partita', loading: 'lazy' }),
+    el('img', { src: screenshotUrl(match.id), alt: 'Screenshot della partita', loading: 'lazy', onerror: noScreenshot }),
     el('form', { onsubmit: (event) => { event.preventDefault(); save(); } },
       group('Partita', editable.filter(({ key }) => !/^p\d_/.test(key))),
       slots.map(playerGroup),
@@ -87,4 +87,9 @@ export function editMatch(match, { issues, columns, refresh }) {
         el('button', { type: 'button', class: 'push', onclick: remove }, 'Elimina partita'))));
   document.body.append(dialog);
   dialog.showModal();
+}
+
+// Succede con le partite recuperate dal foglio, che contiene solo i dati
+function noScreenshot({ target }) {
+  target.replaceWith(el('p', { class: 'note' }, 'Lo screenshot di questa partita non è su questo PC.'));
 }

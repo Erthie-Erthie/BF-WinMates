@@ -189,6 +189,56 @@ class SheetSyncTest(unittest.TestCase):
         self.assertEqual(self.sheet.rows, {})
 
 
+class RestoreTest(unittest.TestCase):
+    """Un PC nuovo, senza dati, collegato al foglio di quello vecchio."""
+
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.old, self.new = (Storage(Path(folder.name) / f"{name}.db") for name in ("old", "new"))
+        self.sheet = FakeSheet()
+        self.old.save_match(make_match(p2_deaths=None))
+        self.old.save_match(make_match("p-2", duration="9:59", placement=7, p1_score=1, p2_score=2))
+        sheets.synchronize(self.sheet, self.old, "Io")
+
+    def restore(self):
+        return sheets.synchronize(self.sheet, self.new, "Io", restore=True)
+
+    def test_every_value_comes_back(self):
+        before = self.sheet.read()
+        self.assertEqual(self.restore(), 2)
+        for old, new in zip(self.old.matches(), self.new.matches(), strict=True):
+            for column in COLUMNS:
+                if column.key != "check":       # calcolata, non salvata
+                    self.assertEqual(new.get(column.key), old.get(column.key), column.key)
+        self.assertEqual((self.sheet.rows, self.sheet.writes), (before, 1))     # foglio intatto
+        self.assertEqual(self.restore(), 0)
+
+    def test_normal_sync_restores_nothing(self):
+        sheets.synchronize(self.sheet, self.new, "Io")
+        self.assertEqual(self.new.matches(), [])
+        self.assertEqual(len(self.sheet.rows), 2)
+
+    def test_local_matches_are_kept_and_not_repeated(self):
+        self.new.save_match(make_match("p-9", map="Corretta qui"))      # è p-1, letta da un altro file
+        self.assertEqual(self.restore(), 1)
+        self.assertEqual(sorted(match["id"] for match in self.new.matches()), ["p-1", "p-2"])
+
+    def test_deleted_matches_stay_deleted(self):
+        self.new.delete_match("p-1")
+        self.assertEqual(self.restore(), 1)
+        self.assertEqual([match["id"] for match in self.new.matches()], ["p-2"])
+
+    def test_the_button_explains_what_went_wrong(self):
+        app = App(Config(nickname="Io"), self.new)
+        with self.assertRaisesRegex(ValueError, "Prima collega"):
+            app.restore_from_sheet()
+        app.config.sheet_script_url = "https://example.invalid/exec"
+        with patch("urllib.request.urlopen", side_effect=OSError("rete")):
+            with self.assertRaisesRegex(ValueError, "non raggiungibile"):
+                app.restore_from_sheet()
+
+
 class OfficialTest(unittest.TestCase):
     def test_totals_and_comparison(self):
         def answer(matches):

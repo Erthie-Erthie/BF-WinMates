@@ -62,6 +62,7 @@ async function pollJob() {
   }
   polling = false;
   if (!document.querySelector('dialog[open]') && currentView().id !== 'impostazioni') draw();
+  else document.querySelector('.messages').replaceWith(errors());
 }
 
 function draw() {

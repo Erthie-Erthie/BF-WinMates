@@ -85,6 +85,15 @@ class App:
         config_module.save(self.config)
         self.updater.start()
 
+    def restore_from_sheet(self):
+        """Recupera le partite che sono solo nel foglio. Restituisce quante ne ha aggiunte."""
+        if not self.config.sheet_script_url:
+            raise ValueError("Prima collega il foglio Google e premi Salva e aggiorna")
+        try:
+            return self.updater.restore()
+        except sheets.SheetError as error:
+            raise ValueError(str(error)) from error
+
     def choose_folder(self):
         """Finestra di Windows per scegliere la cartella (in un processo a parte)."""
         result = subprocess.run(
@@ -102,7 +111,8 @@ class Updater:
 
     def __init__(self, config, storage):
         self._config, self._storage = config, storage
-        self._lock = threading.Lock()
+        self._lock = threading.Lock()           # protegge richieste e stato
+        self._working = threading.Lock()        # un solo lavoro alla volta sui dati
         self._requested = None      # None, "sheet" oppure "all"
         self.status = {"running": False, "text": "", "errors": []}
 
@@ -115,6 +125,11 @@ class Updater:
             self.status = {"running": True, "text": "Avvio…", "errors": []}
         threading.Thread(target=self._run, daemon=True).start()
 
+    def restore(self):
+        """Aspetta il lavoro in corso, poi recupera dal foglio le partite mancanti."""
+        with self._working:
+            return self._sync_sheet(restore=True)
+
     def _run(self):
         while True:
             with self._lock:
@@ -123,13 +138,14 @@ class Updater:
                     self.status = {**self.status, "running": False}
                     return
                 self.status = {**self.status, "errors": []}
-            if requested == "all":
-                self._step(self._import)
-            else:
-                self.status["text"] = "Modifiche salvate"
-            self._step(self._sync_sheet)
-            if requested == "all":
-                self._step(self._official)
+            with self._working:
+                if requested == "all":
+                    self._step(self._import)
+                else:
+                    self.status["text"] = "Modifiche salvate"
+                self._step(self._sync_sheet)
+                if requested == "all":
+                    self._step(self._official)
 
     def _step(self, action):
         try:
@@ -146,11 +162,11 @@ class Updater:
             self._config.screenshots_dir, self._storage, self._config.nickname, progress)
         self.status["text"] = f"{added} nuove partite" if added else "Nessuna nuova partita"
 
-    def _sync_sheet(self):
+    def _sync_sheet(self, restore=False):
         if not self._config.sheet_script_url:
-            return
+            return 0
         client = sheets.SheetClient(self._config.sheet_script_url, self._config.sheet_token)
-        sheets.synchronize(client, self._storage, self._config.nickname)
+        return sheets.synchronize(client, self._storage, self._config.nickname, restore)
 
     def _official(self):
         official.update_snapshot(self._config, self._storage)
