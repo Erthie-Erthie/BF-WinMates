@@ -23,7 +23,7 @@ altri file pubblicati) ID, token, link del foglio o nickname dei compagni. Stann
 ## Comandi
 
 ```
-installa.bat                                   una volta sola: crea .venv e l'icona sul desktop
+installa.bat                                   una volta sola: installa Python se manca, crea .venv e l'icona
 icona "Battlefield Stats" sul desktop          avvio normale, senza terminale (pythonw -m bfstats)
 .venv\Scripts\python -m bfstats --no-browser   avvio senza aprire il browser (porta 8626)
 .venv\Scripts\python -m unittest               test

@@ -12,11 +12,7 @@ dati in un foglio Google e mostra le statistiche in una pagina web locale.
 
 ## Requisiti
 
-Windows 10 o 11 e Python 3.10 o successivo:
-
-```
-winget install Python.Python.3.13
-```
+Windows 10 o 11. Serve anche Python 3.10 o successivo: se manca, lo installa `installa.bat`.
 
 ## Installazione e avvio
 

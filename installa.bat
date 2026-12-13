@@ -4,18 +4,36 @@ rem oppure di nuovo se la cartella viene spostata o copiata su un altro PC.
 cd /d "%~dp0"
 title Battlefield Stats - installazione
 
-where py >nul 2>nul
-if errorlevel 1 (
-    echo Python non trovato. Installalo con:  winget install Python.Python.3.13
-    pause
-    exit /b 1
-)
+call :trova_python
+if defined PYTHON goto prepara
+echo Manca Python, il linguaggio con cui funziona il programma. Lo installo, e' gratuito...
+winget install --id Python.Python.3.13 --exact --source winget --scope user --silent --accept-package-agreements --accept-source-agreements
+call :trova_python
+if not defined PYTHON goto senza_python
+
+:prepara
 echo Preparo il programma, ci vuole circa un minuto...
-py -3 -m venv .venv || goto errore
+%PYTHON% -m venv .venv || goto errore
 ".venv\Scripts\python.exe" -m pip install -q --disable-pip-version-check -r requirements.txt || goto errore
 ".venv\Scripts\python.exe" -m bfstats.shortcut || goto errore
 start "" ".venv\Scripts\pythonw.exe" -m bfstats
 exit /b 0
+
+rem Subito dopo l'installazione il comando "py" non c'e' ancora: si guarda anche nelle cartelle
+:trova_python
+set "PYTHON="
+py -3 -c "import sys; sys.exit(sys.version_info < (3, 10))" >nul 2>nul && set "PYTHON=py -3"
+if defined PYTHON exit /b 0
+for /d %%D in ("%ProgramFiles%\Python31?" "%LocalAppData%\Programs\Python\Python31?") do if exist "%%~D\python.exe" set PYTHON="%%~D\python.exe"
+exit /b 0
+
+:senza_python
+echo.
+echo Non sono riuscito a installare Python da solo. Si apre la pagina per scaricarlo:
+echo installalo, poi fai di nuovo doppio clic su installa.bat.
+start "" https://www.python.org/downloads/windows/
+pause
+exit /b 1
 
 :errore
 echo.
