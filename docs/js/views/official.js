@@ -8,7 +8,7 @@ const seasonNumber = (name) => Number(name.replace(/\D/g, ''));
 
 export function officialView({ allMatches, official, config }) {
   if (!official.latest) {
-    return el('p', { class: 'empty' }, 'Dati ufficiali non ancora disponibili. Controlla gli ID nelle impostazioni e premi Aggiorna.');
+    return el('p', { class: 'empty' }, 'Dati ufficiali non ancora disponibili. Scrivi il numero utente EA nelle impostazioni e premi Aggiorna.');
   }
   const { totals, taken_at: takenAt } = official.latest;
   const seasons = Object.keys(totals).sort((a, b) => seasonNumber(b) - seasonNumber(a));

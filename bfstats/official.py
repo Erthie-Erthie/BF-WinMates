@@ -5,10 +5,14 @@ Salvando una fotografia a ogni aggiornamento si può però confrontare quanto
 sono cresciuti i totali con gli screenshot importati nello stesso periodo.
 """
 import json
+import re
+import urllib.error
+import urllib.parse
 import urllib.request
 from datetime import datetime, timedelta
 
 URL = "https://api.gametools.network/bf6/multiple/?raw=true"
+PROFILE_URL = "https://www.ea.com/games/battlefield/battlefield-6/player-stats/"
 # Il servizio rifiuta i programmi che non si presentano con un nome
 HEADERS = {"Content-Type": "application/json", "User-Agent": "BattlefieldStats/1.0"}
 TIMEOUT = 60
@@ -28,27 +32,49 @@ FIELDS = {
 }
 
 
-class OfficialError(Exception):
+class OfficialError(ValueError):
     pass
+
+
+def find_user_id(ea_id):
+    """Il numero utente EA dal nome dell'account: è nei dati della sua pagina su ea.com."""
+    ea_id = ea_id.strip()
+    if not ea_id:
+        raise OfficialError("Scrivi il nome del tuo account EA")
+    request = urllib.request.Request(PROFILE_URL + urllib.parse.quote(ea_id, safe=""), headers=HEADERS)
+    try:
+        with urllib.request.urlopen(request, timeout=TIMEOUT) as response:
+            page = response.read().decode("utf-8")
+    except urllib.error.HTTPError as error:
+        if error.code == 404:
+            raise OfficialError(f"Nessun giocatore di Battlefield 6 con account EA {ea_id}") from error
+        raise OfficialError(f"Il sito EA non risponde: {error}") from error
+    except OSError as error:
+        raise OfficialError(f"Il sito EA non risponde: {error}") from error
+    found = re.search(r'"playerStatsSummary":\{[^{}]*?"userId":"(\d+)"', page)
+    if not found:
+        raise OfficialError("La pagina EA non mostra il numero: il profilo potrebbe essere privato")
+    return found[1]
 
 
 def update_snapshot(config, storage):
     """Salva i totali attuali, al massimo una volta ogni pochi minuti."""
-    if not (config.persona_id and config.nucleus_id):
+    if not config.nucleus_id:
         return
     snapshots = storage.snapshots()
     now = datetime.now()
     if snapshots and now - datetime.fromisoformat(snapshots[-1]["taken_at"]) < MIN_INTERVAL:
         return
-    totals = parse_totals(_fetch(config.persona_id, config.nucleus_id))
+    totals = parse_totals(_fetch(config.nucleus_id))
     if not totals:
-        raise OfficialError("Nessun dato REDSEC ricevuto: controlla gli ID nelle impostazioni")
+        raise OfficialError("Nessun dato REDSEC ricevuto: controlla il numero utente EA nelle impostazioni")
     storage.save_snapshot(now.isoformat(timespec="seconds"), totals)
 
 
-def _fetch(persona_id, nucleus_id):
+def _fetch(nucleus_id):
     try:
-        body = [{"player_id": int(persona_id), "user_id": int(nucleus_id), "platform": "pc"}]
+        # player_id è obbligatorio ma ignorato, e "pc" dà gli stessi dati di "steam"
+        body = [{"player_id": 0, "user_id": int(nucleus_id), "platform": "pc"}]
         request = urllib.request.Request(
             URL, data=json.dumps(body).encode(), headers=HEADERS)
         with urllib.request.urlopen(request, timeout=TIMEOUT) as response:
@@ -62,7 +88,7 @@ def parse_totals(answer):
     totals = {}
     for player in answer.get("playerStats", []):
         for category in player["categories"]:
-            for stat in category["catFields"]:
+            for stat in category.get("catFields", []):     # assente se il numero è sbagliato
                 name = FIELDS.get(stat["name"])
                 scope = {f["name"]: f.get("value") for f in stat.get("fields", [])}
                 if not name or scope.keys() != {"GameMode", "Season"}:

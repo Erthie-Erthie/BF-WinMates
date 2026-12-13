@@ -4,6 +4,7 @@ import unittest
 from datetime import datetime
 from pathlib import Path
 from unittest.mock import patch
+from urllib.error import HTTPError
 
 from bfstats import official, sheets
 from bfstats.checks import find_issues
@@ -192,6 +193,28 @@ class OfficialTest(unittest.TestCase):
         result = official.compare(snapshots, [make_match(), make_match("p-2", date="2026-01-01")])
         self.assertEqual(result["modes"]["Duo"], {"official": 2, "screenshots": 1})
         self.assertIsNone(official.compare(snapshots[:1], []))
+
+    def test_wrong_user_gives_no_totals(self):
+        self.assertEqual(official.parse_totals({"playerStats": [{"categories": [{"catName": "x"}]}]}), {})
+
+    def find_user(self, page=b"", error=None, ea_id="Io & Co"):
+        with patch("urllib.request.urlopen", side_effect=error) as urlopen:
+            urlopen.return_value.__enter__.return_value.read.return_value = page
+            return official.find_user_id(ea_id), urlopen.call_args.args[0].full_url
+
+    def test_user_number_from_the_ea_account_name(self):
+        page = b'{"userId":"1","playerStatsSummary":{"playerTag":"io","userId":"42","platform":"x"}}'
+        number, url = self.find_user(page)
+        self.assertEqual(number, "42")
+        self.assertTrue(url.endswith("/player-stats/Io%20%26%20Co"))
+
+    def test_user_number_not_found(self):
+        missing = HTTPError("", 404, "Not Found", None, None)
+        for arguments, text in (
+                ({"error": missing}, "Nessun giocatore"), ({"error": OSError("rete")}, "non risponde"),
+                ({"page": b"<html>"}, "privato"), ({"ea_id": " "}, "Scrivi")):
+            with self.subTest(text), self.assertRaisesRegex(ValueError, text):
+                self.find_user(**arguments)
 
 
 class ConfigTest(unittest.TestCase):

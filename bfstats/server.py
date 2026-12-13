@@ -5,6 +5,8 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
+from . import official
+
 WEB_DIR = Path(__file__).resolve().parent.parent / "docs"
 CONTENT_TYPES = {
     ".html": "text/html; charset=utf-8", ".css": "text/css; charset=utf-8",
@@ -61,6 +63,7 @@ class _Handler(BaseHTTPRequestHandler):
             "/api/match/delete": lambda data: self.app.delete_match(data["id"]),
             "/api/rename": lambda data: self.app.rename_player(data["old"], data["new"]),
             "/api/config": self.app.save_config,
+            "/api/find-ea-user": lambda data: {"user_id": official.find_user_id(data["ea_id"])},
             "/api/choose-folder": lambda data: {"folder": self.app.choose_folder()},
         }
         action = actions.get(self.path)

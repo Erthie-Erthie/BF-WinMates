@@ -56,6 +56,7 @@ spento. Il foglio deve essere visibile a chiunque abbia il link.
 Impostazioni, partite e screenshot restano nella cartella `data` e nella
 cartella scelta: non fanno parte di questo repository. Le statistiche ufficiali
 arrivano da [gametools.network](https://gametools.network), un servizio non
-ufficiale a cui vengono inviati solo gli ID del giocatore.
+ufficiale a cui viene inviato solo il numero utente EA. Il pulsante **Trova il numero** lo cerca
+sul sito EA a partire dal nome dell'account. Vale anche per chi gioca da Steam.
 
 Progetto amatoriale, non affiliato a Electronic Arts.

@@ -8,15 +8,24 @@ export function settings({ config, version, refresh }) {
   const folder = input('screenshots_dir');
   const message = el('span', { role: 'status', class: 'note' });
 
-  const guard = (action) => async (event) => {
+  const eaId = el('input', { value: config.nickname });      // serve solo per la ricerca: non si salva
+  const userId = input('nucleus_id', { inputmode: 'numeric' });
+  const eaMessage = el('p', { role: 'status', class: 'note' });
+
+  const guard = (action, output = message) => async (event) => {
     event.preventDefault();
-    message.textContent = '';
+    output.textContent = '';
     try {
       await action(event);
     } catch (problem) {
-      message.textContent = problem.message;
+      output.textContent = problem.message;
     }
   };
+  const findUser = guard(async () => {
+    eaMessage.textContent = 'Ricerca sul sito EA…';
+    userId.value = (await send('find-ea-user', { ea_id: eaId.value })).user_id;
+    eaMessage.textContent = 'Trovato. Premi "Salva e aggiorna" in fondo alla pagina.';
+  }, eaMessage);
   const choose = guard(async () => {
     const chosen = await send('choose-folder');
     if (chosen.folder) folder.value = chosen.folder;
@@ -37,9 +46,14 @@ export function settings({ config, version, refresh }) {
       el('label', {}, 'Link del foglio', input('sheet_id')),
       el('label', {}, 'Indirizzo dello script (finisce con /exec)',
         input('sheet_script_url', { type: 'url', placeholder: 'https://script.google.com/macros/s/…/exec' })))),
-    card('Statistiche ufficiali', null, el('div', { class: 'form' },
-      el('label', {}, 'ID del profilo tracker.gg (il numero nel link)', input('persona_id', { inputmode: 'numeric' })),
-      el('label', {}, 'ID utente EA', input('nucleus_id', { inputmode: 'numeric' })))),
+    card('Statistiche ufficiali', 'Facoltative: servono a confrontare gli screenshot con i totali registrati dal gioco.',
+      officialGuide(), el('div', { class: 'form' },
+        el('label', {}, 'Nome del tuo account EA (EA ID)', el('div', { class: 'row' }, eaId,
+          el('button', { type: 'button', onclick: findUser }, 'Trova il numero'))),
+        el('label', {}, 'Numero utente EA', userId),
+        eaMessage,
+        el('label', {}, 'Numero del profilo tracker.gg (solo per avere il link nella scheda Dati ufficiali)',
+          input('persona_id', { inputmode: 'numeric' })))),
     card('Pagina per gli amici', 'Sola lettura: mostra i dati del foglio Google anche quando questo PC è spento.',
       el('div', { class: 'form' },
         el('label', {}, 'Indirizzo della pagina pubblica', input('friends_page_url', { type: 'url' })),
@@ -73,8 +87,24 @@ function sheetGuide(config, message) {
       el('li', {}, 'Copia l’indirizzo dell’app web, incollalo qui sotto e salva.')));
 }
 
+function officialGuide() {
+  return el('details', {},
+    el('summary', {}, 'Cosa sono e dove si trovano'),
+    el('ol', {},
+      el('li', {}, 'L’EA ID è il nome pubblico del tuo account EA. Di solito è il nickname che hai nel gioco; '
+        + 'puoi controllarlo nelle impostazioni dell’account, su ', externalLink('https://myaccount.ea.com/', 'myaccount.ea.com'), '.'),
+      el('li', {}, 'Se giochi da Steam la procedura è la stessa: Battlefield 6 richiede comunque un account EA collegato. '
+        + 'Scrivi il nome dell’account EA, non quello di Steam.'),
+      el('li', {}, 'Il numero utente EA identifica il tuo account. Premi "Trova il numero" e viene compilato da solo.'),
+      el('li', {}, 'Se la ricerca non riesce, apri nel browser ea.com/games/battlefield/battlefield-6/player-stats/ seguito '
+        + 'dal tuo EA ID, premi Ctrl+U, cerca "userId" con Ctrl+F e copia il numero che segue.'),
+      el('li', {}, 'Il numero di tracker.gg si trova nel link del tuo profilo: tracker.gg/bf6/profile/NUMERO/overview.')));
+}
+
+const externalLink = (href, text) => el('a', { href, target: '_blank', rel: 'noopener' }, text);
+
 function friendsLink({ friends_page_url: page, sheet_id: sheet }) {
   if (!page || !sheet) return el('p', { class: 'note' }, 'Il link da condividere comparirà qui.');
   const link = `${page}?sheet=${encodeURIComponent(sheet)}`;
-  return el('p', {}, 'Link da condividere: ', el('a', { href: link, target: '_blank', rel: 'noopener' }, link));
+  return el('p', {}, 'Link da condividere: ', externalLink(link, link));
 }

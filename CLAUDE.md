@@ -90,10 +90,12 @@ Tema chiaro/scuro: colori in `docs/style.css` con `light-dark()`, scelta in `doc
   esistono solo per le partite in cui il gioco ha assegnato quella specialità.
 - Foglio: riga 1 nascosta con le chiavi, riga 2 intestazioni. Unione a tre vie in `sheets.merge`.
 - tracker.gg blocca i programmi (403) e non ha un'API pubblica per BF6: c'è solo il link al profilo.
-- gametools.network: la ricerca per nome non funziona. Servono `persona_id` (numero nel link di
-  tracker.gg) e `nucleus_id` (`userId` nei dati della pagina
-  ea.com/games/battlefield/battlefield-6/player-stats/NICK). `GraniteSquad0` = Quad,
-  `GraniteDuo0` = Duo. Stagioni 1 e 2 inaffidabili.
+- gametools.network: la ricerca per nome non funziona. Serve solo `nucleus_id`, il numero utente EA:
+  `official.find_user_id` lo ricava dall'EA ID (`userId` nei dati della pagina
+  ea.com/games/battlefield/battlefield-6/player-stats/EA_ID). `persona_id` (tracker.gg) è ignorato
+  dall'API e serve solo per il link. `GraniteSquad0` = Quad, `GraniteDuo0` = Duo. Stagioni 1 e 2 inaffidabili.
+- **Steam**: BF6 richiede comunque un account EA, quindi la procedura è la stessa. `platform` "pc" e
+  "steam" danno gli stessi dati, ma è stato provato solo con l'account dell'utente, non con uno Steam.
 - **Dati senza screenshot**: l'API dà solo totali, ma si aggiorna entro pochi minuti. Il 13/12/2026
   la differenza fra due letture ha dato esattamente kill, morti, assist e punteggio dell'utente
   nella partita giocata. Dà anche vittoria e top 2/3/4/5/10. Mancano piazzamento esatto, compagni e
