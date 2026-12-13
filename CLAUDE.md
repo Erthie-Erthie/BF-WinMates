@@ -95,9 +95,12 @@ Tema chiaro/scuro: colori in `docs/style.css` con `light-dark()`, scelta in `doc
 - Foglio: riga 1 nascosta con le chiavi, riga 2 intestazioni. Unione a tre vie in `sheets.merge`.
 - **Il foglio è il backup online** (chiesto dall'utente, avviso nelle Impostazioni). La sincronizzazione
   normale non scarica le partite che sono solo nel foglio: lo fa il pulsante "Ripristina le partite dal
-  foglio" (`synchronize(restore=True)`), che aggiunge e non cancella; quelle eliminate sul PC non tornano.
+  foglio" (`synchronize(restore=True)`), che aggiunge e non cancella.
   Nel foglio non ci sono screenshot, impostazioni, correzioni dei nick e storico ufficiale. Un PC nuovo
   ha un altro token, quindi lo script va ricopiato nel foglio.
+- **Le partite non si eliminano** (deciso dall'utente: sono statistiche), né dal programma né dal foglio: una
+  riga tolta dal foglio viene riscritta. In `Code.gs` resta `deleteRows`, mai usata (`sheets.write` manda una
+  lista vuota): toglierle insieme alla prossima modifica necessaria, per non far ricopiare lo script.
 - **Versione dello script** (chiesta dall'utente): lo script nel foglio non si può aggiornare da qui. La sua
   versione è l'hash di `Code.gs` (`sheets.script_version`), inclusa in ogni risposta; se è diversa compare un
   avviso in tutte le schermate (`scriptNotice` in `views/sheet.js`). Quindi **ogni** modifica a `Code.gs`, anche

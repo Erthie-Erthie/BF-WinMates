@@ -45,12 +45,12 @@ class SheetClient:
         rows = [dict(zip(keys, row)) for row in values[2:]]     # 0 chiavi, 1 intestazioni
         return {row["id"]: row for row in rows if row.get("id")}
 
-    def write(self, matches, deleted_ids):
+    def write(self, matches):
         self._call(
             action="write",
             columns=[{"key": c.key, "label": c.label, "kind": c.kind} for c in COLUMNS],
             rows=[[_cell(match.get(c.key)) for c in COLUMNS] for match in matches],
-            deleted=sorted(deleted_ids),
+            deleted=[],     # Code.gs lo richiede ancora, ma le partite non si eliminano
         )
 
     def _call(self, **payload):
@@ -93,9 +93,8 @@ def synchronize(client, storage, nickname, restore=False):
 
     matches = with_check(storage.matches(), nickname)
     changed = [m for m in matches if m["id"] not in remote or _differs(m, remote[m["id"]])]
-    deleted = storage.deleted_ids() & remote.keys()
-    if changed or deleted:
-        client.write(changed, deleted)
+    if changed:
+        client.write(changed)
     storage.mark_synced(matches)
     return restored
 
@@ -104,7 +103,7 @@ def _link_same_matches(remote, storage):
     """Se il foglio ha già una partita con un altro id, si usa quello invece di ripeterla."""
     local_ids = {match["id"] for match in storage.matches()}
     others = [merge({"id": key}, {}, row) for key, row in remote.items()
-              if key not in local_ids | storage.deleted_ids()]
+              if key not in local_ids]
     for match in storage.matches():
         same = find_same(match, others) if match["id"] not in remote else None
         if same:
@@ -113,8 +112,8 @@ def _link_same_matches(remote, storage):
 
 
 def _restore_missing(remote, storage):
-    """Ricrea le partite presenti solo nel foglio, tranne quelle eliminate dall'utente."""
-    known = {match["id"] for match in storage.matches()} | storage.deleted_ids()
+    """Ricrea le partite presenti solo nel foglio."""
+    known = {match["id"] for match in storage.matches()}
     missing = [row for match_id, row in remote.items() if match_id not in known]
     for row in missing:
         storage.save_match(merge({"id": row["id"], "file": row.get("file")}, {}, row))

@@ -59,10 +59,6 @@ class App:
         self.storage.save_match(match)
         self.updater.start(only_sheet=True)
 
-    def delete_match(self, match_id):
-        self.storage.delete_match(match_id)
-        self.updater.start(only_sheet=True)
-
     def rename_player(self, old, new):
         """Corregge un nick in tutte le partite, anche future. Restituisce quante ne ha cambiate."""
         new = new.strip()

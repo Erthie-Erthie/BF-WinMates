@@ -150,7 +150,6 @@ dialog legend { font-weight: 600; margin-bottom: 4px; padding: 0; }
 .fields input { width: 100%; color: var(--text); }
 .fields .wrong input { border: 2px solid var(--warning); }
 .actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
-.actions .push { margin-left: auto; }
 
 @media (max-width: 600px) {
   .topbar, main { padding-left: 16px; padding-right: 16px; }

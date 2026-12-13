@@ -20,7 +20,6 @@ CREATE TABLE IF NOT EXISTS files (
     match_id TEXT,
     error TEXT                  -- perché il file non è diventato una partita
 );
-CREATE TABLE IF NOT EXISTS deleted (match_id TEXT PRIMARY KEY);
 CREATE TABLE IF NOT EXISTS renames (old TEXT PRIMARY KEY, new TEXT NOT NULL);     -- nick corretti a mano
 CREATE TABLE IF NOT EXISTS snapshots (taken_at TEXT PRIMARY KEY, data TEXT NOT NULL);
 """
@@ -60,10 +59,6 @@ class Storage:
             "ON CONFLICT (id) DO UPDATE SET data = excluded.data",
             match["id"], json.dumps(match, ensure_ascii=False))
 
-    def delete_match(self, match_id):
-        self._execute("INSERT OR IGNORE INTO deleted VALUES (?)", match_id)
-        self._execute("DELETE FROM matches WHERE id = ?", match_id)
-
     def change_id(self, old, new):
         """La partita prende l'id con cui un altro PC l'ha già scritta nel foglio."""
         match = {**self.match(old), "id": new}
@@ -71,9 +66,6 @@ class Storage:
             db.execute("UPDATE matches SET id = ?, data = ?, synced = NULL WHERE id = ?",
                        (new, json.dumps(match, ensure_ascii=False), old))
             db.execute("UPDATE files SET match_id = ? WHERE match_id = ?", (new, old))
-
-    def deleted_ids(self):
-        return {match_id for match_id, in self._query("SELECT match_id FROM deleted")}
 
     # Copia dell'ultima sincronizzazione
     def synced(self):

@@ -141,13 +141,11 @@ class FakeSheet:
     def read(self):
         return {key: dict(row) for key, row in self.rows.items()}
 
-    def write(self, matches, deleted_ids):
+    def write(self, matches):
         self.writes += 1
         for match in matches:
             self.rows[match["id"]] = {
                 c.key: "" if match.get(c.key) is None else str(match[c.key]) for c in COLUMNS}
-        for match_id in deleted_ids:
-            self.rows.pop(match_id, None)
 
 
 class SheetSyncTest(unittest.TestCase):
@@ -184,10 +182,10 @@ class SheetSyncTest(unittest.TestCase):
         self.sync()
         self.assertEqual(self.sheet.rows["p-1"]["p1_kills"], "3")
 
-    def test_deleted_match_leaves_the_sheet(self):
-        self.storage.delete_match("p-1")
+    def test_row_deleted_from_the_sheet_is_written_again(self):
+        self.sheet.rows.clear()
         self.sync()
-        self.assertEqual(self.sheet.rows, {})
+        self.assertEqual(list(self.sheet.rows), ["p-1"])
 
 
 class RestoreTest(unittest.TestCase):
@@ -224,11 +222,6 @@ class RestoreTest(unittest.TestCase):
         self.new.save_match(make_match("p-9", map="Corretta qui"))      # è p-1, letta da un altro file
         self.assertEqual(self.restore(), 1)
         self.assertEqual(sorted(match["id"] for match in self.new.matches()), ["p-1", "p-2"])
-
-    def test_deleted_matches_stay_deleted(self):
-        self.new.delete_match("p-1")
-        self.assertEqual(self.restore(), 1)
-        self.assertEqual([match["id"] for match in self.new.matches()], ["p-2"])
 
     def test_the_button_explains_what_went_wrong(self):
         app = App(Config(nickname="Io"), self.new)

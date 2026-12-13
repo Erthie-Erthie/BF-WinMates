@@ -53,22 +53,14 @@ export function editMatch(match, { issues, columns, refresh }) {
     editable.filter(({ key }) => key.startsWith(`p${slot}_`)),
     ({ label }) => label.replace(/^(Io|Compagno \d)\s*/, '') || 'nickname');
 
-  const run = async (action) => {
+  const save = async (extra = {}) => {
+    const values = Object.fromEntries([...inputs].map(([key, input]) => [key, input.value]));
     try {
-      await action();
+      await send('match', { id: match.id, values: { ...values, ...extra } });
       dialog.close();
       await refresh();
     } catch (problem) {
       error.textContent = problem.message;
-    }
-  };
-  const save = (extra = {}) => run(() => send('match', {
-    id: match.id,
-    values: { ...Object.fromEntries([...inputs].map(([key, input]) => [key, input.value])), ...extra },
-  }));
-  const remove = () => {
-    if (confirm('Eliminare questa partita? Lo screenshot resta nella cartella ma non verrà più importato.')) {
-      run(() => send('match/delete', { id: match.id }));
     }
   };
 
@@ -83,8 +75,7 @@ export function editMatch(match, { issues, columns, refresh }) {
       el('div', { class: 'actions' },
         el('button', { class: 'primary' }, 'Salva'),
         found.length ? el('button', { type: 'button', onclick: () => save({ confirmed: 'Sì' }) }, 'Salva e conferma così') : null,
-        el('button', { type: 'button', onclick: () => dialog.close() }, 'Annulla'),
-        el('button', { type: 'button', class: 'push', onclick: remove }, 'Elimina partita'))));
+        el('button', { type: 'button', onclick: () => dialog.close() }, 'Annulla'))));
   document.body.append(dialog);
   dialog.showModal();
 }

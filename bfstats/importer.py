@@ -25,7 +25,7 @@ def import_folder(folder, storage, nickname="", on_progress=lambda done, total: 
     ]
     matches = storage.matches()
     names = NameBook(matches, nickname, storage.renames())
-    seen = {match["id"] for match in matches} | storage.deleted_ids()
+    seen = {match["id"] for match in matches}
     added = 0
     for done, path in enumerate(new_files):
         on_progress(done, len(new_files))
@@ -36,7 +36,7 @@ def import_folder(folder, storage, nickname="", on_progress=lambda done, total: 
 def _import_file(path, storage, names, seen):
     stamp = _stamp(path)
     match_id = _content_id(path)
-    if match_id in seen:        # stesso file spostato, copiato o già eliminato
+    if match_id in seen:        # stesso file spostato o copiato
         storage.save_file(str(path), stamp, match_id)
         return False
     try:
