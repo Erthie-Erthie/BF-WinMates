@@ -108,7 +108,8 @@ Verificati 9 screenshot reali: 8 in 21:9 e 1 in 16:9, tutti Quad.
 Da fare:
 - [ ] L'utente deve scaricare una volta lo ZIP da GitHub sul suo PC; poi il programma si aggiorna da solo.
 - [ ] L'utente deve collegare il foglio (Impostazioni > Foglio Google). `Code.gs` è stato provato
-      solo con un foglio simulato.
+      solo con un foglio simulato. `@OnlyCurrentDoc` limita il permesso a quel foglio: da confermare
+      dal vivo che funzioni con `doPost` (la documentazione di Google non lo dice).
 - [ ] Verificare uno screenshot **Duo** reale: finora solo simulato con due schede centrate.
 - [ ] Pagina per gli amici: attivare GitHub Pages (ramo main, cartella /docs) se l'utente conferma.
       I nickname dei compagni diventano visibili a chi ha il link.

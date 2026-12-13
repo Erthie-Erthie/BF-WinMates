@@ -25,7 +25,8 @@ class Config:
         known = {f.name for f in fields(self)} - {"sheet_token"}
         for name, value in values.items():
             if name in known:
-                setattr(self, name, str(value).strip())
+                # "Copia come percorso" di Windows aggiunge le virgolette
+                setattr(self, name, str(value).strip().strip('"'))
 
 
 def load(path=CONFIG_PATH):

@@ -68,7 +68,8 @@ function sheetGuide(config, message) {
       el('li', {}, 'Premi ', el('button', { type: 'button', onclick: copy }, 'Copia lo script')),
       el('li', {}, 'Nel foglio Google apri Estensioni > Apps Script, cancella quello che c’è e incolla.'),
       el('li', {}, 'Salva, poi Esegui il deployment > Nuovo deployment > tipo "App web".'),
-      el('li', {}, 'Imposta "Esegui come: me" e "Chi può accedere: Chiunque", poi conferma e autorizza.'),
+      el('li', {}, 'Imposta "Esegui come: me" e "Chi può accedere: Chiunque", poi conferma e autorizza. Google avvisa che l’app non è verificata: è lo script appena incollato. '
+        + 'Controlla che lo sviluppatore indicato sia il tuo account, poi premi Avanzate > Vai a…'),
       el('li', {}, 'Copia l’indirizzo dell’app web, incollalo qui sotto e salva.')));
 }
 

@@ -1,5 +1,9 @@
 // Battlefield Stats - da incollare in Estensioni > Apps Script del foglio Google.
 // Riga 1 (nascosta): chiavi usate dal programma. Riga 2: intestazioni. Dalla 3: partite.
+/**
+ * Chiede il permesso solo per questo foglio, non per tutti quelli dell'account:
+ * @OnlyCurrentDoc
+ */
 const TOKEN = '__TOKEN__';
 const SHEET_NAME = 'Partite';
 const HEADER_ROWS = 2;

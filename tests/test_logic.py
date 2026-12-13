@@ -8,6 +8,7 @@ from unittest.mock import patch
 from bfstats import official, sheets
 from bfstats.checks import find_issues
 from bfstats.columns import COLUMNS, parse_value
+from bfstats.config import Config
 from bfstats.importer import import_folder, played_at
 from bfstats.names import NameBook, rename
 from bfstats.presence import Presence
@@ -191,6 +192,14 @@ class OfficialTest(unittest.TestCase):
         result = official.compare(snapshots, [make_match(), make_match("p-2", date="2026-01-01")])
         self.assertEqual(result["modes"]["Duo"], {"official": 2, "screenshots": 1})
         self.assertIsNone(official.compare(snapshots[:1], []))
+
+
+class ConfigTest(unittest.TestCase):
+    def test_quotes_around_the_folder_are_removed(self):
+        config = Config()
+        config.update({"screenshots_dir": ' "C:\\Giochi\\Screenshot" ', "sheet_token": "altro"})
+        self.assertEqual(config.screenshots_dir, "C:\\Giochi\\Screenshot")
+        self.assertNotEqual(config.sheet_token, "altro")
 
 
 class PresenceTest(unittest.TestCase):
