@@ -7,6 +7,7 @@ from . import config as config_module
 from . import official, sheets, updates
 from .checks import find_issues
 from .columns import COLUMNS, EDITABLE, parse_value
+from .duplicates import merge_duplicates
 from .importer import import_folder
 from .names import rename
 
@@ -138,6 +139,7 @@ class Updater:
                     self._step(self._import)
                 else:
                     self.status["text"] = "Modifiche salvate"
+                self._step(self._merge_duplicates)
                 self._step(self._sync_sheet)
                 if requested == "all":
                     self._step(self._official)
@@ -156,6 +158,11 @@ class Updater:
         added = import_folder(
             self._config.screenshots_dir, self._storage, self._config.nickname, progress)
         self.status["text"] = f"{added} nuove partite" if added else "Nessuna nuova partita"
+
+    def _merge_duplicates(self):
+        merged = len(merge_duplicates(self._storage))
+        if merged:
+            self.status["text"] += f", {merged} {'doppia unita' if merged == 1 else 'doppie unite'}"
 
     def _sync_sheet(self, restore=False):
         if not self._config.sheet_script_url:

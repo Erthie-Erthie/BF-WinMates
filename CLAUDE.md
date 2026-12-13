@@ -87,6 +87,9 @@ Tema chiaro/scuro: colori in `docs/style.css` con `light-dark()`, scelta in `doc
   (anche lo screenshot di un compagno) riempie solo i dati mancanti, abbinando per nickname.
   Nel foglio una partita già scritta da un altro PC con un altro id viene riconosciuta: si adotta
   quell'id e le correzioni del foglio.
+  Le doppie sfuggite all'importazione (es. riconoscibili solo dopo una correzione) si **uniscono da sole** a ogni
+  aggiornamento, sul PC (`merge_duplicates`) e nel foglio (`_absorb_copies`), su richiesta dell'utente: resta la
+  prima, completata con i dati della copia. Vale anche per quelle confermate a mano.
 - **Nickname corretti a mano** (Controlli): restano nella tabella `renames` e valgono anche per le letture
   future. Anche qui solo i compagni con almeno 5 partite (`frequentTeammates`), su richiesta
   dell'utente: chi ha solo riempito la squadra non interessa.
@@ -99,8 +102,7 @@ Tema chiaro/scuro: colori in `docs/style.css` con `light-dark()`, scelta in `doc
   Nel foglio non ci sono screenshot, impostazioni, correzioni dei nick e storico ufficiale. Un PC nuovo
   ha un altro token, quindi lo script va ricopiato nel foglio.
 - **Le partite non si eliminano** (deciso dall'utente: sono statistiche), né dal programma né dal foglio: una
-  riga tolta dal foglio viene riscritta. In `Code.gs` resta `deleteRows`, mai usata (`sheets.write` manda una
-  lista vuota): toglierle insieme alla prossima modifica necessaria, per non far ricopiare lo script.
+  riga tolta dal foglio viene riscritta. `deleteRows` in `Code.gs` serve solo per le copie della stessa partita.
 - **Versione dello script** (chiesta dall'utente): lo script nel foglio non si può aggiornare da qui. La sua
   versione è l'hash di `Code.gs` (`sheets.script_version`), inclusa in ogni risposta; se è diversa compare un
   avviso in tutte le schermate (`scriptNotice` in `views/sheet.js`). Quindi **ogni** modifica a `Code.gs`, anche

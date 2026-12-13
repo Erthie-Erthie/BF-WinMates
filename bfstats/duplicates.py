@@ -5,7 +5,7 @@ importati da un altro PC. Nickname, data e nome del file non contano: possono ca
 """
 from collections import Counter, defaultdict
 
-from .columns import MAX_PLAYERS, player_key
+from .columns import MATCH_FIELDS, MAX_PLAYERS, NAME_KEYS, PLAYER_FIELDS, player_key
 
 _FIELDS = ("duration", "placement", "squad_kills", "squad_damage")
 MIN_EQUAL = 4           # con meno valori in comune non si può esserne certi
@@ -38,17 +38,40 @@ def find_same(match, matches):
 
 
 def find_duplicates(matches):
-    """Partite presenti due volte: {id della copia: file dell'originale}."""
+    """Partite presenti due volte: {id della copia: id dell'originale}."""
     by_score = defaultdict(list)        # si confrontano solo quelle con un punteggio in comune
     result = {}
     for match in matches:
         scores = _scores(match)
         original = find_same(match, (other for score in scores for other in by_score[score]))
         if original:
-            result[match["id"]] = original.get("file")
+            result[match["id"]] = result.get(original["id"], original["id"])    # anche la copia di una copia
         for score in scores:
             by_score[score].append(match)
     return result
+
+
+def merge_duplicates(storage):
+    """Unisce le partite salvate due volte. Restituisce gli id delle copie tolte."""
+    matches = {match["id"]: match for match in storage.matches()}
+    copies = find_duplicates(matches.values())
+    for copy_id, original_id in copies.items():
+        fill_missing(matches[original_id], matches[copy_id])
+        storage.merge_copy(copy_id, matches[original_id])
+    return set(copies)
+
+
+def fill_missing(original, other):
+    """Completa i dati mancanti; i giocatori si abbinano per nickname, non per posizione."""
+    pairs = [(key, key) for key in MATCH_FIELDS]
+    slots = {other[key]: key.removesuffix("name") for key in NAME_KEYS if other.get(key)}
+    for key in NAME_KEYS:
+        if original.get(key) in slots:
+            pairs += [(key.removesuffix("name") + field.key, slots[original[key]] + field.key)
+                      for field in PLAYER_FIELDS]
+    for mine, theirs in pairs:
+        if original.get(mine) is None:
+            original[mine] = other.get(theirs)
 
 
 def _scores(match):

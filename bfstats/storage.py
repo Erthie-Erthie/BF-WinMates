@@ -59,6 +59,14 @@ class Storage:
             "ON CONFLICT (id) DO UPDATE SET data = excluded.data",
             match["id"], json.dumps(match, ensure_ascii=False))
 
+    def merge_copy(self, copy_id, original):
+        """Toglie la copia e salva l'originale, a cui passano anche i suoi screenshot."""
+        with closing(self._connect()) as db, db:
+            db.execute("UPDATE matches SET data = ? WHERE id = ?",
+                       (json.dumps(original, ensure_ascii=False), original["id"]))
+            db.execute("UPDATE files SET match_id = ? WHERE match_id = ?", (original["id"], copy_id))
+            db.execute("DELETE FROM matches WHERE id = ?", (copy_id,))
+
     def change_id(self, old, new):
         """La partita prende l'id con cui un altro PC l'ha già scritta nel foglio."""
         match = {**self.match(old), "id": new}

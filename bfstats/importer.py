@@ -4,8 +4,7 @@ import re
 from datetime import datetime
 from pathlib import Path
 
-from .columns import MATCH_FIELDS, NAME_KEYS, PLAYER_FIELDS
-from .duplicates import find_same
+from .duplicates import fill_missing, find_same
 from .names import NameBook
 from .reading.reader import NotAMatchScreenshot, read_match
 
@@ -47,7 +46,7 @@ def _import_file(path, storage, names, seen):
     names.apply(match)
     original = find_same(match, storage.matches())
     if original:
-        _fill_missing(original, match)
+        fill_missing(original, match)
         storage.save_match(original)
         storage.save_file(str(path), stamp, original["id"])
         return False
@@ -56,19 +55,6 @@ def _import_file(path, storage, names, seen):
     storage.save_file(str(path), stamp, match_id)
     seen.add(match_id)
     return True
-
-
-def _fill_missing(original, other):
-    """Completa i dati mancanti; i giocatori si abbinano per nickname, non per posizione."""
-    pairs = [(key, key) for key in MATCH_FIELDS]
-    slots = {other[key]: key.removesuffix("name") for key in NAME_KEYS if other.get(key)}
-    for key in NAME_KEYS:
-        if original.get(key) in slots:
-            pairs += [(key.removesuffix("name") + field.key, slots[original[key]] + field.key)
-                      for field in PLAYER_FIELDS]
-    for mine, theirs in pairs:
-        if original.get(mine) is None:
-            original[mine] = other.get(theirs)
 
 
 def played_at(path):

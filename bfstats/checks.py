@@ -1,14 +1,12 @@
 """Controlli sulla completezza e la coerenza delle partite lette."""
 from .columns import (
     BY_KEY, CONFIRMED, MATCH_FIELDS, PLAYER_FIELDS, SQUAD_SIZE, player_key, slots_used)
-from .duplicates import find_duplicates
 
 _REQUIRED = ["date", *MATCH_FIELDS]
 
 
 def find_issues(matches, my_name=""):
     """Problemi per partita: {id: [{"field": chiave, "message": testo}]}."""
-    duplicates = find_duplicates(matches)
     result = {}
     for match in matches:
         if match.get("confirmed") == CONFIRMED:
@@ -17,8 +15,6 @@ def find_issues(matches, my_name=""):
             *_missing_values(match), *_unknown_mode(match),
             *_wrong_kill_total(match), *_not_me(match, my_name),
         ]
-        if match["id"] in duplicates:
-            issues.append(_issue("id", f"Sembra uguale a {duplicates[match['id']]}"))
         if issues:
             result[match["id"]] = issues
     return result

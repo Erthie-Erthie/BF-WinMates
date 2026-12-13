@@ -10,7 +10,7 @@ import urllib.request
 from .checks import find_issues, summary
 from .columns import COLUMNS, EDITABLE, parse_value
 from .config import PROJECT_DIR
-from .duplicates import find_same
+from .duplicates import fill_missing, find_same, merge_duplicates
 
 SCRIPT_PATH = PROJECT_DIR / "google" / "Code.gs"
 TIMEOUT = 60
@@ -45,12 +45,13 @@ class SheetClient:
         rows = [dict(zip(keys, row)) for row in values[2:]]     # 0 chiavi, 1 intestazioni
         return {row["id"]: row for row in rows if row.get("id")}
 
-    def write(self, matches):
+    def write(self, matches, copies):
+        """Scrive le partite e toglie le righe delle copie (gli id)."""
         self._call(
             action="write",
             columns=[{"key": c.key, "label": c.label, "kind": c.kind} for c in COLUMNS],
             rows=[[_cell(match.get(c.key)) for c in COLUMNS] for match in matches],
-            deleted=[],     # Code.gs lo richiede ancora, ma le partite non si eliminano
+            deleted=sorted(copies),
         )
 
     def _call(self, **payload):
@@ -78,7 +79,10 @@ def synchronize(client, storage, nickname, restore=False):
     """
     remote = client.read()
     _link_same_matches(remote, storage)
-    restored = _restore_missing(remote, storage) if restore else 0
+    copies = _absorb_copies(remote, storage)
+    for match_id in copies:
+        del remote[match_id]
+    restored = _restore_missing(remote, storage) if restore else set()
     base = storage.synced()
     for match in storage.matches():
         row = remote.get(match["id"])
@@ -91,12 +95,15 @@ def synchronize(client, storage, nickname, restore=False):
         if merged != match:
             storage.save_match(merged)
 
+    merged_ids = merge_duplicates(storage)      # una correzione o il ripristino può rivelarne altre
+    copies |= merged_ids & remote.keys()
+
     matches = with_check(storage.matches(), nickname)
     changed = [m for m in matches if m["id"] not in remote or _differs(m, remote[m["id"]])]
-    if changed:
-        client.write(changed)
+    if changed or copies:
+        client.write(changed, copies)
     storage.mark_synced(matches)
-    return restored
+    return len(restored - merged_ids)
 
 
 def _link_same_matches(remote, storage):
@@ -111,13 +118,31 @@ def _link_same_matches(remote, storage):
             others.remove(same)
 
 
+def _absorb_copies(remote, storage):
+    """Righe del foglio che ripetono una partita già salvata qui con un altro id.
+
+    Restituisce i loro id, dopo averne preso i dati che qui mancano.
+    """
+    matches = storage.matches()
+    local_ids = {match["id"] for match in matches}
+    copies = set()
+    for match_id, row in remote.items():
+        copy = merge({"id": match_id}, {}, row) if match_id not in local_ids else None
+        original = find_same(copy, matches) if copy else None
+        if original:
+            fill_missing(original, copy)
+            storage.save_match(original)
+            copies.add(match_id)
+    return copies
+
+
 def _restore_missing(remote, storage):
-    """Ricrea le partite presenti solo nel foglio."""
+    """Ricrea le partite presenti solo nel foglio. Restituisce i loro id."""
     known = {match["id"] for match in storage.matches()}
     missing = [row for match_id, row in remote.items() if match_id not in known]
     for row in missing:
         storage.save_match(merge({"id": row["id"], "file": row.get("file")}, {}, row))
-    return len(missing)
+    return {row["id"] for row in missing}
 
 
 def merge(local, base, remote):

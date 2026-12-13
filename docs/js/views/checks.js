@@ -9,7 +9,7 @@ export function checks({ allMatches, issues, rejected, renames, config, columns,
   const wrong = allMatches.filter((match) => issues[match.id]).reverse();
   return el('div', { class: 'stack' },
     card('Partite da controllare',
-      'Valori mancanti, totali che non tornano e partite doppie. Se i dati sono giusti così, puoi confermarli.',
+      'Valori mancanti e totali che non tornano. Se i dati sono giusti così, puoi confermarli.',
       wrong.length
         ? wrong.map((match) => el('div', { class: 'issue' },
           el('div', { class: 'grow' },

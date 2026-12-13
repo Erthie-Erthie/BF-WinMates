@@ -48,10 +48,8 @@ class ChecksTest(unittest.TestCase):
     def test_quad_with_two_players_is_incomplete(self):
         self.assertEqual(len(messages(make_match(mode="Quad"))["p-1"]), 2)
 
-    def test_duplicates_and_confirmation(self):
-        copy = make_match("p-2", file="b.png")
-        self.assertEqual(messages(make_match(), copy), {"p-2": ["Sembra uguale a a.png"]})
-        self.assertEqual(messages(make_match(), {**copy, "confirmed": "Sì"}), {})
+    def test_confirmed_match_has_no_issues(self):
+        self.assertEqual(messages(make_match(squad_kills=9, confirmed="Sì")), {})
 
 
 class NamesTest(unittest.TestCase):
@@ -141,11 +139,13 @@ class FakeSheet:
     def read(self):
         return {key: dict(row) for key, row in self.rows.items()}
 
-    def write(self, matches):
+    def write(self, matches, copies):
         self.writes += 1
         for match in matches:
             self.rows[match["id"]] = {
                 c.key: "" if match.get(c.key) is None else str(match[c.key]) for c in COLUMNS}
+        for match_id in copies:
+            del self.rows[match_id]
 
 
 class SheetSyncTest(unittest.TestCase):
