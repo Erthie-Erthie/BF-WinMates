@@ -1,6 +1,6 @@
 // Panoramica del giocatore scelto: numeri principali, migliori partite e andamento.
 import { chartGrid, columnChart } from '../charts.js';
-import { el } from '../dom.js';
+import { el, heading } from '../dom.js';
 import * as format from '../format.js';
 import {
   bestGames, byDay, filterMatches, gamesOf, placements, players, summarize,
@@ -51,8 +51,7 @@ export function overview({ matches, allMatches, filters }) {
       tile({ ...average('assists', format.decimal), icon: 'assists', label: 'Assist a partita' }),
       tile({ ...average('score', format.whole), icon: 'score', label: 'Punteggio medio' })),
     el('section', {},
-      el('h2', { class: 'section' }, 'Migliori partite'),
-      el('p', { class: 'note' }, `Le partite ${filters.mode} di ${filters.player} con il punteggio più alto`),
+      heading('Migliori partite', `Le partite ${filters.mode} di ${filters.player} con il punteggio più alto`, 'section'),
       el('div', { class: 'best-games' },
         bestCard('Oggi', best.today, filters.player),
         bestCard('Questa settimana', best.week, filters.player),

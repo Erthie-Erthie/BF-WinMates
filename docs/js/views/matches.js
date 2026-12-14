@@ -5,7 +5,9 @@ import * as format from '../format.js';
 import { players } from '../stats.js';
 import { placeBadge } from './overview.js';
 
-export function matchList({ matches, issues, columns, refresh }) {
+export function matchList({ matches, savedMatches, issues, columns, refresh }) {
+  // Si corregge la partita salvata, con i nickname del gioco e non i soprannomi
+  const edit = ({ id }) => editMatch(savedMatches.find((match) => match.id === id), { issues, columns, refresh });
   const wrong = (match, key) => (issues[match.id] ?? []).some(({ field }) => field === key);
   const column = (key, label, show, options) => ({
     label, get: (match) => match[key], show: (value) => (value === null ? '–' : show(value)),
@@ -28,7 +30,7 @@ export function matchList({ matches, issues, columns, refresh }) {
     },
     { label: 'Verifica', text: true, get: (match) => match.check ?? '', show: (_, match) => checkLabel(match) },
   ], [...matches].reverse(), {
-    id: 'partite', onRowClick: readOnly ? null : (match) => editMatch(match, { issues, columns, refresh }),
+    id: 'partite', onRowClick: readOnly ? null : edit,
   }));
 }
 

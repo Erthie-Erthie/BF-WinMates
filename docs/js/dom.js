@@ -13,9 +13,19 @@ export function el(tag, attributes = {}, ...children) {
   return node;
 }
 
-export function card(title, note, ...content) {
-  return el('section', { class: 'card' },
-    el('h2', {}, title), note ? el('p', { class: 'note' }, note) : null, ...content);
+// La spiegazione compare passando sul titolo o premendo la "i" accanto
+export function heading(title, explanation, className = '') {
+  if (!explanation) return el('h2', { class: className }, title);
+  const button = el('button', {
+    type: 'button', class: 'info', 'aria-label': explanation, onclick: () => button.focus(),
+  }, 'i');
+  const node = el('h2', { class: `${className} explained` }, title, button);
+  [node, button].forEach((target) => attachTooltip(target, null, [explanation]));
+  return node;
+}
+
+export function card(title, explanation, ...content) {
+  return el('section', { class: 'card' }, heading(title, explanation), ...content);
 }
 
 export const externalLink = (href, text) => el('a', { href, target: '_blank', rel: 'noopener' }, text);
@@ -32,8 +42,9 @@ const chosenSorts = new Map();
 // columns: [{ label, get: (riga) => valore usato per ordinare, show?: (valore, riga) => cosa mostrare,
 //   text?: true, bar?: true o massimo (barra nella cella), best?: 'max' | 'min' (evidenzia il migliore),
 //   cellClass?: (riga) => classe }]
-// options: { id, onRowClick, pinned: riga che resta sempre in vista sotto le intestazioni }
-export function table(columns, rows, { id = '', onRowClick, pinned } = {}) {
+// options: { id, onRowClick, pinned: riga che resta sempre in vista sotto le intestazioni,
+//   selected: riga evidenziata, poi lo diventa quella cliccata }
+export function table(columns, rows, { id = '', onRowClick, pinned, selected } = {}) {
   const scales = new Map(columns.map((column) => [column, scaleOf(column, rows, pinned)]));
   const body = el('tbody');
   const headings = columns.map((column) => el('th', { class: column.text ? 'text' : '', scope: 'col' },
@@ -54,8 +65,21 @@ export function table(columns, rows, { id = '', onRowClick, pinned } = {}) {
       else heading.removeAttribute('aria-sort');
     });
     const sorted = column ? sortRows(rows, column, sort.descending) : rows;
-    body.replaceChildren(...sorted.map((row) => el('tr', rowAttributes(row, onRowClick),
-      columns.map((each) => cell(each, row, scales.get(each))))));
+    body.replaceChildren(...sorted.map((row) => {
+      const line = el('tr', onRowClick ? clickable(() => choose(row, line)) : {},
+        columns.map((each) => cell(each, row, scales.get(each))));
+      if (row === selected) line.setAttribute('aria-current', 'true');
+      return line;
+    }));
+  }
+
+  function choose(row, line) {
+    if (selected) {
+      selected = row;
+      body.querySelector('[aria-current]')?.removeAttribute('aria-current');
+      line.setAttribute('aria-current', 'true');
+    }
+    onRowClick(row);
   }
 
   draw();
@@ -87,20 +111,17 @@ function cell({ get, show = (value) => value, text, bar, cellClass }, row, { top
     bar && value > 0 ? el('span', { class: 'databar', style: `--fill: ${(value / top) * 100}%` }) : null);
 }
 
-function rowAttributes(row, onRowClick) {
-  if (!onRowClick) return {};
-  return {
-    class: 'clickable',
-    tabindex: '0',
-    onclick: () => onRowClick(row),
-    onkeydown: (event) => { if (event.key === 'Enter') onRowClick(row); },
-  };
-}
+const clickable = (action) => ({
+  class: 'clickable',
+  tabindex: '0',
+  onclick: action,
+  onkeydown: (event) => { if (event.key === 'Enter') action(); },
+});
 
 export function attachTooltip(node, title, lines = []) {
   const tooltip = document.getElementById('tooltip');
   const show = (x, y) => {
-    tooltip.replaceChildren(el('b', {}, title), ...lines.map((line) => el('span', {}, line)));
+    tooltip.replaceChildren(...(title ? [el('b', {}, title)] : []), ...lines.map((line) => el('span', {}, line)));
     tooltip.hidden = false;
     const { width, height } = tooltip.getBoundingClientRect();
     tooltip.style.left = `${Math.max(8, Math.min(x + 14, innerWidth - width - 8))}px`;

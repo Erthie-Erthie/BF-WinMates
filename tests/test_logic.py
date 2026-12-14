@@ -283,6 +283,17 @@ class SheetBackupTest(unittest.TestCase):
         self.assertEqual((self.old.renames(), self.new.renames()), ({}, {}))
         self.assertEqual(self.sheet.tables["Nickname"]["Amico"]["status"], "Da controllare")
 
+    def test_aliases_reach_the_other_computer_and_can_be_removed(self):
+        self.old.save_alias("Amico", "Ami", "2026-01-01T10:00:00")
+        self.sync(self.old, self.new)
+        self.assertEqual(self.new.aliases(), {"Amico": "Ami"})
+        self.new.save_alias("Amico", "", "2026-01-02T10:00:00")
+        self.sync(self.new, self.old)
+        self.assertEqual(self.old.aliases(), {})
+        writes = self.sheet.writes
+        self.sync(self.old, self.new)
+        self.assertEqual(self.sheet.writes, writes)
+
     def test_official_history_keeps_the_last_reading_of_the_day(self):
         def totals(matches):
             return {"Season5": {"Quad": {"matches": matches, "wins": 2.0}}}
@@ -412,6 +423,40 @@ class RenamePlayerTest(unittest.TestCase):
                         app.rename_player(old, new)
             self.assertEqual(storage.match("p-1")["p2_name"], "Amica")
             self.assertEqual(storage.renames(), {"Amico": "Amica", "Amica": "Amica"})
+
+
+class AliasTest(unittest.TestCase):
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.storage = Storage(Path(folder.name) / "test.db")
+        self.storage.save_match(make_match())
+        self.storage.save_match(make_match("p-2", p2_name="Altro"))
+        self.app = App(Config(nickname="Io"), self.storage)
+        starter = patch.object(self.app.updater, "start")
+        starter.start()
+        self.addCleanup(starter.stop)
+
+    def test_the_alias_never_changes_the_match(self):
+        self.app.set_alias("Amico", " Ami ")
+        self.assertEqual(self.app.state()["aliases"], {"Amico": "Ami"})
+        self.assertEqual(self.storage.match("p-1")["p2_name"], "Amico")
+        self.app.set_alias("Amico", " ")
+        self.assertEqual(self.storage.aliases(), {})
+
+    def test_two_players_cannot_look_the_same(self):
+        self.app.set_alias("Amico", "Ami")
+        self.app.set_alias("Amico", "Ami")      # risalvare il proprio va bene
+        self.app.set_alias("Amico", "Amico")
+        self.app.set_alias("Amico", "Ami")
+        for alias in ("Ami", "Amico", "Io"):
+            with self.subTest(alias), self.assertRaisesRegex(ValueError, "altro giocatore"):
+                self.app.set_alias("Altro", alias)
+
+    def test_a_corrected_nickname_keeps_its_alias(self):
+        self.app.set_alias("Amico", "Ami")
+        self.app.rename_player("Amico", "Amica")
+        self.assertEqual(self.storage.aliases(), {"Amica": "Ami"})
 
 
 class ParseValueTest(unittest.TestCase):

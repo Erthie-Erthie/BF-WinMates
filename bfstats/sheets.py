@@ -2,15 +2,17 @@
 from .checks import find_issues, summary
 from .columns import EDITABLE, parse_value
 from .duplicates import fill_missing, find_same, merge_duplicates
-from .sheet_backup import NICKNAMES, OFFICIAL, sync_nicknames, sync_official
+from .sheet_backup import ALIASES, NICKNAMES, OFFICIAL, sync_aliases, sync_nicknames, sync_official
 from .sheet_client import MATCHES
 
 
 def synchronize(client, storage, nickname, restore=False):
     """Allinea tutte le tabelle del foglio. Restituisce quante partite ha ripristinato."""
-    remote = client.read([MATCHES, NICKNAMES, OFFICIAL])
+    remote = client.read([MATCHES, NICKNAMES, ALIASES, OFFICIAL])
     if NICKNAMES.name in remote:
         sync_nicknames(client, storage, remote[NICKNAMES.name])
+    if ALIASES.name in remote:
+        sync_aliases(client, storage, remote[ALIASES.name])
     restored = _sync_matches(client, storage, nickname, remote[MATCHES.name], restore)
     if OFFICIAL.name in remote:
         sync_official(client, storage, remote[OFFICIAL.name])

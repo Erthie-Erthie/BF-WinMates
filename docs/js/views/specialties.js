@@ -59,7 +59,7 @@ export function specialties({ matches, allMatches, filters }) {
 
 function byPlayer(people) {
   return el('div', { class: 'grid' }, people.map(({ name, games }, i) => card(
-    name, `${games.length} ${i ? 'partite insieme' : 'partite'}`,
+    name, null, el('p', { class: 'note' }, `${games.length} ${i ? 'partite insieme' : 'partite'}`),
     table(COLUMNS, highlights(games), { id: `specialita-${name}` }),
   )));
 }

@@ -1,4 +1,4 @@
-"""Nel foglio, oltre alle partite: nickname controllati e storico dei totali ufficiali.
+"""Nel foglio, oltre alle partite: nickname controllati, soprannomi e storico dei totali ufficiali.
 
 Servono a non rifare il lavoro su un altro PC. Le righe che qui mancano vengono prese dal foglio.
 """
@@ -11,6 +11,13 @@ NICKNAMES = Table("Nickname", [
     Column("id", "Letto come", "text"),
     Column("correct", "Nickname giusto", "text"),
     Column("status", "Stato", "text"),
+    Column("changed_at", "Modificato il", "text"),
+])
+
+# La pagina per gli amici riconosce questa tabella dall'intestazione "Soprannome" (docs/js/data.js)
+ALIASES = Table("Soprannomi", [
+    Column("id", "Nickname", "text"),
+    Column("alias", "Soprannome", "text"),
     Column("changed_at", "Modificato il", "text"),
 ])
 
@@ -46,6 +53,15 @@ def _status(entry):
     if not entry["correct"]:
         return "Da controllare"
     return "Confermato" if entry["correct"] == entry["id"] else "Corretto"
+
+
+def sync_aliases(client, storage, remote):
+    """Come per i nickname, vale la modifica più recente."""
+    local = {entry["id"]: entry["changed_at"] for entry in storage.alias_entries()}
+    for name, row in remote.items():
+        if row["changed_at"] > local.get(name, ""):
+            storage.save_alias(name, row["alias"], row["changed_at"])
+    client.write_changes(ALIASES, storage.alias_entries(), remote)
 
 
 def sync_official(client, storage, remote):

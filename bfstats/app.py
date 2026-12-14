@@ -6,7 +6,7 @@ import threading
 from . import config as config_module
 from . import official, sheet_client, sheets, updates
 from .checks import find_issues
-from .columns import COLUMNS, EDITABLE, parse_value
+from .columns import COLUMNS, EDITABLE, NAME_KEYS, parse_value
 from .duplicates import merge_duplicates
 from .importer import import_folder
 from .names import rename
@@ -38,6 +38,7 @@ class App:
             "issues": find_issues(matches, self.config.nickname),
             "rejected": self.storage.rejected_files(),
             "renames": self.storage.renames(),
+            "aliases": self.storage.aliases(),
             "official": {
                 "latest": snapshots[-1] if snapshots else None,
                 "comparison": official.compare(snapshots, matches),
@@ -74,6 +75,7 @@ class App:
         for match in changed:
             self.storage.save_match(match)
         self.storage.save_rename(old, new)
+        self._move_alias(old, new)
         self.updater.start(only_sheet=True)
         return len(changed)
 
@@ -81,6 +83,22 @@ class App:
         """Segna che il nick è scritto giusto, oppure lo rimette fra quelli da controllare."""
         self.storage.save_nickname(name, name if confirmed else "")
         self.updater.start(only_sheet=True)
+
+    def set_alias(self, name, alias):
+        """Il soprannome da mostrare al posto del nickname; vuoto per toglierlo."""
+        alias = alias.strip()
+        taken = {match.get(key): match.get(key) for match in self.storage.matches() for key in NAME_KEYS}
+        taken |= {other_alias: other for other, other_alias in self.storage.aliases().items()}
+        if alias and taken.get(alias, name) != name:
+            raise ValueError(f"{alias} è già il nome di un altro giocatore: scegline uno diverso")
+        self.storage.save_alias(name, alias)
+        self.updater.start(only_sheet=True)
+
+    def _move_alias(self, old, new):
+        aliases = self.storage.aliases()
+        if old in aliases:
+            self.storage.save_alias(old, "")
+            self.storage.save_alias(new, aliases.get(new, aliases[old]))
 
     def save_config(self, values):
         self.config.update(values)

@@ -23,6 +23,15 @@ export function players(match) {
   }));
 }
 
+// Le stesse partite con i soprannomi al posto dei nickname. Solo da mostrare: non vanno salvate.
+export function withAliases(matches, aliases = {}) {
+  const known = new Map(Object.entries(aliases));
+  return matches.map((match) => ({
+    ...match,
+    ...Object.fromEntries(SLOTS.map((slot) => `p${slot}_name`).map((key) => [key, known.get(match[key]) ?? match[key]])),
+  }));
+}
+
 export const isWin = (match) => match.placement === 1;
 export const isTop3 = (match) => match.placement >= 1 && match.placement <= 3;
 
@@ -68,6 +77,7 @@ export function summarize(games) {
     assists: average(of('assists')),
     score: average(of('score')),
     killDeath: deaths ? sum(of('kills')) / deaths : NaN,
+    kda: deaths ? (sum(of('kills')) + sum(of('assists'))) / deaths : NaN,
     bestKills: Math.max(...of('kills').filter(isNumber)),
     squadKills: average(games.map(({ match }) => squadKills(match))),
     squadDamage: average(games.map(({ match }) => match.squad_damage)),
@@ -174,18 +184,6 @@ export function othersAverage(games, names, field) {
   const totals = games.map(({ match }) => players(match).filter((player) => !names.includes(player.name)))
     .map((others) => sum(others.map((player) => player[field])));
   return average(totals);
-}
-
-// Quante volte ogni giocatore ha fatto il punteggio più alto della squadra: Map nome -> volte
-export function topScorers(games) {
-  const count = new Map();
-  for (const { match } of games) {
-    const scored = players(match).filter((player) => isNumber(player.score));
-    const best = Math.max(...scored.map((player) => player.score));
-    scored.filter((player) => player.score === best)
-      .forEach(({ name }) => count.set(name, (count.get(name) ?? 0) + 1));
-  }
-  return count;
 }
 
 // [{ label, value }] per ogni piazzamento dal primo al peggiore ottenuto

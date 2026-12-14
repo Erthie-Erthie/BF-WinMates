@@ -5,7 +5,7 @@ import * as format from '../format.js';
 import { FREQUENT_MATCHES, frequentTeammates } from '../stats.js';
 import { editMatch } from './matches.js';
 
-export function checks({ allMatches, issues, rejected, renames, config, columns, refresh }) {
+export function checks({ allMatches, issues, rejected, renames, aliases, config, columns, refresh }) {
   const wrong = allMatches.filter((match) => issues[match.id]).reverse();
   return el('div', { class: 'stack' },
     card('Partite da controllare',
@@ -23,24 +23,51 @@ export function checks({ allMatches, issues, rejected, renames, config, columns,
         ? rejected.map(({ file, error }) => el('div', { class: 'issue' },
           el('div', { class: 'grow' }, file, el('div', { class: 'note' }, error))))
         : el('p', {}, '✓ Nessuno.')),
+    aliasCard({ config, allMatches, aliases, refresh }),
     nicknameCard({ config, allMatches, renames, refresh }));
 }
 
-// Dopo una modifica la pagina si ridisegna: l’esito va ricordato per poterlo mostrare
-let lastResult = '';
+// Dopo una modifica la pagina si ridisegna: l’esito di ogni scheda va ricordato per poterlo mostrare
+const lastResults = {};
 
-function nicknameCard({ config, allMatches, renames, refresh }) {
-  const mates = frequentTeammates(config.nickname, allMatches);
-  const isConfirmed = ({ name }) => renames[name] === name;
-  const result = el('p', { role: 'status' }, lastResult);
+// action: fa la modifica e restituisce il testo dell’esito
+function actionRunner(id, refresh) {
+  const result = el('p', { role: 'status' }, lastResults[id] ?? '');
   const run = async (action) => {
     try {
-      lastResult = await action();
+      lastResults[id] = await action();
       await refresh();
     } catch (problem) {
       result.textContent = `⚠ ${problem.message}`;
     }
   };
+  return { result, run };
+}
+
+function aliasCard({ config, allMatches, aliases, refresh }) {
+  const mates = frequentTeammates(config.nickname, allMatches);
+  const { result, run } = actionRunner('alias', refresh);
+  const row = ({ name }) => {
+    const input = el('input', { value: aliases[name] ?? '', placeholder: 'Soprannome', 'aria-label': `Soprannome di ${name}` });
+    const save = async () => {
+      const alias = input.value.trim();
+      await send('nickname/alias', { name, alias });
+      return alias ? `✓ ${name} ora compare come ${alias}.` : `✓ ${name} compare con il suo nickname.`;
+    };
+    return el('form', { class: 'nickname', onsubmit: (event) => { event.preventDefault(); run(save); } },
+      el('strong', {}, name), input, el('button', {}, 'Salva'));
+  };
+  return card('Soprannomi dei teammates',
+    'Il nome che vuoi vedere al posto del nickname, in tutte le statistiche e nella pagina per gli amici. '
+      + 'Le partite salvate tengono il nickname del gioco. Per toglierlo, svuota la casella e salva.',
+    result, mates.length ? el('div', { class: 'grid aliases' }, mates.map(row))
+      : el('p', { class: 'note' }, `Compaiono i teammates con almeno ${FREQUENT_MATCHES} partite insieme.`));
+}
+
+function nicknameCard({ config, allMatches, renames, refresh }) {
+  const mates = frequentTeammates(config.nickname, allMatches);
+  const isConfirmed = ({ name }) => renames[name] === name;
+  const { result, run } = actionRunner('nickname', refresh);
   const confirm = (name, confirmed) => run(async () => {
     await send('nickname/confirm', { name, confirmed });
     return confirmed ? `✓ ${name} è confermato.` : `${name} è di nuovo fra quelli da controllare.`;

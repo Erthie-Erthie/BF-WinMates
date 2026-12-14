@@ -17,7 +17,8 @@ export function officialView({ allMatches, official, config }) {
     missingCard(official.comparison, takenAt),
     el('div', { class: 'grid' }, MODES.map((mode) => modeCard(
       mode, seasons[0], totals[seasons[0]][mode], summarizeScreenshots(allMatches, mode, config.nickname)))),
-    card('Storico ufficiale', `Aggiornato il ${format.dateTime(takenAt)}. Fonte: gametools.network, servizio non ufficiale.`,
+    card('Storico ufficiale', 'Fonte: gametools.network, servizio non ufficiale.',
+      el('p', { class: 'note' }, `Aggiornato il ${format.dateTime(takenAt)}`),
       table([
         { label: 'Stagione', text: true, get: (row) => String(seasonNumber(row.season)) },
         { label: 'Modalità', text: true, get: (row) => row.mode },
@@ -68,8 +69,8 @@ function missingCard(comparison, takenAt) {
     return card(title, null, el('p', {}, `Il conteggio parte dal ${format.dateTime(takenAt)}: dal prossimo `
       + 'aggiornamento vedrai se a qualche partita manca lo screenshot.'));
   }
-  return card(title, `Dal ${format.dateTime(comparison.since)} al ${format.dateTime(comparison.until)}. `
-    + 'I totali ufficiali possono aggiornarsi in ritardo.', table([
+  return card(title, 'I totali ufficiali possono aggiornarsi in ritardo.', el('p', { class: 'note' },
+    `Dal ${format.dateTime(comparison.since)} al ${format.dateTime(comparison.until)}`), table([
     { label: 'Modalità', text: true, get: ([mode]) => mode },
     { label: 'Giocate', get: ([, row]) => row.official },
     { label: 'Con screenshot', get: ([, row]) => row.screenshots },

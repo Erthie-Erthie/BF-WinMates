@@ -22,7 +22,8 @@ const RESULTS = [
 // Fra i team no: molti hanno poche partite, e il valore migliore sarebbe un caso
 const TEAM_RESULTS = RESULTS.map((column) => ({ ...column, best: null }));
 
-// Il team scelto resta lo stesso quando la pagina si ridisegna
+// Le scelte restano le stesse quando la pagina si ridisegna
+let pickedMates = [];
 let chosenTeam = '';
 
 export function mates({ matches, allMatches, config }) {
@@ -37,7 +38,7 @@ export function mates({ matches, allMatches, config }) {
 
   return el('div', { class: 'stack' },
     card('Teammates abituali', 'La riga in alto sei tu e resta sempre in vista. Clicca un’intestazione per ordinare; '
-      + '★ indica il valore migliore fra i teammates.', table([
+      + '★ indica il valore migliore fra i teammates. KDA = (kill + assist) / morti.', table([
       { label: 'Giocatore', text: true, get: (row) => row.name },
       ...RESULTS,
       { label: 'Punteggio', get: (row) => row.score, show: format.whole, bar: true, best: 'max' },
@@ -46,6 +47,7 @@ export function mates({ matches, allMatches, config }) {
       { label: 'Morti', get: (row) => row.deaths, show: format.decimal, best: 'min' },
       { label: 'Assist', get: (row) => row.assists, show: format.decimal, bar: true, best: 'max' },
       { label: 'K/D', get: (row) => row.killDeath, show: format.ratio, best: 'max' },
+      { label: 'KDA', get: (row) => row.kda, show: format.ratio, best: 'max' },
       { label: 'Le mie kill insieme', get: (row) => row.killsOfPlayer, show: format.decimal },
     ], others, { id: 'teammates', pinned: { name: me, ...mine } }),
     el('p', { class: 'note' }, 'I valori pesati tengono conto delle partite giocate insieme: con poche partite restano vicini '
@@ -73,35 +75,69 @@ function ranking(key, title, note, rows, { weighted, real, show, max }) {
   };
 }
 
-// Tabella dei team e, sotto, i grafici di quello scelto dall'elenco o cliccando una riga
+const countMatches = (list) => list.reduce((total, { matches }) => total + matches, 0);
+
+// I team possibili crescono in fretta, i teammates no: si sceglie con chi si giocava e la tabella mostra
+// solo quei team. Sotto, i grafici del team evidenziato.
 function teamSection(me, myTeams, mine) {
-  const detail = el('div');
-  const select = el('select', { 'aria-label': 'Team', onchange: () => choose(select.value) },
-    myTeams.map((team) => el('option', { value: team.key },
-      `${teamLabel(team)} · ${team.matches} ${team.matches === 1 ? 'partita' : 'partite'}`)));
+  const list = el('div', { class: 'team-list' });
+  const detail = el('div', { class: 'stack team-detail' });
+  const teamsWith = (names) => myTeams.filter(({ others }) => names.every((name) => others.includes(name)));
 
-  function choose(key) {
-    const team = myTeams.find((candidate) => candidate.key === key) ?? myTeams[0];
-    chosenTeam = team.key;
-    select.value = team.key;
-    detail.replaceChildren(teamDetail(me, team, mine));
+  const chips = [...new Set(myTeams.flatMap(({ others }) => others))]
+    .map((name) => ({ name, total: countMatches(teamsWith([name])) }))
+    .sort((a, b) => b.total - a.total)
+    .map((mate) => ({ ...mate, button: el('button', { type: 'button', onclick: () => toggle(mate.name) }) }));
+
+  function toggle(name) {
+    if (pickedMates.includes(name)) pick(pickedMates.filter((other) => other !== name));
+    else pick(teamsWith([...pickedMates, name]).length ? [...pickedMates, name] : [name]);
   }
-  choose(chosenTeam);
-  const heading = el('div', { class: 'team-choice' }, el('h2', { class: 'section' }, 'Grafici del team'), select);
 
+  // Il team di prima, se c'è ancora; poi quello formato solo dai teammates scelti; poi il più frequente
+  function pick(names, previous) {
+    pickedMates = names;
+    const found = teamsWith(names);
+    const team = found.find(({ key }) => key === previous)
+      ?? found.find(({ others }) => others.length === names.length) ?? found[0];
+    chips.forEach(({ name, total, button }) => {
+      const together = countMatches(teamsWith([...names, name]));
+      button.setAttribute('aria-pressed', String(names.includes(name)));
+      button.classList.toggle('apart', !together);
+      button.replaceChildren(name, el('small', {}, ` ${together || total}`));
+    });
+    list.replaceChildren(teamTable(found, team, (chosen) => {
+      show(chosen);
+      detail.scrollIntoView({ behavior: 'smooth' });
+    }));
+    show(team);
+  }
+
+  function show(team) {
+    chosenTeam = team.key;
+    detail.replaceChildren(
+      el('h2', { class: 'section' }, 'Grafici del team ', el('span', { class: 'names' }, teamLabel(team)),
+        el('small', {}, ` ${team.matches} ${team.matches === 1 ? 'partita' : 'partite'}`)),
+      teamDetail(me, team, mine),
+    );
+  }
+
+  pick(teamsWith(pickedMates).length ? pickedMates : [], chosenTeam);
   return el('div', { class: 'stack' },
     card('I tuoi team', 'Risultati con la stessa formazione. Chi ha solo riempito la squadra compare come "altri". '
-      + 'Clicca una riga per vedere i suoi grafici.', table([
-      { label: 'Team', text: true, get: teamLabel },
-      ...TEAM_RESULTS,
-      { label: 'Kill squadra', get: (row) => row.squadKills, show: format.decimal, bar: true },
-      { label: 'Danni squadra', get: (row) => row.squadDamage, show: format.whole, bar: true },
-    ], myTeams, {
-      id: 'team',
-      onRowClick: (team) => {
-        choose(team.key);
-        heading.scrollIntoView({ behavior: 'smooth' });
-      },
-    })),
-    heading, detail);
+      + 'Scegli uno o più teammates per vedere solo i team in cui c’erano; il numero indica le partite. '
+      + 'Chi non ha mai giocato con quelli scelti è sbiadito: premendolo si ricomincia da lui. '
+      + 'Clicca una riga per vedere i grafici di quel team.',
+    el('div', { class: 'toggles', role: 'group', 'aria-label': 'Teammates in squadra' },
+      el('span', {}, 'In squadra con'), chips.map(({ button }) => button)), list),
+    detail);
+}
+
+function teamTable(rows, selected, onRowClick) {
+  return table([
+    { label: 'Team', text: true, get: teamLabel },
+    ...TEAM_RESULTS,
+    { label: 'Kill squadra', get: (row) => row.squadKills, show: format.decimal, bar: true },
+    { label: 'Danni squadra', get: (row) => row.squadDamage, show: format.whole, bar: true },
+  ], rows, { id: 'team', selected, onRowClick });
 }

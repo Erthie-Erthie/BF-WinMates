@@ -55,7 +55,7 @@ dove cancellerebbero il lavoro non pubblicato: non toglierlo. I dati (`data/`) d
 | `bfstats/duplicates.py` | Riconosce la stessa partita dai dati, non dal file |
 | `bfstats/storage.py` | SQLite in `data/bfstats.db` |
 | `bfstats/sheets.py` | Sincronizzazione delle partite con il foglio (`synchronize`) |
-| `bfstats/sheet_backup.py` | Altre due tabelle del foglio: nickname controllati e totali ufficiali |
+| `bfstats/sheet_backup.py` | Altre tre tabelle del foglio: nickname controllati, soprannomi e totali ufficiali |
 | `bfstats/sheet_client.py` + `google/Code.gs` | Lettura e scrittura delle tabelle del foglio |
 | `bfstats/official.py` | Totali ufficiali da gametools.network |
 | `bfstats/app.py`, `server.py` | Operazioni disponibili; server HTTP locale |
@@ -83,6 +83,16 @@ Tema chiaro/scuro: colori in `docs/style.css` con `light-dark()`, scelta in `doc
   di Claude. Classifiche e ordinamento usano i valori pesati; le tabelle mostrano anche i reali.
   I dati sono sempre quelli dell'utente (niente scelta del giocatore) e la sua riga resta fissa in alto mentre
   scorre solo la tabella. I **team** si distinguono solo dai compagni abituali; gli altri diventano "+ altri".
+  K/D e anche **KDA** = (kill + assist) / morti. Il grafico "Migliore della squadra" è stato tolto: non interessava.
+  **Scelta del team**: niente elenco a discesa, perché le formazioni crescono troppo. Si premono i teammates
+  (`teamSection` in `mates.js`), la tabella mostra solo i team con loro e fa da selettore per i grafici sotto.
+- **Soprannomi** (chiesti dall'utente, si scrivono in Controlli): tabella `aliases`, separata da `renames` perché cambiano
+  solo ciò che si vede. `withAliases` in `stats.js` sostituisce i nomi una volta sola, in `main.js`, e solo per le sezioni
+  con i filtri (`filtered`): Controlli, Impostazioni e finestra di correzione usano i nickname veri. Due giocatori non possono
+  avere lo stesso nome. La pagina per gli amici li legge dalla scheda Soprannomi con `gviz`, che se la scheda manca
+  risponde con la prima del foglio e salta la riga nascosta delle chiavi.
+- **Spiegazioni delle schede**: in un tooltip sul titolo, con la "i" accanto, non in un testo sotto (chiesto dall'utente).
+  Lo fa `heading` in `dom.js`. Sotto il titolo restano solo i dati, come date e numero di partite.
 - **Aspetto** (l'utente trovava la pagina "base e noiosa" e i numeri poco leggibili): tabelle ordinabili con
   barre e ★, numero di partite dentro le barre dei grafici giornalieri, grafici da mostrare o nascondere.
   Arancione = comandi, blu = dati. In Panoramica c'è la copertina del gioco (`library_hero.jpg`, chiesta dall'utente:
@@ -110,7 +120,7 @@ Tema chiaro/scuro: colori in `docs/style.css` con `light-dark()`, scelta in `doc
   esistono solo per le partite in cui il gioco ha assegnato quella specialità. Due modalità, chieste dall'utente:
   "Per giocatore" e "Confronta una specialità" (una specialità a scelta, tutti i giocatori a confronto).
 - Foglio: riga 1 nascosta con le chiavi, riga 2 intestazioni. Unione a tre vie in `sheets.merge`.
-  Schede: Partite (sempre la prima, la legge la pagina per gli amici), Nickname, Totali ufficiali (ultima lettura
+  Schede: Partite (sempre la prima, la legge la pagina per gli amici), Nickname, Soprannomi, Totali ufficiali (ultima lettura
   di ogni giorno). `Code.gs` è generico: una tabella nuova si aggiunge solo in Python. Con lo script precedente
   continuano a sincronizzarsi le sole partite.
 - Intestazioni in italiano corretto: "Le mie kill", "I miei assist", non "Io kill" (chiesto dall'utente).
@@ -155,7 +165,7 @@ Verificati 9 screenshot reali: 8 in 21:9 e 1 in 16:9, tutti Quad.
 
 Da fare:
 - [ ] Il foglio è collegato dal PC dell'utente e contiene le sue partite. Con l'aggiornamento del 14/12 deve
-      ricopiare lo script una volta (compare l'avviso): prima di allora Nickname e Totali ufficiali non si salvano.
+      ricopiare lo script una volta (compare l'avviso): prima di allora Nickname, Soprannomi e Totali ufficiali non si salvano.
       Il nuovo `Code.gs` è stato eseguito solo con servizi Google simulati.
 - [ ] Verificare uno screenshot **Duo** reale: finora solo simulato con due schede centrate.
 - [ ] La Quad delle 22:52 del 13/12 ha 21 kill di squadra, ma i giocatori ne sommano 46 (confermata a mano con

@@ -46,7 +46,7 @@ export const sheetUrl = (id) => sheetAddress(id, 'edit');
 export const sheetCsvUrl = (id) => sheetAddress(id, 'export?format=csv');
 
 async function loadFromSheet() {
-  const response = await fetch(sheetCsvUrl(sheetId));
+  const [response, aliases] = await Promise.all([fetch(sheetCsvUrl(sheetId)), loadAliases()]);
   if (!response.ok) throw new Error('Foglio Google non accessibile: deve essere visibile a chiunque abbia il link');
   // Riga 1: chiavi, riga 2: intestazioni, dalla 3: partite
   const [keys = [], , ...rows] = parseCsv(await response.text());
@@ -54,7 +54,20 @@ async function loadFromSheet() {
     .map((row) => Object.fromEntries(keys.map((key, i) => [key, toValue(key, row[i])])))
     .filter((match) => match.id)
     .sort((a, b) => `${a.date}${a.time}`.localeCompare(`${b.date}${b.time}`));
-  return { matches, issues: {}, config: { nickname: mostFrequent(matches, 'p1_name') } };
+  return { matches, aliases, issues: {}, config: { nickname: mostFrequent(matches, 'p1_name') } };
+}
+
+// I soprannomi sono facoltativi: senza, si vedono i nickname. Se la scheda non esiste Google risponde
+// con la prima del foglio, e salta la riga nascosta delle chiavi: si riconosce dall'intestazione.
+async function loadAliases() {
+  try {
+    const response = await fetch(sheetAddress(sheetId, 'gviz/tq?tqx=out:csv&headers=0&sheet=Soprannomi'));
+    const rows = parseCsv(await response.text());
+    const heading = rows.findIndex(([, label]) => label === 'Soprannome');
+    return heading < 0 ? {} : Object.fromEntries(rows.slice(heading + 1).filter(([name, alias]) => name && alias));
+  } catch {
+    return {};
+  }
 }
 
 function toValue(key, text) {

@@ -26,6 +26,11 @@ CREATE TABLE IF NOT EXISTS renames (
     new TEXT NOT NULL,          -- quello giusto: uguale se è stato confermato, vuoto se è da controllare
     changed_at TEXT NOT NULL DEFAULT ''
 );
+CREATE TABLE IF NOT EXISTS aliases (
+    name TEXT PRIMARY KEY,      -- nickname nel gioco
+    alias TEXT NOT NULL,        -- soprannome da mostrare: vuoto se è stato tolto
+    changed_at TEXT NOT NULL
+);
 CREATE TABLE IF NOT EXISTS snapshots (taken_at TEXT PRIMARY KEY, data TEXT NOT NULL);
 """
 
@@ -127,6 +132,18 @@ class Storage:
         self._execute("UPDATE renames SET new = ?, changed_at = ? WHERE new = ?", new, _now(), old)
         self.save_nickname(old, new)
         self.save_nickname(new, new)
+
+    # Soprannomi: cambiano solo ciò che si vede, le partite tengono il nickname del gioco
+    def alias_entries(self):
+        rows = self._query("SELECT name, alias, changed_at FROM aliases ORDER BY name")
+        return [{"id": name, "alias": alias, "changed_at": changed_at} for name, alias, changed_at in rows]
+
+    def aliases(self):
+        """{nickname: soprannome}"""
+        return {entry["id"]: entry["alias"] for entry in self.alias_entries() if entry["alias"]}
+
+    def save_alias(self, name, alias, changed_at=None):
+        self._execute("INSERT OR REPLACE INTO aliases VALUES (?, ?, ?)", name, alias, changed_at or _now())
 
     # Fotografie dei totali ufficiali
     def snapshots(self):

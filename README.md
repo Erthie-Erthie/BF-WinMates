@@ -62,9 +62,15 @@ Vengono aggiunte solo le partite che mancano sul PC.
 |---|---|
 | Partite | Una riga per partita |
 | Nickname | I nickname confermati o corretti, per non doverli ricontrollare |
+| Soprannomi | I nomi scelti da te per i teammates |
 | Totali ufficiali | L'ultimo valore di ogni giorno, per stagione e modalità |
 
 Nel foglio non ci sono le immagini e le impostazioni.
+
+## Soprannomi
+
+In **Controlli > Soprannomi dei teammates** puoi dare a ogni teammate un nome più comodo. Compare al posto
+del nickname in tutte le statistiche, anche nella pagina per gli amici. Le partite tengono il nickname del gioco.
 
 ## Pagina per gli amici
 

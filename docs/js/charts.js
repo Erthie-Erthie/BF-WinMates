@@ -1,5 +1,5 @@
 // Grafici in SVG, senza librerie. Ogni grafico mostra anche i suoi dati come testo o tabella.
-import { attachTooltip, el, table } from './dom.js';
+import { attachTooltip, card, el, table } from './dom.js';
 
 const HEIGHT = 230;
 const MARGIN = { top: 22, right: 8, bottom: 28, left: 48 };
@@ -184,10 +184,9 @@ export function chartGrid(id, charts) {
   const storageKey = `hidden-charts-${id}`;
   const hidden = new Set(JSON.parse(localStorage.getItem(storageKey) ?? '[]'));
   const grid = el('div', { class: 'grid' });
-  const draw = () => grid.replaceChildren(...charts.filter(({ key }) => !hidden.has(key)).map((chart) => el(
-    'section', { class: 'card' }, el('h2', {}, chart.title),
-    chart.note ? el('p', { class: 'note' }, chart.note) : null, chart.draw(),
-  )));
+  const draw = () => grid.replaceChildren(...charts.filter(({ key }) => !hidden.has(key)).map(
+    ({ title, note, draw: drawChart }) => card(title, note, drawChart()),
+  ));
   const toggles = charts.map(({ key, title }) => el('button', {
     type: 'button', 'aria-pressed': String(!hidden.has(key)),
     onclick: ({ currentTarget }) => {

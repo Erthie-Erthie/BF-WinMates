@@ -62,6 +62,7 @@ class _Handler(BaseHTTPRequestHandler):
             "/api/match": lambda data: self.app.edit_match(data["id"], data["values"]),
             "/api/rename": lambda data: {"matches": self.app.rename_player(data["old"], data["new"])},
             "/api/nickname/confirm": lambda data: self.app.confirm_player(data["name"], data["confirmed"]),
+            "/api/nickname/alias": lambda data: self.app.set_alias(data["name"], data["alias"]),
             "/api/config": self.app.save_config,
             "/api/restore": lambda data: {"restored": self.app.restore_from_sheet()},
             "/api/update": lambda data: {"installed": self.app.update_program()},

@@ -2,7 +2,7 @@
 import { chartGrid, donut, horizontalBars } from '../charts.js';
 import { el } from '../dom.js';
 import * as format from '../format.js';
-import { byDay, gamesOf, othersAverage, summarize, topScorers } from '../stats.js';
+import { byDay, gamesOf, othersAverage, summarize } from '../stats.js';
 import { comparison, tile } from '../tiles.js';
 import { dailyChart, placementChart } from './overview.js';
 
@@ -18,7 +18,6 @@ export function teamDetail(me, team, mine) {
   }));
   const names = members.map(({ name }) => name);
   const days = byDay(team.games);
-  const best = topScorers(team.games);
 
   // Con chi ha riempito la squadra, così il totale è quello di tutta la squadra
   const split = (field) => {
@@ -31,6 +30,8 @@ export function teamDetail(me, team, mine) {
   const share = (key, title, field, note, total) => ({
     key, title, note, draw: () => donut(split(field), { format: format.decimal, total }),
   });
+  const perMatch = ({ kills, deaths, assists }) => `${format.decimal(kills)} kill, ${format.decimal(assists)} assist e `
+    + `${format.decimal(deaths)} morti a partita`;
   const bars = (key, title, note, value, show, lines) => ({
     key, title, note,
     draw: () => horizontalBars([...members].sort((a, b) => (value(b) || 0) - (value(a) || 0)).map((member) => ({
@@ -68,9 +69,9 @@ export function teamDetail(me, team, mine) {
       bars('punteggio', 'Punteggio medio', 'A partita, dal più alto', (member) => member.score, format.whole,
         (member) => `${member.matches} partite`),
       bars('kd', 'Kill / morti', 'Kill totali divise per le morti totali', (member) => member.killDeath, format.ratio,
-        (member) => `${format.decimal(member.kills)} kill e ${format.decimal(member.deaths)} morti a partita`),
-      bars('migliore', 'Migliore della squadra', 'Quante volte ha fatto il punteggio più alto',
-        (member) => best.get(member.name) ?? 0, format.whole, (member) => `su ${member.matches} partite`),
+        perMatch),
+      bars('kda', 'KDA', 'Kill e assist totali, sommati e divisi per le morti totali', (member) => member.kda, format.ratio,
+        perMatch),
       placementChart(team.games),
       dailyChart('Kill di squadra: media giornaliera', days, 'squadKills', format.decimal, team.squadKills),
       dailyChart('Danni di squadra: media giornaliera', days, 'squadDamage', format.whole, team.squadDamage),
@@ -82,12 +83,13 @@ function withUsual(team, mine, field, show) {
   return comparison(team[field], mine[field], `${side} tua media (${show(mine[field])})`, field === 'placement');
 }
 
-function memberCard({ name, color, kills, deaths, assists, killDeath, score }) {
+function memberCard({ name, color, kills, deaths, assists, killDeath, kda, score }) {
   const figure = (value, label) => el('div', {}, el('strong', {}, value), el('span', {}, label));
   return el('div', { class: `member ${color}` },
     el('div', { class: 'avatar', 'aria-hidden': 'true' }, name.slice(0, 2).toUpperCase()),
     el('div', {}, el('h3', {}, name), el('div', { class: 'note' }, `${format.whole(score)} punti a partita`)),
     el('div', { class: 'figures' },
       figure(format.decimal(kills), 'kill'), figure(format.decimal(deaths), 'morti'),
-      figure(format.decimal(assists), 'assist'), figure(format.ratio(killDeath), 'K/D')));
+      figure(format.decimal(assists), 'assist'), figure(format.ratio(killDeath), 'K/D'),
+      figure(format.ratio(kda), 'KDA')));
 }

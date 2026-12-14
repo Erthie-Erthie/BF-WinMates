@@ -2,7 +2,7 @@
 import { keepProgramOpen, loadState, readOnly, send } from './data.js';
 import { el } from './dom.js';
 import { hero } from './hero.js';
-import { filterMatches, playerNames } from './stats.js';
+import { filterMatches, playerNames, withAliases } from './stats.js';
 import { checks } from './views/checks.js';
 import { matchList } from './views/matches.js';
 import { mates } from './views/mates.js';
@@ -61,7 +61,6 @@ async function refresh() {
     find('status').replaceChildren(`⚠ ${problem.message}`);
     return;
   }
-  filters.player ||= state.config.nickname;
   draw();
   if (state.job?.running) pollJob();
 }
@@ -84,7 +83,8 @@ async function pollJob() {
     drawStatus();
   }
   polling = false;
-  if (!document.querySelector('dialog[open]') && currentView().id !== 'impostazioni') draw();
+  const isEditing = document.querySelector('dialog[open]') || document.activeElement?.matches('#view input');
+  if (!isEditing && currentView().id !== 'impostazioni') draw();
   else document.querySelector('.messages').replaceWith(notices());
 }
 
@@ -93,10 +93,15 @@ function draw() {
   find('tooltip').hidden = true;
   drawTabs(view);
   drawStatus();
-  const matches = filterMatches(state.matches, filters);
+  // Le sezioni con i filtri mostrano i soprannomi, le altre i nickname del gioco, per poterli correggere
+  const allMatches = view.filtered ? withAliases(state.matches, state.aliases) : state.matches;
+  if (view.filtered && !playerNames(allMatches).some(({ name }) => name === filters.player)) {
+    filters.player = state.config.nickname;
+  }
+  const matches = filterMatches(allMatches, filters);
   find('hero').replaceChildren(...hero(view.hero));
-  find('filters').replaceChildren(...(view.filtered ? filterControls(view) : []));
-  const context = { ...state, allMatches: state.matches, matches, filters, refresh };
+  find('filters').replaceChildren(...(view.filtered ? filterControls(view, allMatches) : []));
+  const context = { ...state, savedMatches: state.matches, allMatches, matches, filters, refresh };
   const player = view.player ? filters.player : state.config.nickname;
   const isEmpty = view.filtered
     && !(view.id === 'partite' ? matches.length : playerNames(matches).some(({ name }) => name === player));
@@ -141,9 +146,9 @@ function drawStatus() {
     }, state.job.running ? 'Aggiornamento…' : 'Aggiorna'));
 }
 
-function filterControls(view) {
+function filterControls(view, allMatches) {
   const change = (name, value) => { filters[name] = value; draw(); };
-  const names = playerNames(state.matches.filter(({ mode }) => mode === filters.mode));
+  const names = playerNames(allMatches.filter(({ mode }) => mode === filters.mode));
   if (!names.some(({ name }) => name === filters.player)) names.unshift({ name: filters.player, matches: 0 });
   const select = (label, name, options) => el('label', {}, label, el('select', {
     onchange: (event) => change(name, name === 'days' ? Number(event.target.value) : event.target.value),
