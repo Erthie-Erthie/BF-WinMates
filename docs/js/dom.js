@@ -52,10 +52,13 @@ export function table(columns, rows, {
   const headings = columns.map((column) => el('th', { class: column.text ? 'text' : '', scope: 'col' },
     el('button', { type: 'button', onclick: () => sortBy(column) }, column.label)));
 
-  function sortBy(column) {
+  // Premendo più volte la stessa intestazione: un verso, l'altro, poi di nuovo l'ordine iniziale
+  function sortBy({ label, text }) {
     const current = chosenSorts.get(id);
-    const descending = current?.label === column.label ? !current.descending : !column.text;
-    chosenSorts.set(id, { label: column.label, descending });
+    const first = !text;
+    if (current?.label !== label) chosenSorts.set(id, { label, descending: first });
+    else if (current.descending === first) chosenSorts.set(id, { label, descending: !first });
+    else chosenSorts.delete(id);
     draw();
   }
 

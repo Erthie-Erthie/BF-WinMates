@@ -25,7 +25,7 @@ const VIEWS = [
   },
   {
     id: 'teammates', label: 'Teammates', draw: mates, filtered: true,
-    hero: { image: 'rescue', title: 'Teammates', text: 'Con chi vinci di più e cosa fa ognuno nella squadra' },
+    hero: { image: 'rescue', title: 'Teammates', text: 'Chi gioca meglio e con chi giochi meglio anche tu' },
   },
   {
     id: 'specialita', label: 'Specialità', draw: specialties, filtered: true, player: true,

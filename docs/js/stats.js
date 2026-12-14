@@ -88,7 +88,8 @@ export function summarize(games) {
   };
   const wins = sum(finished.map(({ match }) => match.official?.wins ?? Number(isWin(match))));
   const top3 = sum(ranked.map(({ match }) => match.official?.top3 ?? Number(isTop3(match))));
-  const deaths = sum(of('deaths'));
+  // Zero morti contano come una: 12 kill e 0 morti sono un K/D di 12
+  const perDeath = (total) => (of('deaths').some(isNumber) ? total / Math.max(1, sum(of('deaths'))) : NaN);
   return {
     matches: countAll(games),
     wins,
@@ -102,8 +103,8 @@ export function summarize(games) {
     deaths: mean('deaths'),
     assists: mean('assists'),
     score: mean('score'),
-    killDeath: deaths ? sum(of('kills')) / deaths : NaN,
-    kda: deaths ? (sum(of('kills')) + sum(of('assists'))) / deaths : NaN,
+    killDeath: perDeath(sum(of('kills'))),
+    kda: perDeath(sum(of('kills')) + sum(of('assists'))),
     bestKills: Math.max(...games.filter((game) => countOf(game) === 1).map(({ player }) => player.kills).filter(isNumber)),
     squadKills: average(games.filter(({ match }) => !match.official).map(({ match }) => squadKills(match))),
     squadDamage: average(games.map(({ match }) => match.squad_damage)),
@@ -127,12 +128,19 @@ export function levels(games) {
   }));
 }
 
-// La partita con il punteggio più alto di oggi, della settimana (da lunedì) e di sempre
+// Dalla partita migliore: più kill, poi K/D, poi KDA, poi punteggio. A parità di kill il K/D più alto è di chi
+// muore meno, e a parità anche di morti il KDA più alto è di chi ha più assist. Così zero morti valgono più di una,
+// anche se il K/D è lo stesso.
+const byPerformance = ({ player: a }, { player: b }) => b.kills - a.kills
+  || (a.deaths ?? Infinity) - (b.deaths ?? Infinity)
+  || (b.assists ?? 0) - (a.assists ?? 0)
+  || (b.score ?? 0) - (a.score ?? 0);
+
+// La partita migliore di oggi, della settimana (da lunedì) e di sempre
 export function bestGames(games, today = new Date()) {
   const daysFromMonday = (today.getDay() + 6) % 7;
-  const bestSince = (from) => games
-    .filter((game) => isNumber(game.player.score) && countOf(game) === 1 && (game.match.date ?? '') >= from)
-    .reduce((best, game) => (best && best.player.score >= game.player.score ? best : game), null);
+  const ranking = games.filter((game) => isNumber(game.player.kills) && countOf(game) === 1).sort(byPerformance);
+  const bestSince = (from) => ranking.find((game) => (game.match.date ?? '') >= from);
   return {
     today: bestSince(daysBefore(today, 0)),
     week: bestSince(daysBefore(today, daysFromMonday)),
@@ -151,37 +159,50 @@ export function playerNames(matches) {
 // Media bayesiana: è come se ognuno avesse già PRIOR_MATCHES partite nella media generale.
 // Con poche partite il valore resta vicino alla media, con tante conta il risultato reale.
 export const PRIOR_MATCHES = 10;
-export function weightedAverage(values, overall) {
-  const valid = values.filter(isNumber);
-  return (sum(valid) + PRIOR_MATCHES * overall) / (valid.length + PRIOR_MATCHES);
-}
+const weightedAverage = (value, count, overall) => (Number.isFinite(value)
+  ? (value * count + PRIOR_MATCHES * overall) / (count + PRIOR_MATCHES) : overall);
 
-const weightedWinRate = (games, overall) => weightedAverage(
-  games.filter(({ match }) => isNumber(match.placement)).map(({ match }) => Number(isWin(match))),
-  overall,
-);
+function weightedWinRate(games, overall) {
+  const results = games.filter(({ match }) => isNumber(match.placement)).map(({ match }) => Number(isWin(match)));
+  return weightedAverage(average(results), results.length, overall);
+}
 
 export const byWinRate = (a, b) => b.weightedWinRate - a.weightedWinRate || b.matches - a.matches
   || a.placement - b.placement;
 
-// Come va "name" con ogni compagno: risultati insieme e medie di entrambi
+// Come va "name" con ogni compagno: risultati insieme e medie di entrambi (quelle di "name" sono in "mine")
 export function teammates(name, matches) {
   const games = gamesOf(name, matches);
   const together = games.map(({ match }) => match);
   const usualWinRate = summarize(games).winRate;
-  const usualScore = average(together.flatMap(players)
-    .filter((player) => player.name !== name).map((player) => player.score));
   return playerNames(together).filter((other) => other.name !== name).map((other) => {
     const shared = gamesOf(other.name, together);
-    const mine = gamesOf(name, shared.map(({ match }) => match));
     return {
       name: other.name,
       ...summarize(shared),
       weightedWinRate: weightedWinRate(shared, usualWinRate),
-      weightedScore: weightedAverage(shared.map(({ player }) => player.score), usualScore),
-      killsOfPlayer: summarize(mine).kills,
+      mine: summarize(gamesOf(name, shared.map(({ match }) => match))),
     };
   }).sort(byWinRate);
+}
+
+// Con chi si gioca meglio secondo "field" (score, kills...): quanto fa ogni compagno e quanto fa l'utente insieme a lui.
+// Devono andare bene entrambe le cose: l'ordine è la somma delle posizioni nelle due classifiche. Sommando i valori
+// conterebbe quasi solo il compagno, perché fra un compagno e l'altro cambiano molto più di quelli dell'utente.
+// Le classifiche usano le medie pesate, così poche partite fortunate non bastano per arrivare primi.
+// usual: le medie dell'utente con chiunque
+export function rankTeammates(mates, usual, field) {
+  const known = mates.filter((mate) => Number.isFinite(mate[field]));
+  const overall = sum(known.map((mate) => mate[field] * mate.matches)) / sum(known.map(({ matches }) => matches));
+  const rows = known.map(({ name, matches, mine, [field]: theirs }) => ({
+    name, matches, theirs, mine: mine[field],
+    weightedTheirs: weightedAverage(theirs, matches, overall),
+    weightedMine: weightedAverage(mine[field], matches, usual[field]),
+  }));
+  const position = (row, key) => rows.filter((other) => other[key] > row[key]).length;
+  const positions = new Map(rows.map((row) => [row, position(row, 'weightedTheirs') + position(row, 'weightedMine')]));
+  return rows.sort((a, b) => positions.get(a) - positions.get(b)
+    || (b.weightedTheirs + b.weightedMine) - (a.weightedTheirs + a.weightedMine));
 }
 
 // I compagni abituali, dal più frequente: esclude chi ha solo riempito la squadra.

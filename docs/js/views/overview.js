@@ -58,7 +58,7 @@ export function overview({ matches, allMatches, others, filters, config }) {
       tile({ ...average('assists', format.decimal), icon: 'assists', label: 'Assist a partita' }),
       tile({ ...average('score', format.whole), icon: 'score', label: 'Punteggio medio' })),
     el('section', {},
-      heading('Migliori partite', `Le partite ${filters.mode} di ${filters.player} con il punteggio più alto`, 'section'),
+      heading('Migliori partite', `Le partite ${filters.mode} di ${filters.player} con più kill. A parità contano K/D, KDA e punteggio`, 'section'),
       el('div', { class: 'best-games' },
         bestCard('Oggi', best.today, filters.player),
         bestCard('Questa settimana', best.week, filters.player),
@@ -98,12 +98,14 @@ function bestCard(period, game, name) {
   if (!game) return el('div', { class: 'best-game' }, el('div', { class: 'label' }, period), el('p', { class: 'note' }, 'Nessuna partita'));
   const { match, player } = game;
   const mates = players(match).map((other) => other.name).filter((other) => other !== name);
-  const figure = (value, label) => el('div', {}, el('strong', {}, format.whole(value)), el('span', {}, label));
+  const { killDeath, kda } = summarize([game]);
+  const figure = (value, label) => el('div', {}, el('strong', {}, value), el('span', {}, label));
   return el('div', { class: 'best-game' },
     el('div', { class: 'label' }, period, match.official ? resultBadge(match.official) : placeBadge(match.placement)),
-    el('div', { class: 'value' }, format.whole(player.score), el('small', {}, ' punti')),
+    el('div', { class: 'value' }, format.whole(player.kills), el('small', {}, ' kill')),
     el('div', { class: 'figures' },
-      figure(player.kills, 'kill'), figure(player.deaths, 'morti'), figure(player.assists, 'assist')),
+      figure(format.ratio(killDeath), 'K/D'), figure(format.ratio(kda), 'KDA'), figure(format.whole(player.deaths), 'morti'),
+      figure(format.whole(player.assists), 'assist'), figure(format.whole(player.score), 'punti')),
     el('div', { class: 'detail' }, match.official
       ? `${playedOn(match)} · ${match.mode}, senza screenshot`
       : `${format.date(match.date)}, ${format.hour(match.time)}${mates.length ? ` · con ${mates.join(', ')}` : ''}`));

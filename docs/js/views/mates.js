@@ -1,4 +1,4 @@
-// Confronto con i compagni: con chi si vince di più e che punteggi fanno.
+// Confronto con i compagni: in alto la classifica, sotto le altre informazioni, nascoste finché non si scelgono.
 // I dati sono sempre quelli delle partite dell'utente, quindi non si sceglie un altro giocatore.
 import { chartGrid, horizontalBars } from '../charts.js';
 import { card, el, table, withDetail } from '../dom.js';
@@ -6,6 +6,7 @@ import * as format from '../format.js';
 import {
   byWinRate, FREQUENT_MATCHES, frequentTeammates, gamesOf, PRIOR_MATCHES, summarize, teams,
 } from '../stats.js';
+import { ranking } from './ranking.js';
 import { teamDetail, teamLabel } from './team.js';
 
 const CHART_ROWS = 12;
@@ -47,23 +48,14 @@ export function mates({ matches, allMatches, config }) {
   const myTeams = teams(me, matches, new Set(others.map((mate) => mate.name)));
 
   return el('div', { class: 'stack' },
-    card('Teammates abituali', 'La riga in alto sei tu e resta sempre in vista. Clicca un’intestazione per ordinare; '
-      + '★ indica il valore migliore fra i teammates. KDA = (kill + assist) / morti.', table([
-      { label: 'Giocatore', text: true, get: (row) => row.name },
-      ...RESULTS,
-      { label: 'Punteggio', get: (row) => row.score, show: format.whole, bar: true, best: 'max' },
-      { label: 'Punteggio pesato', get: (row) => row.weightedScore, show: format.whole },
-      { label: 'Kill', get: (row) => row.kills, show: format.decimal, bar: true, best: 'max' },
-      { label: 'Morti', get: (row) => row.deaths, show: format.decimal, best: 'min' },
-      { label: 'Assist', get: (row) => row.assists, show: format.decimal, bar: true, best: 'max' },
-      { label: 'K/D', get: (row) => row.killDeath, show: format.ratio, best: 'max' },
-      { label: 'KDA', get: (row) => row.kda, show: format.ratio, best: 'max' },
-      { label: 'Le mie kill insieme', get: (row) => row.killsOfPlayer, show: format.decimal },
-    ], others, { id: 'teammates', pinned: { name: me, ...mine } }),
-    el('p', { class: 'note' }, 'I valori pesati tengono conto delle partite giocate insieme: con poche partite restano vicini '
-      + `alla media generale, con ${PRIOR_MATCHES} il risultato reale conta per metà, poi sempre di più. `
-      + `Compaiono solo i teammates con almeno ${FREQUENT_MATCHES} partite insieme in totale.`)),
-    chartGrid('teammates', [
+    ranking(me, others, mine),
+    chartGrid('teammates-altro', [
+      {
+        key: 'statistiche', title: 'Tutte le statistiche', wide: true,
+        note: 'La riga in alto sei tu e resta sempre in vista. Clicca un’intestazione per ordinare; '
+          + '★ indica il valore migliore fra i teammates. KDA = (kill + assist) / morti.',
+        draw: () => statistics(me, others, mine),
+      },
       {
         key: 'vittorie', title: 'Vittorie insieme',
         note: 'Percentuale reale di partite vinte con ogni teammate, con accanto le vittorie sulle partite giocate. '
@@ -75,8 +67,24 @@ export function mates({ matches, allMatches, config }) {
         note: 'Solo nelle partite insieme. Dal migliore: per le morti, chi muore meno. KDA = (kill + assist) / morti',
         draw: () => combatChart(others),
       },
-    ]),
-    teamSection(me, myTeams, mine));
+      { key: 'team', title: 'I tuoi team', wide: true, plain: true, draw: () => teamSection(me, myTeams, mine) },
+    ], { label: 'Altre informazioni', closed: true }));
+}
+
+function statistics(me, others, mine) {
+  return el('div', {}, table([
+    { label: 'Giocatore', text: true, get: (row) => row.name },
+    ...RESULTS,
+    { label: 'Punteggio', get: (row) => row.score, show: format.whole, bar: true, best: 'max' },
+    { label: 'Kill', get: (row) => row.kills, show: format.decimal, bar: true, best: 'max' },
+    { label: 'Morti', get: (row) => row.deaths, show: format.decimal, best: 'min' },
+    { label: 'Assist', get: (row) => row.assists, show: format.decimal, bar: true, best: 'max' },
+    { label: 'K/D', get: (row) => row.killDeath, show: format.ratio, best: 'max' },
+    { label: 'KDA', get: (row) => row.kda, show: format.ratio, best: 'max' },
+  ], others, { id: 'teammates', pinned: { name: me, ...mine } }),
+  el('p', { class: 'note' }, 'Le vittorie pesate tengono conto delle partite giocate insieme: con poche partite restano vicine '
+    + `alla tua media, con ${PRIOR_MATCHES} il risultato reale conta per metà, poi sempre di più. `
+    + `Compaiono solo i teammates con almeno ${FREQUENT_MATCHES} partite insieme in totale.`));
 }
 
 function winChart(others) {
@@ -96,7 +104,7 @@ function combatChart(others) {
     chosenCombat = combat;
     buttons.forEach((button, i) => button.setAttribute('aria-pressed', String(COMBAT[i] === combat)));
     const { field, show, lowerIsBetter } = combat;
-    // Senza morti K/D e KDA non esistono: in fondo
+    // I dati mancanti in fondo
     const rows = [...others].sort((a, b) => Number.isFinite(b[field]) - Number.isFinite(a[field])
       || (lowerIsBetter ? a[field] - b[field] : b[field] - a[field]));
     bars.replaceChildren(horizontalBars(rows.slice(0, CHART_ROWS).map((row) => ({
@@ -109,6 +117,7 @@ function combatChart(others) {
   return el('div', {},
     el('div', { class: 'segmented compact', role: 'group', 'aria-label': 'Cosa confrontare' }, buttons), bars);
 }
+
 const countMatches = (list) => list.reduce((total, { matches }) => total + matches, 0);
 
 // I team possibili crescono in fretta, i teammates no: si sceglie con chi si giocava e la tabella mostra

@@ -241,15 +241,17 @@ export function sparkline(values) {
     svg('polyline', { points: points.map((pair) => pair.join()).join(' ') }), svg('circle', { cx: x, cy: y, r: 4 }));
 }
 
-// Grafici che si possono mostrare o nascondere; la scelta resta salvata nel browser.
-// charts: [{ key, title, note?, wide?: occupa tutta la riga, draw: () => grafico }]
-export function chartGrid(id, charts) {
+// Grafici, o altri contenuti, che si possono mostrare o nascondere; la scelta resta salvata nel browser.
+// charts: [{ key, title, note?, wide?: occupa tutta la riga, plain?: ha già le sue schede, draw: () => grafico }]
+// options: { label, closed: la prima volta sono tutti nascosti }
+export function chartGrid(id, charts, { label = 'Grafici', closed = false } = {}) {
   const storageKey = `hidden-charts-${id}`;
-  const hidden = new Set(JSON.parse(localStorage.getItem(storageKey) ?? '[]'));
+  const saved = localStorage.getItem(storageKey);
+  const hidden = new Set(saved ? JSON.parse(saved) : charts.filter(() => closed).map(({ key }) => key));
   const grid = el('div', { class: 'grid' });
   const draw = () => grid.replaceChildren(...charts.filter(({ key }) => !hidden.has(key)).map(
-    ({ title, note, wide, draw: drawChart }) => {
-      const chart = card(title, note, drawChart());
+    ({ title, note, wide, plain, draw: drawChart }) => {
+      const chart = plain ? drawChart() : card(title, note, drawChart());
       chart.classList.toggle('wide', Boolean(wide));
       return chart;
     },
@@ -265,5 +267,5 @@ export function chartGrid(id, charts) {
   }, title));
   draw();
   return el('div', { class: 'charts' },
-    el('div', { class: 'toggles', role: 'group', 'aria-label': 'Grafici da mostrare' }, el('span', {}, 'Grafici'), toggles), grid);
+    el('div', { class: 'toggles', role: 'group', 'aria-label': `${label}: cosa mostrare` }, el('span', {}, label), toggles), grid);
 }

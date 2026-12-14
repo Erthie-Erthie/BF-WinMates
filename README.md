@@ -5,7 +5,7 @@ dati in un foglio Google e mostra le statistiche in una pagina web locale.
 
 - Legge gli screenshot 21:9 e 16:9 sul tuo PC, senza servizi a pagamento
 - Separa Quad e Duo
-- Confronta i compagni e i team: con chi si vince di più e cosa fa ognuno nella squadra
+- Confronta i compagni: chi gioca meglio e con chi giochi meglio anche tu. A richiesta, vittorie insieme e team
 - Segnala dati mancanti e totali che non tornano
 - Non conta mai due volte la stessa partita: le copie vengono riconosciute e unite
 - Confronta i risultati con i totali ufficiali del giocatore

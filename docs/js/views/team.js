@@ -63,7 +63,7 @@ export function teamDetail(me, team, mine) {
         comparison: withUsual(team, mine, 'squadDamage', format.whole),
       })),
     el('div', { class: 'members' }, members.map(memberCard)),
-    chartGrid('team', [
+    chartGrid('team-grafici', [
       share('kill', 'Chi fa le kill', 'kills', 'Kill medie a partita di ogni giocatore', 'kill a partita'),
       share('assist', 'Chi fa gli assist', 'assists', 'Assist medi a partita di ogni giocatore', 'assist a partita'),
       bars('punteggio', 'Punteggio medio', 'A partita, dal più alto', (member) => member.score, format.whole,
@@ -75,7 +75,7 @@ export function teamDetail(me, team, mine) {
       placementChart(team.games),
       dailyChart('Kill di squadra: media giornaliera', days, 'squadKills', format.decimal, team.squadKills),
       dailyChart('Danni di squadra: media giornaliera', days, 'squadDamage', format.whole, team.squadDamage),
-    ]));
+    ], { closed: true }));
 }
 
 function withUsual(team, mine, field, show) {

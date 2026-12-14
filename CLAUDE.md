@@ -15,8 +15,8 @@ altri file pubblicati) ID, token, link del foglio o nickname dei compagni. Stann
 - "Vittoria" = 1° posto; interessa anche la top 3. Dell'orario basta l'ora.
 - Un nickname cambiato conta come un altro giocatore.
 - Grafici con la **media giornaliera**, non partita per partita. In evidenza la partita migliore
-  di oggi, della settimana in corso (lunedì-domenica) e di sempre. "Migliore" = punteggio più
-  alto (criterio scelto da Claude, l'utente può cambiarlo).
+  di oggi, della settimana in corso (lunedì-domenica) e di sempre. "Migliore" = più kill;
+  a parità contano, nell'ordine, K/D, KDA e punteggio (deciso dall'utente, `byPerformance` in `stats.js`).
 - Importazione all'avvio e con un pulsante. Pagina condivisibile con gli amici.
 - Codice: DRY, YAGNI, KISS, SOLID; moduli con una sola responsabilità.
 
@@ -66,8 +66,8 @@ dove cancellerebbero il lavoro non pubblicato: non toglierlo. I dati (`data/`) d
 | `bfstats/shortcut.py` | Icona e collegamento sul desktop |
 | `docs/` | Interfaccia (JS senza librerie). È in `docs` per poterla pubblicare con GitHub Pages |
 
-Interfaccia: `js/main.js` navigazione e filtri, `js/views/` una scheda per file (`team.js` = grafici di un team,
-dentro Teammates), `js/dom.js` tabelle ordinabili, `js/charts.js` grafici, `js/tiles.js` riquadri, `js/hero.js` immagini.
+Interfaccia: `js/main.js` navigazione e filtri, `js/views/` una scheda per file (`ranking.js` e `team.js` sono
+parti di Teammates: la classifica e i dettagli di un team), `js/dom.js` tabelle ordinabili, `js/charts.js` grafici, `js/tiles.js` riquadri, `js/hero.js` immagini.
 
 Le statistiche si calcolano solo in `docs/js/stats.js`, così valgono sia in locale sia
 nella pagina per gli amici (`?sheet=ID`, legge il CSV del foglio).
@@ -78,16 +78,23 @@ Tema chiaro/scuro: colori in `docs/style.css` con `light-dark()`, scelta in `doc
 ## Decisioni e fatti verificati
 
 - **Scheda Teammates** (nome scelto dall'utente, non "Compagni"): solo chi ha almeno 5 partite insieme in totale,
-  anche nelle squadre. Valori pesati sulle partite: media bayesiana in `stats.js`,
-  `(somma + 10 × media generale) / (partite + 10)`. Media generale = vittorie dell'utente nel
-  periodo, oppure punteggio medio di tutti i compagni. Il peso 10 (`PRIOR_MATCHES`) è una scelta
-  di Claude. L'ordine iniziale della tabella usa i valori pesati. Il grafico "Vittorie insieme" invece mostra le percentuali
-  **reali** e al posto di quello del punteggio c'è "Kill e morti" con cinque voci a scelta (chiesto dall'utente).
-  I dati sono sempre quelli dell'utente (niente scelta del giocatore) e la sua riga resta fissa in alto mentre
-  scorre solo la tabella. I **team** si distinguono solo dai compagni abituali; gli altri diventano "+ altri".
-  K/D e anche **KDA** = (kill + assist) / morti. Il grafico "Migliore della squadra" è stato tolto: non interessava.
-  **Scelta del team**: niente elenco a discesa, perché le formazioni crescono troppo. Si premono i teammates
-  (`teamSection` in `mates.js`), la tabella mostra solo i team con loro e fa da selettore per i grafici sotto.
+  anche nelle squadre. I dati sono sempre quelli dell'utente (niente scelta del giocatore) e la sua riga resta fissa in
+  alto mentre scorre solo la tabella.
+  - **Deve rispondere a una domanda sola**: quale teammate gioca meglio e con chi gioca meglio anche l'utente. Prima c'erano
+    troppi numeri, che distraevano (detto dall'utente il 14/12). In alto (`views/ranking.js`) una voce per volta, a scelta fra
+    punteggio, kill, K/D e KDA, con due soli numeri per teammate. Tutto il resto è in "Altre informazioni", nascosto
+    finché non lo si sceglie: non riportarlo in alto.
+  - Ordine (`rankTeammates`, scelta di Claude): somma delle posizioni nelle due classifiche, così servono entrambe le cose.
+    Sommando i valori vinceva chi fa molte kill anche se l'utente con lui rende meno. I numeri mostrati sono quelli reali, le
+    posizioni usano quelli pesati: media bayesiana `(media × partite + 10 × media generale) / (partite + 10)`. Media
+    generale = quella dell'utente con chiunque, oppure quella di tutti i compagni. Il peso 10 (`PRIOR_MATCHES`) è di Claude.
+  - "Vittorie insieme" mostra le percentuali **reali**; "Kill e morti" ha cinque voci a scelta (chiesto dall'utente).
+    Il grafico "Migliore della squadra" è stato tolto: non interessava.
+  - I **team** si distinguono solo dai compagni abituali; gli altri diventano "+ altri". Niente elenco a discesa, perché le
+    formazioni crescono troppo: si premono i teammates (`teamSection` in `mates.js`), la tabella mostra solo i team con
+    loro e fa da selettore per i dettagli sotto.
+- **K/D e KDA** = kill, oppure kill + assist, diviso le morti. Zero morti contano come una (12 kill e 0 morti = 12), ma a
+  parità la partita con zero morti vale di più (deciso dall'utente).
 - **Soprannomi** (chiesti dall'utente, si scrivono in Controlli): tabella `aliases`, separata da `renames` perché cambiano
   solo ciò che si vede. `withAliases` in `stats.js` sostituisce i nomi una volta sola, in `main.js`, e solo per le sezioni
   con i filtri (`filtered`): Controlli, Impostazioni e finestra di correzione usano i nickname veri. Due giocatori non possono
@@ -100,7 +107,7 @@ Tema chiaro/scuro: colori in `docs/style.css` con `light-dark()`, scelta in `doc
 - **Controlli**: l'icona della cartella apre Esplora file con lo screenshot selezionato (`App.show_file`, solo file già
   noti). Un file non riconosciuto che viene cancellato sparisce dall'elenco.
 - **Aspetto** (l'utente trovava la pagina "base e noiosa" e i numeri poco leggibili): tabelle ordinabili con
-  barre e ★, numero di partite dentro le barre dei grafici giornalieri, grafici da mostrare o nascondere.
+  barre e ★ (il terzo clic su un'intestazione riporta l'ordine iniziale), numero di partite dentro le barre dei grafici giornalieri, grafici da mostrare o nascondere.
   Arancione = comandi, blu = dati. In Panoramica c'è la copertina del gioco (`library_hero.jpg`, chiesta dall'utente:
   "qualcosa di più iconico"), nelle altre schede gli screenshot. Le immagini di BF6 arrivano dai server di Steam e **non** vanno copiate
   nel repository: EA ammette i siti amatoriali non commerciali con la dicitura che è in fondo alla pagina, senza loghi.
