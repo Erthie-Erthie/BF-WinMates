@@ -121,8 +121,9 @@ Tema chiaro/scuro: colori in `docs/style.css` con `light-dark()`, scelta in `doc
 - **Pagina per gli amici**: online dal 14/12/2026 con GitHub Pages (ramo main, cartella /docs), attivata dall'utente perché
   il token di `gh` non ha quel permesso. Provata con il foglio vero. Ogni pubblicazione aggiorna anche lei.
   Al foglio basta la condivisione "Visualizzatore": lo script scrive con i permessi del proprietario.
-- Il pulsante "Aggiorna" importa gli screenshot, **non** installa le versioni nuove: quello succede solo all'avvio, dopo
-  che il programma si è chiuso (un minuto dopo l'ultima pagina). L'utente si è già confuso su questo punto.
+- Il pulsante "Aggiorna" in alto importa gli screenshot, **non** installa le versioni nuove. Quelle arrivano all'avvio o
+  con "Aggiorna all'ultima versione" nelle Impostazioni (chiesto dall'utente): installa, il programma riparte con
+  `--resumed` e la pagina si ricarica quando `version.started` cambia.
 - **Le partite non si eliminano** (deciso dall'utente: sono statistiche), né dal programma né dal foglio: una
   riga tolta dal foglio viene riscritta. `deleteRows` in `Code.gs` serve solo per le copie della stessa partita.
 - **Versione dello script** (chiesta dall'utente): lo script nel foglio non si può aggiornare da qui. La sua

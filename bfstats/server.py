@@ -64,6 +64,7 @@ class _Handler(BaseHTTPRequestHandler):
             "/api/nickname/confirm": lambda data: self.app.confirm_player(data["name"], data["confirmed"]),
             "/api/config": self.app.save_config,
             "/api/restore": lambda data: {"restored": self.app.restore_from_sheet()},
+            "/api/update": lambda data: {"installed": self.app.update_program()},
             "/api/find-ea-user": lambda data: {"user_id": official.find_user_id(data["ea_id"])},
             "/api/choose-folder": lambda data: {"folder": self.app.choose_folder()},
         }

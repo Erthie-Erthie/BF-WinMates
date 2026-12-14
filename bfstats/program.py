@@ -1,6 +1,5 @@
 """Il programma vero e proprio: server locale, pagina nel browser, chiusura automatica."""
 import threading
-import time
 import webbrowser
 
 from . import config
@@ -12,7 +11,8 @@ from .storage import Storage
 CHECK_SECONDS = 5
 
 
-def run(open_browser):
+def run(open_browser, stay_open):
+    """Resta attivo finché serve. Restituisce True se il programma va riavviato."""
     address = f"http://127.0.0.1:{config.PORT}/"
     app, presence = App(config.load(), Storage()), Presence()
     try:
@@ -20,19 +20,22 @@ def run(open_browser):
     except OSError:     # è già aperto: basta mostrare la pagina
         if open_browser:
             webbrowser.open(address)
-        return
+        return False
     app.updater.start()
     print(f"Battlefield Stats è attivo su {address}")
     if open_browser:
         webbrowser.open(address)
-        threading.Thread(target=_stop_when_unused, args=(server, app, presence), daemon=True).start()
+    threading.Thread(target=_stop_when_needed, args=(server, app, presence, stay_open), daemon=True).start()
     try:
         server.serve_forever()
     except KeyboardInterrupt:
         pass
+    server.server_close()       # libera la porta per il programma che riparte
+    return app.restart_requested.is_set()
 
 
-def _stop_when_unused(server, app, presence):
-    while app.updater.status["running"] or not presence.is_over():
-        time.sleep(CHECK_SECONDS)
+def _stop_when_needed(server, app, presence, stay_open):
+    while not app.restart_requested.wait(CHECK_SECONDS):
+        if not stay_open and presence.is_over() and not app.updater.status["running"]:
+            break
     server.shutdown()

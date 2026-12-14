@@ -1,4 +1,4 @@
-import { send, sheetUrl } from '../data.js';
+import { send, sheetUrl, waitForRestart } from '../data.js';
 import { card, el } from '../dom.js';
 import { backupNotice, restoreFromSheet, sheetGuide } from './sheet.js';
 
@@ -60,7 +60,8 @@ export function settings({ config, version, refresh }) {
           input('persona_id', { inputmode: 'numeric' })))),
     card('Pagina per gli amici', 'Sola lettura: mostra i dati del foglio Google anche quando questo PC è spento.',
       friendsLink(config)),
-    version ? card('Versione del programma', null, ...versionInfo(version).map((text) => el('p', {}, text))) : null,
+    version ? card('Versione del programma', null, ...versionInfo(version).map((text) => el('p', {}, text)),
+      version.development ? null : updateButton(version)) : null,
     el('div', { class: 'actions' }, el('button', { class: 'primary' }, 'Salva e aggiorna'), message));
 }
 
@@ -69,8 +70,30 @@ function versionInfo({ installed, development, problem }) {
   const published = new Date(installed.date).toLocaleString('it-IT', { dateStyle: 'short', timeStyle: 'short' });
   return [
     installed.sha ? `Versione del ${published}: ${installed.message}` : 'Nessun aggiornamento ancora installato.',
-    problem ? `⚠ Ultimo controllo non riuscito: ${problem}` : 'Gli aggiornamenti arrivano da GitHub a ogni avvio.',
+    problem ? `⚠ Ultimo controllo non riuscito: ${problem}` : 'Gli aggiornamenti vengono installati a ogni avvio, oppure subito con il pulsante.',
   ];
+}
+
+function updateButton({ started }) {
+  const result = el('span', { role: 'status' });
+  const update = async ({ target: button }) => {
+    button.disabled = true;
+    result.textContent = 'Controllo se c’è una versione nuova…';
+    try {
+      if ((await send('update')).installed) {
+        result.textContent = 'Versione nuova installata, riavvio del programma…';
+        await waitForRestart(started);
+        location.reload();
+        return;
+      }
+      result.textContent = '✓ Hai già l’ultima versione.';
+    } catch (problem) {
+      result.textContent = `⚠ ${problem.message}`;
+    }
+    button.disabled = false;
+  };
+  return el('div', { class: 'restore' }, el('div', { class: 'row' },
+    el('button', { type: 'button', onclick: update }, 'Aggiorna all’ultima versione'), result));
 }
 
 function officialGuide() {

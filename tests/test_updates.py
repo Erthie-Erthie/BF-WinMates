@@ -8,6 +8,8 @@ from pathlib import Path
 from unittest.mock import patch
 
 from bfstats import updates
+from bfstats.app import App
+from bfstats.config import Config
 
 
 def make_archive(files):
@@ -79,6 +81,18 @@ class UpdatesTest(unittest.TestCase):
             self.assertFalse(updates.install_latest())
         self.assertEqual(self.read("bfstats/app.py"), "vecchio")
         self.assertEqual(updates.status()["problem"], "senza rete")
+
+    def test_update_from_the_page_asks_for_a_restart_only_when_something_changed(self):
+        app = App(Config(), storage=None)
+        self.assertTrue(app.update_program())
+        self.assertTrue(app.restart_requested.is_set())
+
+        app = App(Config(), storage=None)
+        self.assertFalse(app.update_program())
+        with patch.object(updates, "_download", side_effect=OSError("senza rete")):
+            self.assertRaisesRegex(ValueError, "senza rete", app.update_program)
+        self.assertFalse(app.update_program())      # il problema di prima non resta
+        self.assertFalse(app.restart_requested.is_set())
 
     def test_damaged_archive_changes_nothing(self):
         latest = self.download(updates.LATEST_URL)

@@ -25,6 +25,7 @@ class App:
         self.config = config
         self.storage = storage
         self.updater = Updater(config, storage)
+        self.restart_requested = threading.Event()
 
     def state(self):
         """Tutto ciò che serve all'interfaccia per disegnarsi."""
@@ -95,6 +96,16 @@ class App:
         except sheet_client.SheetError as error:
             raise ValueError(str(error)) from error
 
+    def update_program(self):
+        """Installa la versione nuova e chiede il riavvio. Restituisce False se c'era già l'ultima."""
+        installed = self.updater.install_program()
+        problem = updates.status()["problem"]
+        if problem:
+            raise ValueError(f"Aggiornamento non riuscito: {problem}. Riprova, oppure chiudi il programma e riaprilo")
+        if installed:
+            self.restart_requested.set()
+        return installed
+
     def choose_folder(self):
         """Finestra di Windows per scegliere la cartella (in un processo a parte)."""
         result = subprocess.run(
@@ -130,6 +141,11 @@ class Updater:
         """Aspetta il lavoro in corso, poi recupera dal foglio le partite mancanti."""
         with self._working:
             return self._sync_sheet(restore=True)
+
+    def install_program(self):
+        """Aspetta il lavoro in corso: il riavvio lo interromperebbe."""
+        with self._working:
+            return updates.install_latest()
 
     def _run(self):
         while True:

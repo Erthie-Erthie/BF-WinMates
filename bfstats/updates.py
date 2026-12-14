@@ -10,6 +10,7 @@ import platform
 import subprocess
 import sys
 import tempfile
+import time
 import urllib.request
 import zipfile
 from pathlib import Path
@@ -28,16 +29,18 @@ INSTALLED_PATH = DATA_DIR / "version.json"
 # il lavoro non ancora pubblicato. Se la cartella viene copiata altrove, non ha effetto.
 DEVELOPMENT_PATH = PROJECT_DIR / ".dev"
 
+_STARTED = time.time()      # l'interfaccia lo confronta per capire quando il programma è ripartito
 _problem = None     # perché l'ultimo controllo non è riuscito
 
 
 def status():
-    return {"installed": _installed(), "development": _is_development(), "problem": _problem}
+    return {"installed": _installed(), "development": _is_development(), "problem": _problem, "started": _STARTED}
 
 
 def install_latest():
     """Installa la versione pubblicata, se è nuova. Restituisce True se bisogna riavviare."""
     global _problem
+    _problem = None
     if _is_development():
         return False
     try:

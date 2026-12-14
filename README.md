@@ -35,7 +35,8 @@ file si usa la data di modifica.
 
 A ogni avvio il programma controlla se qui c'è una versione nuova e la installa da solo.
 Impostazioni, partite e screenshot non vengono toccati. Senza connessione parte con la
-versione che ha già. In **Impostazioni > Versione del programma** si vede quella installata.
+versione che ha già. In **Impostazioni > Versione del programma** si vede quella installata, e il pulsante
+**Aggiorna all'ultima versione** la installa subito, senza chiudere il programma.
 
 ## Foglio Google
 

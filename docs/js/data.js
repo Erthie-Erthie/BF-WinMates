@@ -22,6 +22,16 @@ export async function send(path, data = {}) {
 export const sheetScript = async () => (await request('/api/sheet-script')).script;
 export const screenshotUrl = (id) => `/api/screenshot?id=${encodeURIComponent(id)}`;
 
+// Dopo un aggiornamento il programma riparte: "started" è l'ora di avvio di quello di prima
+export async function waitForRestart(started) {
+  for (let attempt = 0; attempt < 60; attempt += 1) {
+    await new Promise((resolve) => { setTimeout(resolve, 1000); });
+    const state = await loadState().catch(() => null);
+    if (state && state.version.started !== started) return;
+  }
+  throw new Error('Il programma non è ripartito: riaprilo dall’icona sul desktop');
+}
+
 async function request(path, options) {
   const response = await fetch(path, options).catch(() => {
     throw new Error('Il programma è chiuso: riaprilo dall’icona sul desktop');
