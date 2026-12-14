@@ -4,12 +4,14 @@ import sys
 import threading
 
 from . import config as config_module
-from . import official, sheet_client, sheets, updates
+from . import official, recorder, sheet_client, sheets, updates
 from .checks import find_issues
 from .columns import COLUMNS, EDITABLE, NAME_KEYS, parse_value
 from .duplicates import merge_duplicates
 from .importer import import_folder
 from .names import rename
+
+WATCH_SECONDS = 5 * 60
 
 _FOLDER_DIALOG = """
 import sys, tkinter
@@ -35,6 +37,7 @@ class App:
         return {
             "columns": [vars(column) for column in COLUMNS],
             "matches": sheets.with_check(matches, self.config.nickname),
+            "others": recorder.without_screenshot(self.storage.other_matches(), matches, self.config.nickname),
             "issues": find_issues(matches, self.config.nickname),
             "rejected": self.storage.rejected_files(),
             "renames": self.storage.renames(),
@@ -174,6 +177,16 @@ class Updater:
         with self._working:
             return updates.install_latest()
 
+    def watch(self, stopped):
+        """Legge i totali ufficiali a intervalli, per registrare le partite una per volta mentre si gioca."""
+        while not stopped.wait(WATCH_SECONDS):
+            try:
+                with self._working:
+                    if self._official():
+                        self._sync_sheet()
+            except Exception:       # senza rete si riprova al giro dopo; gli errori li mostra "Aggiorna"
+                pass
+
     def _run(self):
         while True:
             with self._lock:
@@ -222,4 +235,6 @@ class Updater:
             self.script_outdated = client.outdated
 
     def _official(self):
-        official.update_snapshot(self._config, self._storage)
+        """Restituisce quante partite nuove ha registrato."""
+        answer = official.update_snapshot(self._config, self._storage)
+        return recorder.record(answer, self._config.nucleus_id, self._storage) if answer else 0

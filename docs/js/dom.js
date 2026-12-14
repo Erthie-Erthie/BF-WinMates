@@ -43,8 +43,10 @@ const chosenSorts = new Map();
 //   text?: true, bar?: true o massimo (barra nella cella), best?: 'max' | 'min' (evidenzia il migliore),
 //   cellClass?: (riga) => classe }]
 // options: { id, onRowClick, pinned: riga che resta sempre in vista sotto le intestazioni,
-//   selected: riga evidenziata, poi lo diventa quella cliccata }
-export function table(columns, rows, { id = '', onRowClick, pinned, selected } = {}) {
+//   selected: riga evidenziata, poi lo diventa quella cliccata, canClick: (riga) => se si può cliccare }
+export function table(columns, rows, {
+  id = '', onRowClick, pinned, selected, canClick = () => true,
+} = {}) {
   const scales = new Map(columns.map((column) => [column, scaleOf(column, rows, pinned)]));
   const body = el('tbody');
   const headings = columns.map((column) => el('th', { class: column.text ? 'text' : '', scope: 'col' },
@@ -66,7 +68,7 @@ export function table(columns, rows, { id = '', onRowClick, pinned, selected } =
     });
     const sorted = column ? sortRows(rows, column, sort.descending) : rows;
     body.replaceChildren(...sorted.map((row) => {
-      const line = el('tr', onRowClick ? clickable(() => choose(row, line)) : {},
+      const line = el('tr', onRowClick && canClick(row) ? clickable(() => choose(row, line)) : {},
         columns.map((each) => cell(each, row, scales.get(each))));
       if (row === selected) line.setAttribute('aria-current', 'true');
       return line;

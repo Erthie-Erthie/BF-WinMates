@@ -3,18 +3,24 @@ import { chartGrid, columnChart, lineChart } from '../charts.js';
 import { el, heading } from '../dom.js';
 import * as format from '../format.js';
 import {
-  bestGames, byDay, filterMatches, gamesOf, levels, placements, players, summarize,
+  bestGames, byDay, filterMatches, filterOthers, gamesOf, levels, officialGames, placements, players, summarize,
 } from '../stats.js';
 import { comparison, tile } from '../tiles.js';
 
 const LAST_DAYS = 30;
 
-export function overview({ matches, allMatches, filters }) {
-  const games = gamesOf(filters.player, matches);
+export function overview({ matches, allMatches, others, filters, config }) {
+  // Delle partite senza screenshot si conoscono solo i dati dell'utente
+  const registered = filters.player === config.nickname ? others : [];
+  const withoutScreenshot = filterOthers(registered, filters);
+  const games = [...gamesOf(filters.player, matches), ...officialGames(withoutScreenshot, filters.player)];
   const summary = summarize(games);
   const days = byDay(games).slice(-LAST_DAYS);
   // Le migliori partite hanno già il loro periodo: il filtro non le riguarda
-  const best = bestGames(gamesOf(filters.player, filterMatches(allMatches, { mode: filters.mode })));
+  const best = bestGames([
+    ...gamesOf(filters.player, filterMatches(allMatches, { mode: filters.mode })),
+    ...officialGames(filterOthers(registered, { ...filters, days: 0 }), filters.player),
+  ]);
 
   // Con un solo giorno di gioco non c'è un andamento da mostrare
   const average = (field, show, options) => {
@@ -30,6 +36,7 @@ export function overview({ matches, allMatches, filters }) {
   };
 
   return el('div', { class: 'stack' },
+    includedNote(withoutScreenshot, filters.mode),
     el('div', { class: 'tiles' },
       tile({
         ...average('winRate', format.percent), lead: true, icon: 'trophy', label: 'Vittorie',
@@ -37,7 +44,7 @@ export function overview({ matches, allMatches, filters }) {
       }),
       tile({
         ...average('top3Rate', format.percent), icon: 'podium', label: 'Top 3',
-        rate: summary.top3Rate, detail: `${summary.top3} su ${summary.matches}`,
+        rate: summary.top3Rate, detail: `${summary.top3} su ${summary.ranked}`,
       }),
       tile({ ...average('placement', format.decimal), icon: 'position', label: 'Posizione media' }),
       tile({
@@ -65,18 +72,41 @@ export function overview({ matches, allMatches, filters }) {
     ]));
 }
 
+// Quante partite senza screenshot sono comprese nei numeri qui sotto
+function includedNote(records, mode) {
+  const count = (list) => list.reduce((total, { matches }) => total + matches, 0);
+  const same = count(records.filter((record) => record.mode === mode));
+  const rest = count(records) - same;
+  const parts = [same ? `${same} ${mode} senza screenshot` : '', rest ? `${rest} di altre modalità` : ''].filter(Boolean);
+  return parts.length ? el('p', { class: 'note' }, `Comprese dai totali ufficiali: ${parts.join(' e ')}.`) : null;
+}
+
+// Il risultato di una riga ricavata dai totali ufficiali: il posto esatto si conosce solo fino al terzo
+export function resultBadge({ matches, wins, top2, top3, top5, top10 }) {
+  const badge = (text, kind = '') => el('span', { class: `place ${kind}` }, text);
+  if (matches > 1) return badge(`Vinte ${wins} su ${matches}`);
+  if (typeof top10 !== 'number') return wins ? badge('Vinta', 'first') : badge('Non vinta');
+  if (top3) return placeBadge(wins ? 1 : top2 ? 2 : 3);
+  return badge(top5 ? 'Top 5' : top10 ? 'Top 10' : 'Oltre 10°');
+}
+
+// Se fra una lettura e l'altra è passato troppo tempo, il giorno della partita non è sicuro
+export const playedOn = ({ date, official }) => (
+  official && !date ? `entro il ${format.date(official.until.slice(0, 10))}` : format.date(date));
+
 function bestCard(period, game, name) {
   if (!game) return el('div', { class: 'best-game' }, el('div', { class: 'label' }, period), el('p', { class: 'note' }, 'Nessuna partita'));
   const { match, player } = game;
   const mates = players(match).map((other) => other.name).filter((other) => other !== name);
   const figure = (value, label) => el('div', {}, el('strong', {}, format.whole(value)), el('span', {}, label));
   return el('div', { class: 'best-game' },
-    el('div', { class: 'label' }, period, placeBadge(match.placement)),
+    el('div', { class: 'label' }, period, match.official ? resultBadge(match.official) : placeBadge(match.placement)),
     el('div', { class: 'value' }, format.whole(player.score), el('small', {}, ' punti')),
     el('div', { class: 'figures' },
       figure(player.kills, 'kill'), figure(player.deaths, 'morti'), figure(player.assists, 'assist')),
-    el('div', { class: 'detail' }, `${format.date(match.date)}, ${format.hour(match.time)}`
-      + `${mates.length ? ` · con ${mates.join(', ')}` : ''}`));
+    el('div', { class: 'detail' }, match.official
+      ? `${playedOn(match)} · ${match.mode}, senza screenshot`
+      : `${format.date(match.date)}, ${format.hour(match.time)}${mates.length ? ` · con ${mates.join(', ')}` : ''}`));
 }
 
 export function placeBadge(place) {

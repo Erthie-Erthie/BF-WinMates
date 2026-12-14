@@ -31,6 +31,14 @@ CREATE TABLE IF NOT EXISTS aliases (
     alias TEXT NOT NULL,        -- soprannome da mostrare: vuoto se è stato tolto
     changed_at TEXT NOT NULL
 );
+CREATE TABLE IF NOT EXISTS other_matches (
+    id TEXT PRIMARY KEY,
+    data TEXT NOT NULL          -- partite ricavate dai totali ufficiali, in JSON (vedi recorder.py)
+);
+CREATE TABLE IF NOT EXISTS baseline (
+    id INTEGER PRIMARY KEY CHECK (id = 1),
+    data TEXT NOT NULL          -- gli ultimi totali letti, di ogni modalità
+);
 CREATE TABLE IF NOT EXISTS snapshots (taken_at TEXT PRIMARY KEY, data TEXT NOT NULL);
 """
 
@@ -152,6 +160,26 @@ class Storage:
 
     def save_snapshot(self, taken_at, totals):
         self._execute("INSERT OR REPLACE INTO snapshots VALUES (?, ?)", taken_at, json.dumps(totals))
+
+    def delete_snapshot(self, taken_at):
+        self._execute("DELETE FROM snapshots WHERE taken_at = ?", taken_at)
+
+    # Partite ricavate dai totali ufficiali
+    def other_matches(self):
+        """Tutte, dalla più vecchia. Alcune hanno anche lo screenshot: vedi recorder.without_screenshot."""
+        rows = [json.loads(data) for data, in self._query("SELECT data FROM other_matches")]
+        return sorted(rows, key=lambda row: row["until"])
+
+    def save_other_match(self, row):
+        self._execute("INSERT OR REPLACE INTO other_matches VALUES (?, ?)",
+                      row["id"], json.dumps(row, ensure_ascii=False))
+
+    def baseline(self):
+        rows = self._query("SELECT data FROM baseline")
+        return json.loads(rows[0][0]) if rows else None
+
+    def save_baseline(self, baseline):
+        self._execute("INSERT OR REPLACE INTO baseline VALUES (1, ?)", json.dumps(baseline))
 
 
 def _now():

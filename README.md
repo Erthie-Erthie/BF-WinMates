@@ -64,8 +64,22 @@ Vengono aggiunte solo le partite che mancano sul PC.
 | Nickname | I nickname confermati o corretti, per non doverli ricontrollare |
 | Soprannomi | I nomi scelti da te per i teammates |
 | Totali ufficiali | L'ultimo valore di ogni giorno, per stagione e modalità |
+| Altre partite | Le tue partite senza screenshot, di ogni modalità |
 
 Nel foglio non ci sono le immagini e le impostazioni.
+
+## Partite senza screenshot
+
+Con il numero utente EA compilato in **Impostazioni > Statistiche ufficiali**, il programma legge i totali
+ufficiali ogni 5 minuti e registra da solo le tue partite di ogni modalità: risultato, kill, morti, assist e
+punteggio. Compagni, mappa e posizione esatta si conoscono solo dagli screenshot.
+
+- Lascia aperta la pagina mentre giochi, anche in secondo piano. Le partite finite fra due letture restano
+  sommate in una riga sola.
+- Le Quad e le Duo contano sempre nelle tue statistiche. La spunta **Conta anche le altre modalità**, in
+  Panoramica e Partite, aggiunge Conquest, Breakthrough, Solo, Trio e tutte le altre.
+- Se importi lo screenshot di una partita già registrata, vale lo screenshot.
+- Le partite Portal non si possono registrare: il servizio non dice quante ne sono state giocate.
 
 ## Soprannomi
 

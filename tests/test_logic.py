@@ -1,6 +1,7 @@
 import copy
 import json
 import os
+import re
 import tempfile
 import unittest
 from datetime import datetime
@@ -8,7 +9,7 @@ from pathlib import Path
 from unittest.mock import patch
 from urllib.error import HTTPError
 
-from bfstats import official, sheet_client, sheets
+from bfstats import official, recorder, sheet_client, sheets
 from bfstats.app import App
 from bfstats.checks import find_issues
 from bfstats.columns import COLUMNS, parse_value
@@ -16,6 +17,7 @@ from bfstats.config import Config
 from bfstats.importer import import_folder, played_at
 from bfstats.names import NameBook, rename
 from bfstats.presence import Presence
+from bfstats.sheet_backup import OTHER_MATCHES
 from bfstats.storage import Storage
 
 
@@ -389,6 +391,121 @@ class OfficialTest(unittest.TestCase):
                 ({"page": b"<html>"}, "privato"), ({"ea_id": " "}, "Scrivi")):
             with self.subTest(text), self.assertRaisesRegex(ValueError, text):
                 self.find_user(**arguments)
+
+
+def official_answer(**modes):
+    """La risposta di gametools.network: official_answer(Conquest0={"matches": 3, "kills": 20})."""
+    names = {**recorder.COUNTS, **recorder.PLACINGS}
+    return {"playerStats": [{"categories": [{"catFields": [
+        {"name": names[field], "value": float(value),
+         "fields": [{"name": "GameMode", "value": mode}, {"name": "Season", "value": "Season5"}]}
+        for mode, counts in modes.items() for field, value in counts.items()]}]}]}
+
+
+class RecorderTest(unittest.TestCase):
+    """Le partite senza screenshot, ricavate da due letture dei totali."""
+
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.folder = Path(folder.name)
+        self.storage = Storage(self.folder / "test.db")
+
+    def read(self, time, user="42", **modes):
+        return recorder.record(official_answer(**modes), user, self.storage, datetime.fromisoformat(time))
+
+    def without_screenshot(self, *matches):
+        return recorder.without_screenshot(self.storage.other_matches(), matches, "Io")
+
+    def test_growth_becomes_a_match_in_every_mode(self):
+        duo = {"matches": 10, "wins": 4, "top2": 5, "top3": 6, "top5": 7, "top10": 8, "kills": 50, "score": 9000}
+        self.assertEqual(self.read("2026-01-02T15:00:00", GraniteDuo0=duo), 0)       # la prima è il punto di partenza
+        grown = {**duo, "matches": 11, "top2": 6, "top3": 7, "top5": 8, "top10": 9, "kills": 53, "deaths": 1, "score": 9100}
+        conquest = {"matches": 1, "wins": 1, "kills": 20, "deaths": 9, "assists": 4, "score": 15000}
+        self.assertEqual(self.read("2026-01-02T15:30:00", GraniteDuo0=grown, Conquest0=conquest), 2)
+        rows = {row["mode"]: row for row in self.storage.other_matches()}
+        self.assertEqual(rows["Duo"], {
+            "id": "Season5 GraniteDuo0 11", "date": "2026-01-02", "time": "15:30", "mode": "Duo",
+            "since": "2026-01-02T15:00", "until": "2026-01-02T15:30", "matches": 1, "wins": 0, "top2": 1,
+            "top3": 1, "top5": 1, "top10": 1, "kills": 3, "deaths": 1, "assists": 0, "score": 100})
+        self.assertEqual((rows["Conquest"]["wins"], rows["Conquest"]["kills"]), (1, 20))
+        self.assertNotIn("top3", rows["Conquest"])
+        self.assertEqual(self.read("2026-01-02T15:35:00", GraniteDuo0=grown, Conquest0=conquest), 0)
+
+    def test_strange_answers_add_nothing(self):
+        self.read("2026-01-02T15:00:00", Conquest0={"matches": 300}, Rush0={"matches": 7})
+        self.assertEqual(self.read("2026-01-02T15:05:00", Conquest0={"matches": 300}), 0)     # risposta incompleta
+        self.assertEqual(self.read("2026-01-02T15:10:00", Conquest0={"matches": 300}, Rush0={"matches": 7}), 0)
+        self.assertEqual(self.read("2026-01-02T15:15:00", Conquest0={"matches": 350}), 0)     # totali corretti dalla fonte
+        self.assertEqual(self.read("2026-01-02T15:20:00", Conquest0={"matches": 351}), 1)
+        self.assertEqual(self.read("2026-01-02T15:25:00", user="7", Conquest0={"matches": 352}), 0)     # altro account
+
+    def test_the_day_is_written_only_when_certain(self):
+        self.read("2026-01-02T23:50:00", Conquest0={"matches": 1})
+        self.read("2026-01-03T00:10:00", Conquest0={"matches": 2})
+        self.read("2026-01-06T20:00:00", Conquest0={"matches": 4})
+        self.assertEqual([row["date"] for row in self.storage.other_matches()], ["2026-01-03", None])
+
+    def test_names_of_the_modes(self):
+        self.assertEqual([recorder.mode_label(name) for name in ("GraniteSolo0", "MP_CarrierStrike0", "Conquest0")],
+                         ["Solo", "Carrier Strike", "Conquest"])
+
+    def play_two_duos(self):
+        """Due partite fra una lettura e l'altra: 3+4 kill."""
+        self.read("2026-01-02T14:30:00", GraniteDuo0={"matches": 10})
+        self.read("2026-01-02T15:30:00", GraniteDuo0={
+            "matches": 12, "wins": 1, "top2": 1, "top3": 1, "top5": 2, "top10": 2, "kills": 7, "deaths": 2, "assists": 3,
+            "score": 350})
+
+    def test_a_screenshot_replaces_the_recorded_match(self):
+        self.read("2026-01-02T14:30:00", GraniteDuo0={"matches": 10})
+        self.read("2026-01-02T15:05:00", GraniteDuo0={
+            "matches": 11, "wins": 1, "kills": 3, "assists": 1, "score": 100})
+        self.assertEqual(len(self.without_screenshot()), 1)
+        self.assertEqual(self.without_screenshot(make_match()), [])
+        self.assertEqual(self.without_screenshot(make_match(p1_score=999)), [])      # punteggio letto male
+        self.assertEqual(self.without_screenshot(make_match(date="2025-01-01")), [])    # data del file sbagliata
+        self.assertEqual(len(self.without_screenshot(make_match(p1_kills=9, p1_score=1))), 1)   # un'altra partita
+        self.assertEqual(len(self.without_screenshot(make_match(p1_name="Altro"))), 1)
+
+    def test_a_screenshot_is_taken_out_of_the_sum(self):
+        self.play_two_duos()
+        [left] = self.without_screenshot(make_match())
+        self.assertEqual([left[key] for key in ("matches", "wins", "top5", "kills", "deaths", "assists", "score")],
+                         [1, 0, 1, 4, 2, 2, 250])
+
+    def test_the_sheet_carries_the_matches_to_another_computer(self):
+        self.play_two_duos()
+        sheet, new = FakeSheet(), Storage(self.folder / "new.db")
+        sheets.synchronize(sheet, self.storage, "Io")
+        self.assertEqual(sheet.tables["Altre partite"]["Season5 GraniteDuo0 12"]["kills"], "7")
+
+        self.storage.save_match(make_match())
+        sheets.synchronize(sheet, self.storage, "Io")
+        self.assertEqual(sheet.tables["Altre partite"]["Season5 GraniteDuo0 12"]["kills"], "4")
+        writes = sheet.writes
+        sheets.synchronize(sheet, new, "Io", restore=True)
+        sheets.synchronize(sheet, self.storage, "Io")
+        self.assertEqual(sheet.writes, writes)
+        self.assertEqual(recorder.without_screenshot(new.other_matches(), new.matches(), "Io"), self.without_screenshot(make_match()))
+
+        self.storage.save_match(make_match("p-2", time="15:20", placement=5, p1_kills=4, p1_deaths=2, p1_assists=2, p1_score=250))
+        sheets.synchronize(sheet, self.storage, "Io")
+        self.assertEqual(sheet.tables["Altre partite"], {})
+
+    def test_the_friends_page_reads_the_same_columns(self):
+        script = (Path(__file__).parent.parent / "docs/js/data.js").read_text(encoding="utf-8")
+        keys = re.findall(r"'(\w+)'", re.search(r"OTHER_KEYS = \[(.*?)\]", script, re.DOTALL)[1])
+        self.assertEqual(keys, [column.key for column in OTHER_MATCHES.columns])
+
+    def test_identical_readings_are_kept_once(self):
+        config = Config(nucleus_id="42")
+        for minute, matches in ((0, 10), (5, 10), (10, 10), (15, 11)):
+            with patch("bfstats.official._fetch", return_value=official_answer(GraniteDuo0={"matches": matches})), \
+                    patch("bfstats.official.datetime", wraps=datetime) as clock:
+                clock.now.return_value = datetime(2026, 1, 2, 15, minute)
+                official.update_snapshot(config, self.storage)
+        self.assertEqual([snapshot["taken_at"][14:16] for snapshot in self.storage.snapshots()], ["00", "10", "15"])
 
 
 class ConfigTest(unittest.TestCase):

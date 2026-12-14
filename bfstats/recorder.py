@@ -1,0 +1,145 @@
+"""Partite senza screenshot, di ogni modalità, ricavate dalla crescita dei totali ufficiali.
+
+A ogni lettura si confrontano i totali con quelli della lettura prima: la differenza sono le partite
+giocate nel frattempo. Se sono più di una restano insieme, perché non si possono separare.
+Le partite si registrano tutte; quelle che hanno lo screenshot si tolgono dopo, quando servono,
+così il risultato resta giusto anche se lo screenshot viene importato o corretto più tardi.
+"""
+import re
+from datetime import datetime, timedelta
+
+from .columns import SQUAD_SIZE
+from .official import season_stats
+
+COUNTS = {
+    "matches": "played_match_total", "wins": "won_match_total", "kills": "human_kills_total",
+    "deaths": "deaths_total", "assists": "assists_gm_official", "score": "score_total",
+}
+# Solo nelle battle royale: ognuno comprende i precedenti (chi vince è anche fra i primi 10)
+PLACINGS = {"top2": "toptwo_gm_all", "top3": "top3_br_total", "top5": "topfive_gm_all", "top10": "topten_gm_all"}
+PLACING_LIMITS = {"wins": 1, "top2": 2, "top3": 3, "top5": 5, "top10": 10}
+BATTLE_ROYALE = {
+    "GraniteSquad0": "Quad", "GraniteDuo0": "Duo", "GraniteSolo0": "Solo", "GraniteRapidTrio0": "Trio",
+}
+OTHER_MODES = {
+    "GraniteGauntlet0": "Gauntlet", "MP_KOTH0": "King of the Hill", "MP_SquadDM0": "Squad Deathmatch",
+    "MP_TeamDM0": "Team Deathmatch",
+}
+_FIELD_OF = {name: field for field, name in {**COUNTS, **PLACINGS}.items()}
+
+SAME_SESSION = timedelta(hours=12)      # entro questo tempo il giorno della partita è sicuro
+SHORTEST_MATCH = timedelta(minutes=3)   # più partite di così non si possono giocare: è una correzione dei totali
+# Lo screenshot viene prima dell'aggiornamento dei totali, e a volte se ne conosce solo l'ora
+EARLY, LATE = timedelta(minutes=60), timedelta(minutes=5)
+
+
+def mode_label(name):
+    """Il nome da mostrare, anche per le modalità future: "MP_CarrierStrike0" -> "Carrier Strike"."""
+    known = BATTLE_ROYALE.get(name) or OTHER_MODES.get(name)
+    return known or re.sub(r"(?<=[a-z])(?=[A-Z])", " ", re.sub(r"^MP_|0$", "", name))
+
+
+def read_counts(answer):
+    """{"Season5 Conquest0": {"matches": 3, "wins": 1, ...}}. Un dato assente vale zero."""
+    counts = {}
+    for name, mode, season, value in season_stats(answer):
+        field = _FIELD_OF.get(name)
+        if field and value is not None and (field in COUNTS or mode in BATTLE_ROYALE):
+            counts.setdefault(f"{season} {mode}", {})[field] = round(value)
+    return counts
+
+
+def record(answer, user_id, storage, now=None):
+    """Registra le partite giocate dalla lettura precedente. Restituisce quante righe ha aggiunto."""
+    now = now or datetime.now()
+    counts, base = read_counts(answer), storage.baseline()
+    added = 0
+    if base and base["user_id"] == user_id:
+        since = datetime.fromisoformat(base["taken_at"])
+        for key, current in list(counts.items()):
+            before = base["counts"].get(key, {})
+            played = current.get("matches", 0) - before.get("matches", 0)
+            if played <= 0:     # una risposta incompleta non deve far ricomparire le partite vecchie
+                counts[key] = before
+            elif played <= (now - since) / SHORTEST_MATCH + 1:
+                storage.save_other_match(_new_record(key, before, current, since, now))
+                added += 1
+        counts = {**base["counts"], **counts}
+    storage.save_baseline({"user_id": user_id, "taken_at": now.isoformat(timespec="seconds"), "counts": counts})
+    return added
+
+
+def _new_record(key, before, current, since, until):
+    _, mode = key.split(" ", 1)
+    fields = [*COUNTS, *(PLACINGS if mode in BATTLE_ROYALE else ())]
+    is_dated = since.date() == until.date() or until - since <= SAME_SESSION
+    return {
+        "id": f"{key} {current['matches']}",        # uguale su ogni PC
+        "date": until.date().isoformat() if is_dated else None,
+        "time": until.strftime("%H:%M"),
+        "mode": mode_label(mode),
+        "since": since.isoformat(timespec="minutes"),
+        "until": until.isoformat(timespec="minutes"),
+        **{field: max(0, current.get(field, 0) - before.get(field, 0)) for field in fields},
+    }
+
+
+def without_screenshot(records, matches, nickname):
+    """Le partite registrate, tolte quelle che sono già fra gli screenshot."""
+    free = {match["id"]: match for match in matches if match.get("p1_name") == nickname}
+    by_score = {}
+    for match in free.values():
+        by_score.setdefault(match.get("p1_score"), []).append(match)
+
+    unknown = []
+    for record_ in records:         # prima quelle riconoscibili con certezza
+        same = next((match for match in by_score.get(record_["score"], ())
+                     if match["id"] in free and _is_same(record_, match)), None)
+        if same:
+            del free[same["id"]]
+        else:
+            unknown.append(record_)
+    remaining = [_subtract_screenshots(record_, free) for record_ in unknown]
+    return [record_ for record_ in remaining if record_["matches"]]
+
+
+def _is_same(record_, match):
+    if record_["matches"] != 1:
+        return False
+    return sum(match.get(f"p1_{field}") == record_[field] for field in ("kills", "deaths", "assists")) >= 2
+
+
+def _subtract_screenshots(record_, free):
+    """Toglie gli screenshot della stessa modalità fatti in quel periodo, senza usarli due volte."""
+    if record_["mode"] not in SQUAD_SIZE:
+        return record_
+    first = (datetime.fromisoformat(record_["since"]) - EARLY).isoformat(timespec="minutes")
+    last = (datetime.fromisoformat(record_["until"]) + LATE).isoformat(timespec="minutes")
+    nearby = sorted((match for match in free.values() if match.get("mode") == record_["mode"]
+                     and first <= f"{match.get('date')}T{match.get('time')}" <= last),
+                    key=lambda match: (match["date"], match["time"]))
+    # Una riga presa dal foglio è già senza gli screenshot importati sull'altro PC: non vanno tolti di nuovo
+    already = record_.get("screenshots") or 0
+    for match in nearby[:already]:
+        del free[match["id"]]
+    left = {**record_, "screenshots": already}
+    for match in nearby[already:]:
+        values = _values(match)
+        if record_["matches"] == 1:     # una sola: il punteggio è diverso, gli altri dati devono coincidere
+            fits = all(values[field] == left[field] for field in ("kills", "deaths", "assists"))
+        else:
+            fits = all(values[field] <= left[field] for field in ("kills", "deaths", "assists", "score"))
+        if left["matches"] and fits:
+            del free[match["id"]]
+            left.update({field: max(0, left[field] - value) for field, value in values.items() if field in left})
+            left["screenshots"] += 1
+    return left
+
+
+def _values(match):
+    place = match.get("placement")
+    return {
+        "matches": 1,
+        **{field: match.get(f"p1_{field}") or 0 for field in ("kills", "deaths", "assists", "score")},
+        **{field: int(bool(place) and place <= limit) for field, limit in PLACING_LIMITS.items()},
+    }

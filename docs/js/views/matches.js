@@ -2,10 +2,19 @@
 import { readOnly, screenshotUrl, send } from '../data.js';
 import { card, el, table } from '../dom.js';
 import * as format from '../format.js';
-import { players } from '../stats.js';
-import { placeBadge } from './overview.js';
+import { filterOthers, players } from '../stats.js';
+import { placeBadge, playedOn, resultBadge } from './overview.js';
 
-export function matchList({ matches, savedMatches, issues, columns, refresh }) {
+// Una riga ricavata dai totali ufficiali, con le chiavi usate dalla tabella
+const officialRow = (record, name) => ({
+  id: record.id, date: record.date, time: record.time, mode: record.mode, official: record,
+  p1_name: name, p1_kills: record.kills,
+});
+const dayOf = ({ date, official }) => date ?? official?.until.slice(0, 10) ?? '';
+
+export function matchList({ matches, savedMatches, others, filters, config, issues, columns, refresh }) {
+  const rows = [...matches, ...filterOthers(others, filters).map((record) => officialRow(record, config.nickname))]
+    .sort((a, b) => `${dayOf(b)}${b.time}`.localeCompare(`${dayOf(a)}${a.time}`));
   // Si corregge la partita salvata, con i nickname del gioco e non i soprannomi
   const edit = ({ id }) => editMatch(savedMatches.find((match) => match.id === id), { issues, columns, refresh });
   const wrong = (match, key) => (issues[match.id] ?? []).some(({ field }) => field === key);
@@ -13,12 +22,17 @@ export function matchList({ matches, savedMatches, issues, columns, refresh }) {
     label, get: (match) => match[key], show: (value) => (value === null ? '–' : show(value)),
     cellClass: (match) => (wrong(match, key) ? 'wrong' : ''), ...options,
   });
-  return card('Partite', readOnly ? 'Dalla più recente. Clicca un’intestazione per ordinare.'
-    : 'Dalla più recente. Clicca un’intestazione per ordinare, una riga per vedere lo screenshot e correggere i dati.',
+  return card('Partite', 'Dalla più recente. Clicca un’intestazione per ordinare'
+    + `${readOnly ? '.' : ', una riga per vedere lo screenshot e correggere i dati.'} Le partite senza screenshot vengono dai `
+    + 'totali ufficiali: si conoscono solo i tuoi dati, e quelle giocate fra due letture restano insieme.',
   table([
-    column('date', 'Data', format.date, { text: true }),
+    { label: 'Data', text: true, get: dayOf, show: (_, match) => playedOn(match) },
     column('time', 'Ora', format.hour, { text: true }),
-    column('placement', 'Posizione', placeBadge),
+    ...(filters.otherModes ? [column('mode', 'Modalità', (value) => value, { text: true })] : []),
+    {
+      label: 'Posizione', get: (match) => match.placement, cellClass: (match) => (wrong(match, 'placement') ? 'wrong' : ''),
+      show: (value, { official }) => (official ? resultBadge(official) : placeBadge(value)),
+    },
     column('duration', 'Durata', (value) => value),
     column('squad_kills', 'Kill squadra', format.whole, { bar: true, best: 'max' }),
     column('squad_damage', 'Danni squadra', format.whole, { bar: true, best: 'max' }),
@@ -26,15 +40,19 @@ export function matchList({ matches, savedMatches, issues, columns, refresh }) {
       label: 'Giocatori (kill)', text: true,
       get: (match) => players(match).map(({ name }) => name).join(', '),
       show: (_, match) => el('span', { class: 'chips' }, players(match).map(({ name, kills }) => el('span', {},
-        name, el('b', {}, kills ?? '?')))),
+        name, el('b', {}, kills ?? '?'))), match.official ? el('small', {}, ownFigures(match.official)) : null),
     },
     { label: 'Verifica', text: true, get: (match) => match.check ?? '', show: (_, match) => checkLabel(match) },
-  ], [...matches].reverse(), {
-    id: 'partite', onRowClick: readOnly ? null : edit,
+  ], rows, {
+    id: 'partite', onRowClick: readOnly ? null : edit, canClick: ({ official }) => !official,
   }));
 }
 
+const ownFigures = ({ deaths, assists, score }) =>
+  `${format.whole(deaths)} morti, ${format.whole(assists)} assist, ${format.whole(score)} punti · senza screenshot`;
+
 function checkLabel(match) {
+  if (match.official) return '–';
   return match.check === 'OK'
     ? el('span', { class: 'ok' }, '✓ OK')
     : el('span', { class: 'badge', title: match.check ?? '' }, '⚠ Da controllare');

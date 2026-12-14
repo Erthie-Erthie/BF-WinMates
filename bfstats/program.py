@@ -22,6 +22,7 @@ def run(open_browser, stay_open):
             webbrowser.open(address)
         return False
     app.updater.start()
+    threading.Thread(target=app.updater.watch, args=(app.restart_requested,), daemon=True).start()
     print(f"Battlefield Stats è attivo su {address}")
     if open_browser:
         webbrowser.open(address)

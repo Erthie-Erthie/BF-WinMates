@@ -1,10 +1,12 @@
-"""Nel foglio, oltre alle partite: nickname controllati, soprannomi e storico dei totali ufficiali.
+"""Nel foglio, oltre alle partite con screenshot: nickname controllati, soprannomi, storico dei totali
+ufficiali e partite senza screenshot.
 
 Servono a non rifare il lavoro su un altro PC. Le righe che qui mancano vengono prese dal foglio.
 """
 from .columns import Column
 from .names import rename
 from .official import FIELDS
+from .recorder import COUNTS, PLACINGS, without_screenshot
 from .sheet_client import Table
 
 NICKNAMES = Table("Nickname", [
@@ -31,6 +33,27 @@ OFFICIAL = Table("Totali ufficiali", [
     Column("season", "Stagione", "text"),
     Column("mode", "Modalità", "text"),
     *(Column(key, _TOTAL_LABELS[key], "number") for key in FIELDS.values()),
+], hide_id=True)
+
+# La pagina per gli amici legge queste colonne in base alla posizione: vedi OTHER_KEYS in docs/js/data.js
+OTHER_MATCHES = Table("Altre partite", [
+    Column("id", "Riferimento", "text"),
+    Column("date", "Data", "text"),
+    Column("time", "Ora", "text"),
+    Column("mode", "Modalità", "text"),
+    Column("since", "Giocate dopo", "text"),
+    Column("until", "Giocate prima", "text"),
+    Column("matches", "Partite", "number"),
+    Column("wins", "Vittorie", "number"),
+    Column("top2", "Top 2", "number"),
+    Column("top3", "Top 3", "number"),
+    Column("top5", "Top 5", "number"),
+    Column("top10", "Top 10", "number"),
+    Column("kills", "Kill", "number"),
+    Column("deaths", "Morti", "number"),
+    Column("assists", "Assist", "number"),
+    Column("score", "Punteggio", "number"),
+    Column("screenshots", "Già tolte perché con screenshot", "number"),
 ], hide_id=True)
 
 
@@ -85,3 +108,21 @@ def sync_official(client, storage, remote):
                     **{key: round(value) for key, value in totals.items()},
                 }
     client.write_changes(OFFICIAL, rows.values(), remote)
+
+
+def sync_other_matches(client, storage, nickname, remote):
+    """Nel foglio ci sono solo quelle senza screenshot: quando lo screenshot arriva, la riga si toglie."""
+    known = {row["id"] for row in storage.other_matches()}
+    for row_id, row in remote.items():
+        if row_id not in known:
+            storage.save_other_match(_parse_other_match(row))
+    rows = without_screenshot(storage.other_matches(), storage.matches(), nickname)
+    client.write_changes(OTHER_MATCHES, rows, remote, remote.keys() - {row["id"] for row in rows})
+
+
+def _parse_other_match(row):
+    values = {column.key: row[column.key] for column in OTHER_MATCHES.columns}
+    for key in (*COUNTS, *PLACINGS, "screenshots"):       # fuori dalle battle royale i piazzamenti sono vuoti
+        values[key] = int(values[key]) if values[key].isdigit() else (None if key in PLACINGS else 0)
+    values["date"] = values["date"] or None
+    return values

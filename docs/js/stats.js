@@ -48,6 +48,23 @@ export function filterMatches(matches, { mode, days }, today = new Date()) {
   return matches.filter((match) => (!mode || match.mode === mode) && (match.date ?? '') >= from);
 }
 
+// Le partite senza screenshot da contare: quelle della modalità scelta e, se richieste, le altre.
+// Le Quad e le Duo non si mescolano mai fra loro.
+const SCREENSHOT_MODES = ['Quad', 'Duo'];
+export function filterOthers(records = [], { mode, days, otherModes }) {
+  return filterMatches(records, { days }).filter((record) => record.mode === mode
+    || (otherModes && !SCREENSHOT_MODES.includes(record.mode)));
+}
+
+// Le stesse nella forma usata dalle statistiche. Ogni riga può contenere più partite: i suoi valori sono totali.
+// Il piazzamento esatto manca: si conosce solo quando è buono, quindi falserebbe la media.
+export const officialGames = (records, name) => records.map((record) => ({
+  match: { id: record.id, date: record.date, time: record.time, mode: record.mode, official: record },
+  player: { name, kills: record.kills, deaths: record.deaths, assists: record.assists, score: record.score },
+}));
+const countOf = ({ match }) => match.official?.matches ?? 1;
+const countAll = (games) => sum(games.map(countOf));
+
 // Le partite di un giocatore, ognuna con i suoi dati: [{ match, player }]
 export function gamesOf(name, matches) {
   return matches.flatMap((match) => {
@@ -61,27 +78,34 @@ export function gamesOf(name, matches) {
 const squadKills = (match) => Math.max(sum(players(match).map((player) => player.kills)), match.squad_kills ?? 0);
 
 export function summarize(games) {
-  const placed = games.filter(({ match }) => isNumber(match.placement));
+  const finished = games.filter(({ match }) => match.official || isNumber(match.placement));
+  // La top 3 esiste solo nelle battle royale
+  const ranked = finished.filter(({ match }) => !match.official || isNumber(match.official.top3));
   const of = (field) => games.map(({ player }) => player[field]);
-  const wins = placed.filter(({ match }) => isWin(match)).length;
-  const top3 = placed.filter(({ match }) => isTop3(match)).length;
+  const mean = (field) => {
+    const known = games.filter(({ player }) => isNumber(player[field]));
+    return known.length ? sum(known.map(({ player }) => player[field])) / countAll(known) : NaN;
+  };
+  const wins = sum(finished.map(({ match }) => match.official?.wins ?? Number(isWin(match))));
+  const top3 = sum(ranked.map(({ match }) => match.official?.top3 ?? Number(isTop3(match))));
   const deaths = sum(of('deaths'));
   return {
-    matches: games.length,
+    matches: countAll(games),
     wins,
     top3,
-    winRate: wins / placed.length,
-    top3Rate: top3 / placed.length,
-    placement: average(placed.map(({ match }) => match.placement)),
-    kills: average(of('kills')),
+    ranked: countAll(ranked),
+    winRate: wins / countAll(finished),
+    top3Rate: top3 / countAll(ranked),
+    placement: average(games.map(({ match }) => match.placement)),
+    kills: mean('kills'),
     totalKills: sum(of('kills')),
-    deaths: average(of('deaths')),
-    assists: average(of('assists')),
-    score: average(of('score')),
+    deaths: mean('deaths'),
+    assists: mean('assists'),
+    score: mean('score'),
     killDeath: deaths ? sum(of('kills')) / deaths : NaN,
     kda: deaths ? (sum(of('kills')) + sum(of('assists'))) / deaths : NaN,
-    bestKills: Math.max(...of('kills').filter(isNumber)),
-    squadKills: average(games.map(({ match }) => squadKills(match))),
+    bestKills: Math.max(...games.filter((game) => countOf(game) === 1).map(({ player }) => player.kills).filter(isNumber)),
+    squadKills: average(games.filter(({ match }) => !match.official).map(({ match }) => squadKills(match))),
     squadDamage: average(games.map(({ match }) => match.squad_damage)),
   };
 }
@@ -107,7 +131,7 @@ export function levels(games) {
 export function bestGames(games, today = new Date()) {
   const daysFromMonday = (today.getDay() + 6) % 7;
   const bestSince = (from) => games
-    .filter(({ match, player }) => isNumber(player.score) && (match.date ?? '') >= from)
+    .filter((game) => isNumber(game.player.score) && countOf(game) === 1 && (game.match.date ?? '') >= from)
     .reduce((best, game) => (best && best.player.score >= game.player.score ? best : game), null);
   return {
     today: bestSince(daysBefore(today, 0)),

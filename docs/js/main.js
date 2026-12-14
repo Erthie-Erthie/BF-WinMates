@@ -1,8 +1,8 @@
 // Avvio, navigazione e filtri. I contenuti sono in views/.
 import { keepProgramOpen, loadState, readOnly, send } from './data.js';
-import { el } from './dom.js';
+import { attachTooltip, el } from './dom.js';
 import { hero } from './hero.js';
-import { filterMatches, playerNames, withAliases } from './stats.js';
+import { filterMatches, filterOthers, playerNames, withAliases } from './stats.js';
 import { checks } from './views/checks.js';
 import { matchList } from './views/matches.js';
 import { mates } from './views/mates.js';
@@ -16,10 +16,11 @@ const POLL_MS = 700;
 const MODES = ['Quad', 'Duo'];
 const PERIODS = [[0, 'Sempre'], [1, 'Oggi'], [7, 'Ultimi 7 giorni'], [30, 'Ultimi 30 giorni'], [90, 'Ultimi 90 giorni']];
 
-// filtered: la sezione usa i filtri; player: anche la scelta del giocatore; local: solo nel programma
+// filtered: la sezione usa i filtri; player: anche la scelta del giocatore;
+// others: anche le partite senza screenshot; local: solo nel programma
 const VIEWS = [
   {
-    id: 'panoramica', label: 'Panoramica', draw: overview, filtered: true, player: true,
+    id: 'panoramica', label: 'Panoramica', draw: overview, filtered: true, player: true, others: true,
     hero: { image: 'cover', title: 'Panoramica', text: 'Risultati, partite migliori e andamento' },
   },
   {
@@ -31,8 +32,8 @@ const VIEWS = [
     hero: { image: 'sniper', title: 'Specialità', text: 'Le statistiche che il gioco mette in evidenza a fine partita' },
   },
   {
-    id: 'partite', label: 'Partite', draw: matchList, filtered: true,
-    hero: { image: 'assault', title: 'Partite', text: 'Tutte le partite importate' },
+    id: 'partite', label: 'Partite', draw: matchList, filtered: true, others: true,
+    hero: { image: 'assault', title: 'Partite', text: 'Le partite importate e quelle registrate senza screenshot' },
   },
   {
     id: 'controlli', label: 'Controlli', draw: checks, local: true,
@@ -49,7 +50,8 @@ const VIEWS = [
 ].filter((view) => !view.local || !readOnly);
 
 let state = null;
-const filters = { mode: 'Quad', days: 0, player: '' };
+const OTHER_MODES_KEY = 'other-modes';      // la spunta resta salvata nel browser
+const filters = { mode: 'Quad', days: 0, player: '', otherModes: localStorage.getItem(OTHER_MODES_KEY) === 'true' };
 
 const find = (id) => document.getElementById(id);
 const currentView = () => VIEWS.find(({ id }) => id === location.hash.slice(1)) ?? VIEWS[0];
@@ -83,9 +85,21 @@ async function pollJob() {
     drawStatus();
   }
   polling = false;
-  const isEditing = document.querySelector('dialog[open]') || document.activeElement?.matches('#view input');
-  if (!isEditing && currentView().id !== 'impostazioni') draw();
+  if (!isBusy()) draw();
   else document.querySelector('.messages').replaceWith(notices());
+}
+
+// Una finestra aperta o un modulo a metà non vanno ridisegnati
+const isBusy = () => Boolean(document.querySelector('dialog[open]')
+  || document.activeElement?.matches('#view input') || currentView().id === 'impostazioni');
+
+// Mentre si gioca il programma registra le partite: tornando sulla pagina si vedono quelle nuove
+async function showNewMatches() {
+  if (readOnly || document.hidden || !state || polling || isBusy()) return;
+  const latest = await loadState().catch(() => null);
+  if (!latest || isBusy() || JSON.stringify(latest.others) === JSON.stringify(state.others)) return;
+  state = latest;
+  draw();
 }
 
 function draw() {
@@ -103,7 +117,8 @@ function draw() {
   find('filters').replaceChildren(...(view.filtered ? filterControls(view, allMatches) : []));
   const context = { ...state, savedMatches: state.matches, allMatches, matches, filters, refresh };
   const player = view.player ? filters.player : state.config.nickname;
-  const isEmpty = view.filtered
+  const hasOthers = view.others && player === state.config.nickname && filterOthers(state.others, filters).length;
+  const isEmpty = view.filtered && !hasOthers
     && !(view.id === 'partite' ? matches.length : playerNames(matches).some(({ name }) => name === player));
   find('view').replaceChildren(
     notices(),
@@ -160,9 +175,24 @@ function filterControls(view, allMatches) {
       'aria-pressed': String(mode === filters.mode), onclick: () => change('mode', mode),
     }, mode))),
     ...(view.player ? [select('Giocatore', 'player', names.map(({ name, matches }) => [name, `${name} (${matches})`]))] : []),
+    // Dei compagni si conoscono solo le partite con lo screenshot
+    ...(view.others && (!view.player || filters.player === state.config.nickname) ? [otherModesControl((checked) => {
+      localStorage.setItem(OTHER_MODES_KEY, String(checked));
+      change('otherModes', checked);
+    })] : []),
   ];
 }
 
+function otherModesControl(onChange) {
+  const control = el('label', { class: 'check' },
+    el('input', { type: 'checkbox', checked: filters.otherModes, onchange: ({ target }) => onChange(target.checked) }),
+    'Conta anche le altre modalità');
+  attachTooltip(control, null, ['Aggiunge alle tue statistiche Conquest, Breakthrough, Solo, Trio e tutte le altre, '
+    + 'ricavate dai totali ufficiali. Quad e Duo restano separate fra loro.']);
+  return control;
+}
+
+document.addEventListener('visibilitychange', showNewMatches);
 window.addEventListener('hashchange', () => { if (state) draw(); });
 keepProgramOpen();
 refresh();

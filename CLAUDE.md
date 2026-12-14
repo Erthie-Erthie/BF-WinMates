@@ -55,9 +55,10 @@ dove cancellerebbero il lavoro non pubblicato: non toglierlo. I dati (`data/`) d
 | `bfstats/duplicates.py` | Riconosce la stessa partita dai dati, non dal file |
 | `bfstats/storage.py` | SQLite in `data/bfstats.db` |
 | `bfstats/sheets.py` | Sincronizzazione delle partite con il foglio (`synchronize`) |
-| `bfstats/sheet_backup.py` | Altre tre tabelle del foglio: nickname controllati, soprannomi e totali ufficiali |
+| `bfstats/sheet_backup.py` | Altre tabelle del foglio: nickname controllati, soprannomi, totali ufficiali e partite senza screenshot |
 | `bfstats/sheet_client.py` + `google/Code.gs` | Lettura e scrittura delle tabelle del foglio |
 | `bfstats/official.py` | Totali ufficiali da gametools.network |
+| `bfstats/recorder.py` | Partite senza screenshot, di ogni modalità, dalla crescita di quei totali |
 | `bfstats/app.py`, `server.py` | Operazioni disponibili; server HTTP locale |
 | `bfstats/__main__.py`, `program.py` | Avvio: prima l'aggiornamento, poi il programma vero e proprio |
 | `bfstats/updates.py` | Installa la versione pubblicata su GitHub. Dipende solo da `config` |
@@ -126,7 +127,7 @@ Tema chiaro/scuro: colori in `docs/style.css` con `light-dark()`, scelta in `doc
   "Per giocatore" e "Confronta una specialità" (una specialità a scelta, tutti i giocatori a confronto).
 - Foglio: riga 1 nascosta con le chiavi, riga 2 intestazioni. Unione a tre vie in `sheets.merge`.
   Schede: Partite (sempre la prima, la legge la pagina per gli amici), Nickname, Soprannomi, Totali ufficiali (ultima lettura
-  di ogni giorno). `Code.gs` è generico: una tabella nuova si aggiunge solo in Python. Con lo script precedente
+  di ogni giorno), Altre partite (quelle senza screenshot). `Code.gs` è generico: una tabella nuova si aggiunge solo in Python. Con lo script precedente
   continuano a sincronizzarsi le sole partite.
 - Intestazioni in italiano corretto: "Le mie kill", "I miei assist", non "Io kill" (chiesto dall'utente).
 - **Il foglio è il backup online** (chiesto dall'utente, avviso nelle Impostazioni). La sincronizzazione
@@ -155,13 +156,24 @@ Tema chiaro/scuro: colori in `docs/style.css` con `light-dark()`, scelta in `doc
   `official.find_user_id` lo ricava dall'EA ID (`userId` nei dati della pagina
   ea.com/games/battlefield/battlefield-6/player-stats/EA_ID). `persona_id` (tracker.gg) è ignorato
   dall'API e serve solo per il link. `GraniteSquad0` = Quad, `GraniteDuo0` = Duo. Stagioni 1 e 2 inaffidabili.
+  Verificato il 14/12/2026: oltre ai campi usati ci sono, per stagione e modalità, danni propri, rianimazioni, avvistamenti e kill di
+  squadra (`Human_Kills_Squad_total`). Non trovati: danni di squadra, livello, compagni, singole partite. La guida nelle
+  Impostazioni (`screenshotGuide`, chiesta dall'utente) si basa su questo: se cambia la lettura, aggiornarla.
 - **Steam**: BF6 richiede comunque un account EA, quindi la procedura è la stessa. `platform` "pc" e
   "steam" danno gli stessi dati, ma è stato provato solo con l'account dell'utente, non con uno Steam.
-- **Dati senza screenshot**: l'API dà solo totali, ma si aggiorna entro pochi minuti. Il 13/12/2026
-  la differenza fra due letture ha dato esattamente kill, morti, assist e punteggio dell'utente
-  nella partita giocata. Dà anche vittoria e top 2/3/4/5/10. Mancano piazzamento esatto, compagni e
-  kill/danni di squadra. Per separare le partite serve una lettura fra l'una e l'altra, quindi il
-  programma deve restare attivo mentre si gioca.
+- **Partite senza screenshot** (chieste dall'utente per tutte le modalità): `recorder.record` confronta ogni lettura dei
+  totali con la precedente (`baseline`) e salva la differenza in `other_matches`. Letture ogni 5 minuti (`Updater.watch`)
+  finché il programma è aperto; quelle finite fra due letture restano sommate in una riga, che quindi può contenere più
+  partite (`matches`). Si registrano **tutte**; `without_screenshot` toglie al momento dell'uso quelle con lo screenshot
+  (stesso punteggio e almeno 2 fra kill/morti/assist, altrimenti modalità e orario), così vale anche per quelli importati dopo.
+  Nel foglio vanno già sottratte: la colonna `screenshots` dice quante, per non toglierle due volte su un altro PC.
+  Una crescita impossibile (più di una partita ogni 3 minuti) è una correzione della fonte e si ignora.
+  - Statistiche: Quad e Duo senza screenshot contano **sempre** nella loro modalità, le altre solo con la spunta "Conta anche
+    le altre modalità" (chiesta dall'utente; scelta salvata nel browser). Solo in Panoramica e Partite e solo per l'utente:
+    Teammates, Specialità, posizione media e Piazzamenti usano gli screenshot. Top 3 solo nelle battle royale.
+  - Non si conoscono compagni, mappa e posizione esatta (solo vittoria e top 2/3/5/10). Portal (`ModBuilderCustom0`) non
+    ha il numero di partite, quindi non si può registrare. Verificato con una risposta vera il 14/12/2026, ma con la lettura
+    precedente simulata: non ancora visto durante una serata di gioco.
 
 ## Stato (14/12/2026)
 
@@ -170,12 +182,9 @@ Verificati 9 screenshot reali: 8 in 21:9 e 1 in 16:9, tutti Quad.
 
 Da fare:
 - [ ] Il foglio è collegato dal PC dell'utente e contiene le sue partite. Con l'aggiornamento del 14/12 deve
-      ricopiare lo script una volta (compare l'avviso): prima di allora Nickname, Soprannomi e Totali ufficiali non si salvano.
+      ricopiare lo script una volta (compare l'avviso): prima di allora si salvano solo le partite con screenshot.
       Il nuovo `Code.gs` è stato eseguito solo con servizi Google simulati.
 - [ ] Verificare uno screenshot **Duo** reale: finora solo simulato con due schede centrate.
 - [ ] La Quad delle 22:52 del 13/12 ha 21 kill di squadra, ma i giocatori ne sommano 46 (confermata a mano con
       il totale letto durante l'animazione): detto all'utente, può correggerla dalla scheda Partite.
-- [ ] Proposta fatta, in attesa di risposta: registrare da soli le partite dell'utente dalle
-      differenze dei totali ufficiali, per quelle senza screenshot. Seconda conferma: la Quad
-      delle 22:52 del 13/12 era stata ricavata così prima che arrivasse lo screenshot, e i dati
-      coincidono tutti (vittoria, 14 kill, 2 morti, 15 assist, 13.925 punti).
+- [ ] Chiedere all'utente com'è andata la prima serata con la registrazione delle partite senza screenshot.

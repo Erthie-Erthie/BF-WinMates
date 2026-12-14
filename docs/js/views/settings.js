@@ -42,7 +42,7 @@ export function settings({ config, version, refresh }) {
   });
 
   return el('form', { class: 'stack', onsubmit: save },
-    card('Screenshot', 'Vengono lette anche le sottocartelle.', el('div', { class: 'form' },
+    card('Screenshot', 'Vengono lette anche le sottocartelle.', screenshotGuide(config), el('div', { class: 'form' },
       el('label', {}, 'Cartella', el('div', { class: 'row' }, folder,
         el('button', { type: 'button', onclick: choose }, 'Sfoglia…'))),
       el('label', {}, 'Il tuo nickname nel gioco', input('nickname')))),
@@ -53,7 +53,8 @@ export function settings({ config, version, refresh }) {
       el('label', {}, 'Indirizzo dello script (finisce con /exec)',
         input('sheet_script_url', { type: 'url', placeholder: 'https://script.google.com/macros/s/…/exec' }))),
       restoreFromSheet(config, refresh)),
-    card('Statistiche ufficiali', 'Facoltative: servono a confrontare gli screenshot con i totali registrati dal gioco.',
+    card('Statistiche ufficiali', 'Facoltative: servono a registrare le tue partite senza screenshot, di ogni modalità, '
+      + 'e a confrontare gli screenshot con i totali del gioco. Il programma li legge ogni 5 minuti finché questa pagina resta aperta.',
       officialGuide(), el('div', { class: 'form' },
         el('label', {}, 'Nome del tuo account EA (EA ID)', el('div', { class: 'row' }, eaId,
           el('button', { type: 'button', onclick: findUser }, 'Trova il numero'))),
@@ -97,6 +98,34 @@ function updateButton({ started }) {
   };
   return el('div', { class: 'restore' }, el('div', { class: 'row' },
     el('button', { type: 'button', onclick: update }, 'Aggiorna all’ultima versione'), result));
+}
+
+function screenshotGuide({ screenshots_dir: folder }) {
+  const section = (title, ...items) => [el('h3', {}, title), el('ul', {}, items.map((item) => el('li', {}, item)))];
+  return el('details', { class: 'guide', open: !folder },
+    el('summary', {}, 'Quali screenshot servono e quali dati se ne ricavano'),
+    section('Quale screenshot fare',
+      'Uno per partita, Quad o Duo, nella schermata "Your squad" che compare alla fine.',
+      'Aspetta che i numeri smettano di salire: le kill e i danni di squadra compaiono per ultimi. '
+        + 'Se scatti troppo presto mancano o sono sbagliati, e la partita finisce in Controlli.',
+      'Il gioco deve essere in inglese, con lo schermo in 16:9 o 21:9 e l’immagine intera, non ritagliata.',
+      'Vanno bene i file PNG, JPG e BMP. Anche lo screenshot di un compagno: se la partita c’è già, completa solo i dati mancanti.'),
+    section('Dati letti da ogni screenshot',
+      'Della partita: modalità, mappa, durata, posizione finale, kill e danni di squadra.',
+      'Di ogni giocatore della squadra: nickname, livello, punteggio, kill, morti, assist e specialità con il suo valore.',
+      'Data e ora non sono nell’immagine: si ricavano dal nome del file, per esempio "3 - 2026-12-13 - 16h.png", '
+        + 'oppure dalla data di modifica.'),
+    section('Cosa mancherebbe usando solo gametools.network',
+      'I compagni: non dice con chi hai giocato né cosa hanno fatto. Senza screenshot la scheda Teammates sarebbe vuota.',
+      'La mappa, la durata, i danni e le kill di squadra, il livello e la specialità assegnata a fine partita.',
+      'La posizione esatta: si sa solo se hai vinto o se sei arrivato fra i primi 2, 3, 5 o 10.',
+      'Le partite giocate a programma chiuso: il servizio dà solo i totali, quindi quelle finite fra due letture restano sommate.'),
+    section('Partite senza screenshot',
+      'Con il numero utente EA compilato, il programma legge i totali ogni 5 minuti e registra da solo le tue partite di ogni modalità: '
+        + 'risultato, kill, morti, assist e punteggio. Per separarle, lascia aperta questa pagina mentre giochi, anche in secondo piano.',
+      'Le Quad e le Duo contano sempre nelle tue statistiche. Le altre modalità solo con la spunta "Conta anche le altre modalità".',
+      'Quando importi lo screenshot di una partita già registrata, vale lo screenshot e la partita non viene contata due volte.',
+      'Le partite Portal non si possono registrare: il servizio non dice quante ne hai giocate.'));
 }
 
 function officialGuide() {
