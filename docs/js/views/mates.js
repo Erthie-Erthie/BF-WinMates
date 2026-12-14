@@ -22,7 +22,17 @@ const RESULTS = [
 // Fra i team no: molti hanno poche partite, e il valore migliore sarebbe un caso
 const TEAM_RESULTS = RESULTS.map((column) => ({ ...column, best: null }));
 
+// Cosa confrontare nel grafico "Kill e morti". Le scale sono diverse: si guarda una voce per volta
+const COMBAT = [
+  { label: 'Kill a partita', field: 'kills', show: format.decimal },
+  { label: 'Kill totali', field: 'totalKills', show: format.whole },
+  { label: 'K/D', field: 'killDeath', show: format.ratio },
+  { label: 'KDA', field: 'kda', show: format.ratio },
+  { label: 'Morti a partita', field: 'deaths', show: format.decimal, lowerIsBetter: true },
+];
+
 // Le scelte restano le stesse quando la pagina si ridisegna
+let chosenCombat = COMBAT[0];
 let pickedMates = [];
 let chosenTeam = '';
 
@@ -54,27 +64,51 @@ export function mates({ matches, allMatches, config }) {
       + `alla media generale, con ${PRIOR_MATCHES} il risultato reale conta per metà, poi sempre di più. `
       + `Compaiono solo i teammates con almeno ${FREQUENT_MATCHES} partite insieme in totale.`)),
     chartGrid('teammates', [
-      ranking('vittorie', 'Vittorie insieme', `Percentuale pesata di vittorie con ogni teammate. Media generale: ${format.percent(mine.winRate)}`,
-        others, { weighted: 'weightedWinRate', real: 'winRate', show: format.percent, max: 1 }),
-      ranking('punteggio', 'Punteggio dei teammates', 'Punteggio medio pesato nelle partite insieme',
-        [...others].sort((a, b) => b.weightedScore - a.weightedScore),
-        { weighted: 'weightedScore', real: 'score', show: format.whole }),
+      {
+        key: 'vittorie', title: 'Vittorie insieme',
+        note: 'Percentuale reale di partite vinte con ogni teammate, con accanto le vittorie sulle partite giocate. '
+          + `La tua media con chiunque: ${format.percent(mine.winRate)}`,
+        draw: () => winChart(others),
+      },
+      {
+        key: 'combattimento', title: 'Kill e morti dei teammates',
+        note: 'Solo nelle partite insieme. Dal migliore: per le morti, chi muore meno. KDA = (kill + assist) / morti',
+        draw: () => combatChart(others),
+      },
     ]),
     teamSection(me, myTeams, mine));
 }
 
-function ranking(key, title, note, rows, { weighted, real, show, max }) {
-  return {
-    key, title, note,
-    draw: () => horizontalBars(rows.slice(0, CHART_ROWS).map((row) => ({
-      label: row.name,
-      value: row[weighted],
-      title: `${show(row[weighted])} pesato`,
-      lines: [row.name, `Valore reale: ${show(row[real])}`, `${row.matches} partite insieme, ${row.wins} vinte`],
-    })), { format: show, max }),
-  };
+function winChart(others) {
+  const rows = others.filter(({ winRate }) => Number.isFinite(winRate))
+    .sort((a, b) => b.winRate - a.winRate || b.matches - a.matches);
+  return horizontalBars(rows.slice(0, CHART_ROWS).map((row) => ({
+    label: row.name, value: row.winRate, detail: `${row.wins}/${row.matches}`, title: format.percent(row.winRate),
+    lines: [row.name, `${row.matches} partite insieme, ${row.wins} vinte`],
+  })), { format: format.percent, max: 1 });
 }
 
+function combatChart(others) {
+  const bars = el('div');
+  const buttons = COMBAT.map((each) => el('button', { type: 'button', onclick: () => choose(each) }, each.label));
+
+  function choose(combat) {
+    chosenCombat = combat;
+    buttons.forEach((button, i) => button.setAttribute('aria-pressed', String(COMBAT[i] === combat)));
+    const { field, show, lowerIsBetter } = combat;
+    // Senza morti K/D e KDA non esistono: in fondo
+    const rows = [...others].sort((a, b) => Number.isFinite(b[field]) - Number.isFinite(a[field])
+      || (lowerIsBetter ? a[field] - b[field] : b[field] - a[field]));
+    bars.replaceChildren(horizontalBars(rows.slice(0, CHART_ROWS).map((row) => ({
+      label: row.name, value: row[field], title: show(row[field]),
+      lines: [row.name, `${format.decimal(row.kills)} kill, ${format.decimal(row.assists)} assist e `
+        + `${format.decimal(row.deaths)} morti a partita`, `${format.whole(row.totalKills)} kill in ${row.matches} partite insieme`],
+    })), { format: show }));
+  }
+  choose(chosenCombat);
+  return el('div', {},
+    el('div', { class: 'segmented compact', role: 'group', 'aria-label': 'Cosa confrontare' }, buttons), bars);
+}
 const countMatches = (list) => list.reduce((total, { matches }) => total + matches, 0);
 
 // I team possibili crescono in fretta, i teammates no: si sceglie con chi si giocava e la tabella mostra

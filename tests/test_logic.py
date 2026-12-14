@@ -459,6 +459,28 @@ class AliasTest(unittest.TestCase):
         self.assertEqual(self.storage.aliases(), {"Amica": "Ami"})
 
 
+class ShowFileTest(unittest.TestCase):
+    def test_only_known_files_are_shown(self):
+        with tempfile.TemporaryDirectory() as folder:
+            storage, shot, wrong = Storage(Path(folder) / "t.db"), Path(folder) / "a b.png", Path(folder) / "no.png"
+            shot.touch()
+            wrong.touch()
+            storage.save_file(str(shot), "1", "p-1")
+            storage.save_file(str(wrong), "1", error="non è una partita")
+            app = App(Config(), storage)
+            with patch("subprocess.run") as run:
+                for file, path in (("p-1", shot), (str(wrong), wrong)):
+                    app.show_file(file)
+                    run.assert_called_with(f'explorer /select,"{path}"')
+                run.reset_mock()
+                wrong.unlink()      # cancellato: sparisce anche dall'elenco
+                self.assertEqual(storage.rejected_files(), [])
+                for file in (str(wrong), str(shot), "p-9"):
+                    with self.subTest(file), self.assertRaisesRegex(ValueError, "non è più"):
+                        app.show_file(file)
+                run.assert_not_called()
+
+
 class ParseValueTest(unittest.TestCase):
     def test_values_typed_by_hand(self):
         self.assertEqual(parse_value("p1_score", "10,070"), 10070)

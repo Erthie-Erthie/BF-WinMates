@@ -42,9 +42,10 @@ function daysBefore(today, days) {
   return day.toLocaleDateString('sv');
 }
 
+// Senza "mode" restano sia le Quad sia le Duo
 export function filterMatches(matches, { mode, days }, today = new Date()) {
   const from = days ? daysBefore(today, days - 1) : '';
-  return matches.filter((match) => match.mode === mode && (match.date ?? '') >= from);
+  return matches.filter((match) => (!mode || match.mode === mode) && (match.date ?? '') >= from);
 }
 
 // Le partite di un giocatore, ognuna con i suoi dati: [{ match, player }]
@@ -73,6 +74,7 @@ export function summarize(games) {
     top3Rate: top3 / placed.length,
     placement: average(placed.map(({ match }) => match.placement)),
     kills: average(of('kills')),
+    totalKills: sum(of('kills')),
     deaths: average(of('deaths')),
     assists: average(of('assists')),
     score: average(of('score')),
@@ -89,6 +91,16 @@ export function byDay(games) {
   const days = Map.groupBy(games.filter(({ match }) => match.date), ({ match }) => match.date);
   return [...days].map(([date, played]) => ({ date, ...summarize(played) }))
     .sort((a, b) => a.date.localeCompare(b.date));
+}
+
+// La crescita del livello: la prima partita, poi l'ultima di ogni giorno. [{ date, time, level, gained }]
+export function levels(games) {
+  const known = games.filter(({ match, player }) => match.date && isNumber(player.level));
+  const points = [...new Map(known.map((game) => [game.match.date, game])).values()];
+  if (points.length && points[0] !== known[0]) points.unshift(known[0]);
+  return points.map(({ match, player }, i) => ({
+    date: match.date, time: match.time, level: player.level, gained: i ? player.level - points[i - 1].player.level : 0,
+  }));
 }
 
 // La partita con il punteggio più alto di oggi, della settimana (da lunedì) e di sempre

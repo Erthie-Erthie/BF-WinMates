@@ -92,20 +92,24 @@ button.primary:hover:not(:disabled) { background: #ff8a4d; }
 .segmented button { border: 0; border-radius: 0; padding: 6px 18px; }
 .segmented button[aria-pressed="true"] { background: var(--brand); color: var(--on-brand); font-weight: 600; }
 
+.segmented.compact { flex-wrap: wrap; margin-bottom: 14px; }
+.segmented.compact button { padding: 4px 10px; font-size: 13px; }
+
 /* Schede */
 .stack { display: grid; gap: 20px; grid-template-columns: minmax(0, 1fr); }
 .grid { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); }
+.grid > .wide { grid-column: 1 / -1; }
 .card { background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 18px; min-width: 0; }
 .card > h2 { margin-bottom: 12px; }
 .card > .note { margin-bottom: 12px; }
 .card > h2 + .note { margin-top: -10px; }
 h2.explained { width: fit-content; }
-.info {
+.explain {
   position: relative; display: inline-grid; place-items: center; width: 18px; height: 18px; margin-left: 8px; padding: 0;
   border-radius: 50%; color: var(--text-2); font: 600 12px/1 system-ui, sans-serif; letter-spacing: 0; text-transform: none;
   vertical-align: 2px;
 }
-.info::after { content: ""; position: absolute; inset: -8px; }
+.explain::after { content: ""; position: absolute; inset: -8px; }
 .card > .scroll + .note, .card > .grid + .note { margin: 12px 0 0; }
 .card > [role=status]:not(:empty) { margin-bottom: 12px; }
 .empty { color: var(--text-2); padding: 48px 16px; text-align: center; }
@@ -194,6 +198,12 @@ h2.explained { width: fit-content; }
 .chart .mark { fill: var(--s1); }
 .chart .mark.muted { fill: var(--muted-mark); }
 .chart .reference, .chart .inside { pointer-events: none; }
+.chart .line { fill: none; stroke: var(--s1); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.chart .point circle { fill: var(--s1); stroke: var(--surface); stroke-width: 2; }
+.chart .point .crowded, .chart .point .crosshair { visibility: hidden; }
+.chart .point:hover *, .chart .point:focus-within * { visibility: visible; }
+.chart .crosshair { stroke: var(--axis); }
+.chart .last-value { fill: var(--text); font-weight: 600; pointer-events: none; }
 .chart .hit { fill: transparent; outline: none; }
 .chart g.bar:hover .mark, .chart g.bar:focus-within .mark { opacity: 0.75; }
 .chart .hit:focus-visible { stroke: var(--brand); stroke-width: 2; }
@@ -277,6 +287,7 @@ details > .scroll { margin-top: 8px; }
 .issue { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; padding: 10px 0; border-bottom: 1px solid var(--grid); }
 .issue:last-child { border: 0; }
 .issue ul { margin: 2px 0 0; padding-left: 18px; }
+.issue .open-folder { display: inline-flex; align-items: center; gap: 6px; min-height: 36px; }
 .issue .grow { flex: 1 1 300px; overflow-wrap: anywhere; }
 .nickname {
   display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-top: 8px; padding: 8px 12px;

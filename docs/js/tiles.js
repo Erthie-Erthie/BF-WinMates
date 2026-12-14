@@ -13,9 +13,10 @@ const ICONS = {
   assists: 'M12 5v14M5 12h14',
   score: 'M12 3l2.7 5.8 6.3.8-4.6 4.4 1.2 6.3L12 17.2 6.4 20.3l1.2-6.3L3 9.6l6.3-.8z',
   damage: 'M13 2L5 14h6l-1 8 9-12h-6z',
+  folder: 'M3 5h6l2 3h10v11H3z',
 };
 
-function icon(name) {
+export function icon(name) {
   const node = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
   node.setAttribute('viewBox', '0 0 24 24');
   node.setAttribute('class', 'icon');

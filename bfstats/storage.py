@@ -108,7 +108,7 @@ class Storage:
 
     def rejected_files(self):
         rows = self._query("SELECT path, error FROM files WHERE error IS NOT NULL ORDER BY path")
-        return [{"file": path, "error": error} for path, error in rows]
+        return [{"file": path, "error": error} for path, error in rows if Path(path).exists()]
 
     def match_path(self, match_id):
         rows = self._query("SELECT path FROM files WHERE match_id = ?", match_id)

@@ -1,8 +1,9 @@
 // Possibili errori: partite incomplete, file non riconosciuti, nickname letti male.
 import { send } from '../data.js';
-import { card, el } from '../dom.js';
+import { attachTooltip, card, el } from '../dom.js';
 import * as format from '../format.js';
 import { FREQUENT_MATCHES, frequentTeammates } from '../stats.js';
+import { icon } from '../tiles.js';
 import { editMatch } from './matches.js';
 
 export function checks({ allMatches, issues, rejected, renames, aliases, config, columns, refresh }) {
@@ -16,15 +17,31 @@ export function checks({ allMatches, issues, rejected, renames, aliases, config,
             el('strong', {}, `⚠ ${match.file}`),
             el('span', { class: 'note' }, ` ${match.mode ?? ''}, ${format.date(match.date)}`),
             el('ul', {}, issues[match.id].map(({ message }) => el('li', {}, message)))),
+          folderButton(match.id),
           el('button', { onclick: () => editMatch(match, { issues, columns, refresh }) }, 'Controlla')))
         : el('p', {}, '✓ Tutte le partite sono complete.')),
     card('File non riconosciuti', 'Immagini nella cartella che non sembrano la schermata "Your squad".',
       rejected.length
         ? rejected.map(({ file, error }) => el('div', { class: 'issue' },
-          el('div', { class: 'grow' }, file, el('div', { class: 'note' }, error))))
+          el('div', { class: 'grow' }, file, el('div', { class: 'note' }, error)), folderButton(file)))
         : el('p', {}, '✓ Nessuno.')),
     aliasCard({ config, allMatches, aliases, refresh }),
     nicknameCard({ config, allMatches, renames, refresh }));
+}
+
+// file: l’id di una partita o il percorso di un file non riconosciuto
+function folderButton(file) {
+  const text = 'Apri la cartella del file';
+  const open = async () => {
+    try {
+      await send('show-file', { file });
+    } catch (problem) {
+      button.replaceChildren(`⚠ ${problem.message}`);
+    }
+  };
+  const button = el('button', { type: 'button', class: 'open-folder', 'aria-label': text, onclick: open }, icon('folder'));
+  attachTooltip(button, null, [text]);
+  return button;
 }
 
 // Dopo una modifica la pagina si ridisegna: l’esito di ogni scheda va ricordato per poterlo mostrare

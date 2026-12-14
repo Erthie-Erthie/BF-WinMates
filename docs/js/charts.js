@@ -7,6 +7,8 @@ const REFERENCE_SPACE = 56;     // a destra, per nome e valore della linea di ri
 const MAX_BAR = 24;
 const DIGIT = 7;            // larghezza di una cifra nei numeri dentro le barre
 const INSIDE_HEIGHT = 20;   // barra più bassa di così: il numero va sopra
+const LABEL_SPACE = 44;     // spazio minimo fra due date sotto il grafico
+const MARKER_SPACE = 14;    // punti più vicini di così si vedono solo passandoci sopra
 
 function svg(tag, attributes = {}, ...children) {
   const node = document.createElementNS('http://www.w3.org/2000/svg', tag);
@@ -18,17 +20,88 @@ function svg(tag, attributes = {}, ...children) {
 // data: [{ label, value, count?: numero scritto nella barra, muted?, title, lines }]
 // options: { format, axisFormat?, valueLabel, countLabel?, legend?: [evidenziate, altre], reference?: { label, value } }
 export function columnChart(data, options) {
+  return el('div', {}, options.legend ? legend(options.legend) : null,
+    responsive((width) => drawColumns(data, options, width)), dataTable(data, options));
+}
+
+// Linea nel tempo. L'asse verticale non parte da zero: conta la crescita, non la quantità.
+// data: [{ at: istante in millisecondi, label, tableLabel?, value, title, lines }], in ordine di tempo
+export function lineChart(data, options) {
+  if (data.length < 2) return el('p', { class: 'empty' }, 'Servono almeno due partite.');
+  return el('div', {}, responsive((width) => drawLine(data, options, width)), dataTable(data, options));
+}
+
+// Ridisegna il grafico quando cambia la larghezza a disposizione
+function responsive(draw) {
   const holder = el('div');
   let drawnWidth = 0;
   new ResizeObserver(([entry]) => {
     const width = Math.round(entry.contentRect.width);
     if (width && width !== drawnWidth) {
       drawnWidth = width;
-      holder.replaceChildren(drawColumns(data, options, width));
+      holder.replaceChildren(draw(width));
     }
   }).observe(holder);
-  return el('div', {}, options.legend ? legend(options.legend) : null, holder,
-    dataTable(data, options));
+  return holder;
+}
+
+function frame(width, valueLabel) {
+  return svg('svg', {
+    class: 'chart', height: HEIGHT, viewBox: `0 0 ${width} ${HEIGHT}`, role: 'group', 'aria-label': valueLabel,
+  });
+}
+
+function drawTicks(chart, ticks, y, right, axisFormat) {
+  ticks.forEach((tick, i) => chart.append(
+    svg('line', {
+      class: i ? 'grid-line' : 'axis-line', x1: MARGIN.left, x2: right, y1: y(tick), y2: y(tick),
+    }),
+    svg('text', { x: MARGIN.left - 8, y: y(tick) + 4, 'text-anchor': 'end' }, axisFormat(tick)),
+  ));
+}
+
+// Zona sensibile più grande del segno, con tooltip
+function hitArea({ title, lines }, left, right, bottom) {
+  const hit = svg('rect', {
+    class: 'hit', x: left, y: MARGIN.top, width: right - left, height: bottom - MARGIN.top,
+    tabindex: 0, role: 'img', 'aria-label': `${title}. ${lines.join(', ')}`,
+  });
+  attachTooltip(hit, title, lines);
+  return hit;
+}
+
+function drawLine(data, { format, valueLabel }, width) {
+  const [left, right, bottom] = [MARGIN.left + 12, width - 24, HEIGHT - MARGIN.bottom];
+  const values = data.map(({ value }) => value);
+  const ticks = niceTicks(Math.max(...values), Math.min(...values));
+  const [low, high] = [ticks[0], ticks.at(-1)];
+  const [start, end] = [data[0].at, data.at(-1).at];
+  const y = (value) => bottom - ((value - low) / (high - low)) * (bottom - MARGIN.top);
+  const points = data.map((item, i) => ({
+    ...item, y: y(item.value),
+    x: left + (end > start ? (item.at - start) / (end - start) : i / (data.length - 1)) * (right - left),
+  }));
+
+  const chart = frame(width, valueLabel);
+  drawTicks(chart, ticks, y, width - MARGIN.right, format);
+  chart.append(svg('polyline', { class: 'line', points: points.map((point) => `${point.x},${point.y}`).join(' ') }));
+  let labelled = { x: -Infinity };
+  points.forEach((point, i) => {
+    const [previous, next] = [points[i - 1], points[i + 1]];
+    const isCrowded = next && next.x - point.x < MARKER_SPACE;
+    chart.append(svg('g', { class: 'point' },
+      svg('line', { class: 'crosshair', x1: point.x, x2: point.x, y1: MARGIN.top, y2: bottom }),
+      svg('circle', { class: isCrowded ? 'crowded' : '', cx: point.x, cy: point.y, r: 5 }),
+      hitArea(point, previous ? (previous.x + point.x) / 2 : MARGIN.left,
+        next ? (point.x + next.x) / 2 : width - MARGIN.right, bottom)));
+    if (point.label !== labelled.label && point.x - labelled.x >= LABEL_SPACE) {
+      labelled = point;
+      chart.append(svg('text', { x: point.x, y: HEIGHT - 8, 'text-anchor': 'middle' }, point.label));
+    }
+  });
+  const last = points.at(-1);
+  chart.append(svg('text', { class: 'last-value', x: last.x, y: last.y - 11, 'text-anchor': 'middle' }, format(last.value)));
+  return chart;
 }
 
 function drawColumns(data, { format, axisFormat = format, reference, valueLabel }, width) {
@@ -40,17 +113,10 @@ function drawColumns(data, { format, axisFormat = format, reference, valueLabel 
   const y = (value) => bottom - (value / top) * (bottom - MARGIN.top);
   const band = (right - MARGIN.left) / data.length;
   const barWidth = Math.max(1, Math.min(MAX_BAR, band - 2));
-  const labelStep = Math.ceil(44 / band);
+  const labelStep = Math.ceil(LABEL_SPACE / band);
 
-  const chart = svg('svg', {
-    class: 'chart', height: HEIGHT, viewBox: `0 0 ${width} ${HEIGHT}`, role: 'group', 'aria-label': valueLabel,
-  });
-  ticks.forEach((tick) => chart.append(
-    svg('line', {
-      class: tick ? 'grid-line' : 'axis-line', x1: MARGIN.left, x2: right, y1: y(tick), y2: y(tick),
-    }),
-    svg('text', { x: MARGIN.left - 8, y: y(tick) + 4, 'text-anchor': 'end' }, axisFormat(tick)),
-  ));
+  const chart = frame(width, valueLabel);
+  drawTicks(chart, ticks, y, right, axisFormat);
   const bars = data.map((item, i) => {
     const center = MARGIN.left + band * (i + 0.5);
     const bar = svg('g', { class: 'bar' });
@@ -67,12 +133,7 @@ function drawColumns(data, { format, axisFormat = format, reference, valueLabel 
         }, count));
       }
     }
-    const hit = svg('rect', {
-      class: 'hit', x: center - band / 2, y: MARGIN.top, width: band, height: bottom - MARGIN.top,
-      tabindex: 0, role: 'img', 'aria-label': `${item.title}. ${item.lines.join(', ')}`,
-    });
-    attachTooltip(hit, item.title, item.lines);
-    bar.append(hit);
+    bar.append(hitArea(item, center - band / 2, center + band / 2, bottom));
     if (i % labelStep === 0) {
       chart.append(svg('text', { x: center, y: HEIGHT - 8, 'text-anchor': 'middle' }, item.label));
     }
@@ -97,12 +158,13 @@ function roundedTop(x, y, width, bottom) {
     + `h${width - 2 * radius}q${radius},0 ${radius},${radius}V${bottom}Z`;
 }
 
-function niceTicks(max) {
-  if (!(max > 0)) return [0, 1];
-  const rough = max / 4;
+function niceTicks(max, min = 0) {
+  if (!(max > min)) return [min, min + 1];
+  const rough = (max - min) / 4;
   const power = 10 ** Math.floor(Math.log10(rough));
   const step = Math.max(1, [1, 2, 5, 10].find((factor) => factor * power >= rough) * power);
-  return Array.from({ length: Math.ceil(max / step) + 1 }, (_, i) => i * step);
+  const first = Math.floor(min / step) * step;
+  return Array.from({ length: Math.ceil((max - first) / step) + 1 }, (_, i) => first + i * step);
 }
 
 function legend([strong, muted]) {
@@ -118,12 +180,13 @@ function dataTable(data, { format, valueLabel, countLabel }) {
   ], data, { id: `dati-${valueLabel}` }));
 }
 
-// Barre orizzontali con il valore alla fine. data: [{ label, value, color?, title, lines }]
+// Barre orizzontali con il valore alla fine. data: [{ label, value, detail?, color?, title, lines }]
 export function horizontalBars(data, { format, max }) {
   const top = max ?? Math.max(...data.map((item) => item.value || 0));
   return el('div', { class: 'hbars' }, data.flatMap((item) => {
     const fill = el('div', { class: `fill ${item.color ?? ''}`, style: `width: ${((item.value || 0) / (top || 1)) * 80}%` });
-    const track = el('div', { class: 'track', tabindex: '0' }, fill, el('span', {}, format(item.value)));
+    const track = el('div', { class: 'track', tabindex: '0' }, fill,
+      el('span', {}, format(item.value), item.detail ? el('small', {}, ` ${item.detail}`) : null));
     attachTooltip(track, item.title, item.lines);
     return [el('div', { class: 'name' }, item.label), track];
   }));
@@ -179,13 +242,17 @@ export function sparkline(values) {
 }
 
 // Grafici che si possono mostrare o nascondere; la scelta resta salvata nel browser.
-// charts: [{ key, title, note?, draw: () => grafico }]
+// charts: [{ key, title, note?, wide?: occupa tutta la riga, draw: () => grafico }]
 export function chartGrid(id, charts) {
   const storageKey = `hidden-charts-${id}`;
   const hidden = new Set(JSON.parse(localStorage.getItem(storageKey) ?? '[]'));
   const grid = el('div', { class: 'grid' });
   const draw = () => grid.replaceChildren(...charts.filter(({ key }) => !hidden.has(key)).map(
-    ({ title, note, draw: drawChart }) => card(title, note, drawChart()),
+    ({ title, note, wide, draw: drawChart }) => {
+      const chart = card(title, note, drawChart());
+      chart.classList.toggle('wide', Boolean(wide));
+      return chart;
+    },
   ));
   const toggles = charts.map(({ key, title }) => el('button', {
     type: 'button', 'aria-pressed': String(!hidden.has(key)),

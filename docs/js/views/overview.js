@@ -1,9 +1,9 @@
 // Panoramica del giocatore scelto: numeri principali, migliori partite e andamento.
-import { chartGrid, columnChart } from '../charts.js';
+import { chartGrid, columnChart, lineChart } from '../charts.js';
 import { el, heading } from '../dom.js';
 import * as format from '../format.js';
 import {
-  bestGames, byDay, filterMatches, gamesOf, placements, players, summarize,
+  bestGames, byDay, filterMatches, gamesOf, levels, placements, players, summarize,
 } from '../stats.js';
 import { comparison, tile } from '../tiles.js';
 
@@ -57,6 +57,7 @@ export function overview({ matches, allMatches, filters }) {
         bestCard('Questa settimana', best.week, filters.player),
         bestCard('Di sempre', best.ever, filters.player))),
     chartGrid('panoramica', [
+      levelChart(levels(gamesOf(filters.player, filterMatches(allMatches, { days: filters.days })))),
       dailyChart('Kill: media giornaliera', days, 'kills', format.decimal, summary.kills),
       dailyChart('Punteggio: media giornaliera', days, 'score', format.whole, summary.score),
       dailyChart('Assist: media giornaliera', days, 'assists', format.decimal, summary.assists),
@@ -103,6 +104,28 @@ export function dailyChart(title, days, field, show, mean) {
       format: show, axisFormat: format.whole, valueLabel: title, countLabel: 'Partite',
       reference: { label: 'Media', value: mean },
     }),
+  };
+}
+
+// Il livello è del giocatore, non della modalità: contano sia le Quad sia le Duo
+function levelChart(points) {
+  const instant = ({ date, time }) => Date.parse(`${date}T${(time ?? '').padStart(5, '0')}`) || Date.parse(date);
+  const gain = (value) => `${value < 0 ? '−' : '+'}${format.whole(Math.abs(value))} ${Math.abs(value) === 1 ? 'livello' : 'livelli'}`;
+  return {
+    key: 'livello',
+    title: 'Crescita del livello',
+    note: 'Il livello alla prima partita del periodo e alla fine di ogni giorno di gioco, contando Quad e Duo',
+    wide: true,
+    draw: () => el('div', {},
+      points.length > 1 ? el('p', { class: 'note' }, `${gain(points.at(-1).level - points[0].level)} dal ${format.date(points[0].date)}`) : null,
+      lineChart(points.map((point, i) => ({
+        at: instant(point),
+        label: format.shortDate(point.date),
+        tableLabel: `${format.date(point.date)}${i ? '' : ' (prima partita)'}`,
+        value: point.level,
+        title: `Livello ${format.whole(point.level)}`,
+        lines: [format.date(point.date), i ? `${gain(point.gained)} rispetto al punto prima` : 'Prima partita del periodo'],
+      })), { format: format.whole, valueLabel: 'Livello' })),
   };
 }
 

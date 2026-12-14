@@ -67,6 +67,7 @@ class _Handler(BaseHTTPRequestHandler):
             "/api/restore": lambda data: {"restored": self.app.restore_from_sheet()},
             "/api/update": lambda data: {"installed": self.app.update_program()},
             "/api/find-ea-user": lambda data: {"user_id": official.find_user_id(data["ea_id"])},
+            "/api/show-file": lambda data: self.app.show_file(data["file"]),
             "/api/choose-folder": lambda data: {"folder": self.app.choose_folder()},
         }
         action = actions.get(self.path)

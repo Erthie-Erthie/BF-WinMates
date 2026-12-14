@@ -131,6 +131,15 @@ class App:
             capture_output=True, encoding="utf-8", check=True)
         return result.stdout
 
+    def show_file(self, file):
+        """Apre la cartella con lo screenshot selezionato. file: id della partita o percorso di un file
+        non riconosciuto. Solo file già noti: la pagina non può far aprire altro."""
+        rejected = {entry["file"] for entry in self.storage.rejected_files()}
+        path = file if file in rejected else self.storage.match_path(file)
+        if path is None:
+            raise ValueError("Il file non è più su questo PC")
+        subprocess.run(f'explorer /select,"{path}"')     # Esplora file restituisce sempre 1: non è un errore
+
     def sheet_script(self):
         return sheet_client.script_for(self.config.sheet_token)
 

@@ -80,7 +80,8 @@ Tema chiaro/scuro: colori in `docs/style.css` con `light-dark()`, scelta in `doc
   anche nelle squadre. Valori pesati sulle partite: media bayesiana in `stats.js`,
   `(somma + 10 × media generale) / (partite + 10)`. Media generale = vittorie dell'utente nel
   periodo, oppure punteggio medio di tutti i compagni. Il peso 10 (`PRIOR_MATCHES`) è una scelta
-  di Claude. Classifiche e ordinamento usano i valori pesati; le tabelle mostrano anche i reali.
+  di Claude. L'ordine iniziale della tabella usa i valori pesati. Il grafico "Vittorie insieme" invece mostra le percentuali
+  **reali** e al posto di quello del punteggio c'è "Kill e morti" con cinque voci a scelta (chiesto dall'utente).
   I dati sono sempre quelli dell'utente (niente scelta del giocatore) e la sua riga resta fissa in alto mentre
   scorre solo la tabella. I **team** si distinguono solo dai compagni abituali; gli altri diventano "+ altri".
   K/D e anche **KDA** = (kill + assist) / morti. Il grafico "Migliore della squadra" è stato tolto: non interessava.
@@ -93,6 +94,10 @@ Tema chiaro/scuro: colori in `docs/style.css` con `light-dark()`, scelta in `doc
   risponde con la prima del foglio e salta la riga nascosta delle chiavi.
 - **Spiegazioni delle schede**: in un tooltip sul titolo, con la "i" accanto, non in un testo sotto (chiesto dall'utente).
   Lo fa `heading` in `dom.js`. Sotto il titolo restano solo i dati, come date e numero di partite.
+- **Crescita del livello** (Panoramica): `levels` in `stats.js`, prima partita del periodo e ultima di ogni giorno. Conta Quad
+  e Duo insieme, unica eccezione alla separazione: il livello è del giocatore, non della modalità.
+- **Controlli**: l'icona della cartella apre Esplora file con lo screenshot selezionato (`App.show_file`, solo file già
+  noti). Un file non riconosciuto che viene cancellato sparisce dall'elenco.
 - **Aspetto** (l'utente trovava la pagina "base e noiosa" e i numeri poco leggibili): tabelle ordinabili con
   barre e ★, numero di partite dentro le barre dei grafici giornalieri, grafici da mostrare o nascondere.
   Arancione = comandi, blu = dati. In Panoramica c'è la copertina del gioco (`library_hero.jpg`, chiesta dall'utente:

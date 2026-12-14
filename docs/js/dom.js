@@ -17,7 +17,7 @@ export function el(tag, attributes = {}, ...children) {
 export function heading(title, explanation, className = '') {
   if (!explanation) return el('h2', { class: className }, title);
   const button = el('button', {
-    type: 'button', class: 'info', 'aria-label': explanation, onclick: () => button.focus(),
+    type: 'button', class: 'explain', 'aria-label': explanation, onclick: () => button.focus(),
   }, 'i');
   const node = el('h2', { class: `${className} explained` }, title, button);
   [node, button].forEach((target) => attachTooltip(target, null, [explanation]));
