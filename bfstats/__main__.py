@@ -6,17 +6,24 @@ Prima di partire installa l'eventuale versione nuova pubblicata su GitHub.
 Dopo un aggiornamento chiesto dalla pagina riparte con --resumed: la pagina è già aperta.
 """
 import ctypes
+import json
 import socket
 import subprocess
 import sys
+import time
 import traceback
+import urllib.request
 
 from . import updates
 from .config import PORT, PROJECT_DIR
 
+RUNNING_TIMEOUT = 20    # secondi concessi al programma già attivo per aggiornarsi
+
 
 def main():
-    if not _is_running() and updates.install_latest():
+    if _is_running():
+        _update_running_program()
+    elif updates.install_latest():
         _restart(sys.argv[1:])
         return
     from .program import run    # solo ora, per non dipendere da file appena sostituiti
@@ -36,6 +43,22 @@ def _is_running():
             return False
         except OSError:
             return True
+
+
+def _update_running_program():
+    """Il programma resta attivo per un po' dopo la chiusura della pagina, o se ne è rimasta aperta
+    una: chi preme l'icona si aspetta comunque l'ultima versione. Se si aggiorna, aspetta che
+    liberi la porta; poi riparte questo programma o quello nuovo, il primo che arriva."""
+    request = urllib.request.Request(
+        f"http://127.0.0.1:{PORT}/api/update", data=b"{}", headers={"Content-Type": "application/json"})
+    deadline = time.monotonic() + RUNNING_TIMEOUT
+    try:
+        with urllib.request.urlopen(request, timeout=RUNNING_TIMEOUT) as response:
+            installed = json.loads(response.read())["installed"]
+    except (OSError, ValueError, LookupError):
+        return      # senza rete o già in chiusura: si apre la versione che c'è
+    while installed and _is_running() and time.monotonic() < deadline:
+        time.sleep(0.1)
 
 
 def _show_error():

@@ -123,7 +123,9 @@ Tema chiaro/scuro: colori in `docs/style.css` con `light-dark()`, scelta in `doc
   Al foglio basta la condivisione "Visualizzatore": lo script scrive con i permessi del proprietario.
 - Il pulsante "Aggiorna" in alto importa gli screenshot, **non** installa le versioni nuove. Quelle arrivano all'avvio o
   con "Aggiorna all'ultima versione" nelle Impostazioni (chiesto dall'utente): installa, il programma riparte con
-  `--resumed` e la pagina si ricarica quando `version.started` cambia.
+  `--resumed` e la pagina si ricarica quando `version.started` cambia. Anche l'icona, se trova il programma ancora attivo,
+  gli chiede di aggiornarsi (`_update_running_program`): prima apriva solo la pagina e restava la versione vecchia
+  (segnalato dall'utente il 14/12, causa non verificata sul suo PC).
 - **Le partite non si eliminano** (deciso dall'utente: sono statistiche), né dal programma né dal foglio: una
   riga tolta dal foglio viene riscritta. `deleteRows` in `Code.gs` serve solo per le copie della stessa partita.
 - **Versione dello script** (chiesta dall'utente): lo script nel foglio non si può aggiornare da qui. La sua
