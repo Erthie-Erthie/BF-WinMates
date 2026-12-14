@@ -1,5 +1,5 @@
 // Confronto fra gli screenshot e i totali ufficiali della stagione in corso.
-import { card, el, table } from '../dom.js';
+import { card, el, table, withDetail } from '../dom.js';
 import * as format from '../format.js';
 import { gamesOf, summarize } from '../stats.js';
 
@@ -19,11 +19,11 @@ export function officialView({ allMatches, official, config }) {
       mode, seasons[0], totals[seasons[0]][mode], summarizeScreenshots(allMatches, mode, config.nickname)))),
     card('Storico ufficiale', `Aggiornato il ${format.dateTime(takenAt)}. Fonte: gametools.network, servizio non ufficiale.`,
       table([
-        { label: 'Stagione', text: true, value: (row) => seasonNumber(row.season) },
-        { label: 'Modalità', text: true, value: (row) => row.mode },
+        { label: 'Stagione', text: true, get: (row) => String(seasonNumber(row.season)) },
+        { label: 'Modalità', text: true, get: (row) => row.mode },
         ...OFFICIAL_COLUMNS,
       ], seasons.flatMap((season) => MODES.filter((mode) => totals[season][mode]?.matches)
-        .map((mode) => ({ season, mode, ...perGame(totals[season][mode]) }))))),
+        .map((mode) => ({ season, mode, ...perGame(totals[season][mode]) }))), { id: 'storico' })),
     config.persona_id ? el('p', {}, el('a', {
       href: `https://tracker.gg/bf6/profile/${encodeURIComponent(config.persona_id)}/overview`,
       target: '_blank', rel: 'noopener',
@@ -31,13 +31,16 @@ export function officialView({ allMatches, official, config }) {
 }
 
 const OFFICIAL_COLUMNS = [
-  { label: 'Partite', value: (row) => format.whole(row.matches) },
-  { label: 'Vittorie', value: (row) => `${format.whole(row.wins)} (${format.percent(row.winRate)})` },
-  { label: 'Top 3', value: (row) => format.percent(row.top3Rate) },
-  { label: 'Kill', value: (row) => format.decimal(row.kills) },
-  { label: 'Morti', value: (row) => format.decimal(row.deaths) },
-  { label: 'Assist', value: (row) => format.decimal(row.assists) },
-  { label: 'Punteggio', value: (row) => format.whole(row.score) },
+  { label: 'Partite', get: (row) => row.matches, show: format.whole },
+  {
+    label: 'Vittorie', get: (row) => row.winRate, bar: 1,
+    show: (value, row) => withDetail(format.percent(value), ` ${format.whole(row.wins)}`),
+  },
+  { label: 'Top 3', get: (row) => row.top3Rate, show: format.percent, bar: 1 },
+  { label: 'Kill', get: (row) => row.kills, show: format.decimal },
+  { label: 'Morti', get: (row) => row.deaths, show: format.decimal },
+  { label: 'Assist', get: (row) => row.assists, show: format.decimal },
+  { label: 'Punteggio', get: (row) => row.score, show: format.whole },
 ];
 
 function perGame(total = {}) {
@@ -56,7 +59,7 @@ function modeCard(mode, season, total, screenshots) {
   const rows = [{ source: 'Ufficiale', ...perGame(total) }, { source: 'Screenshot', ...screenshots }];
   return card(`${mode}, stagione ${seasonNumber(season)}`,
     'Medie a partita: più screenshot importi, più le due righe dovrebbero avvicinarsi.',
-    table([{ label: 'Fonte', text: true, value: (row) => row.source }, ...OFFICIAL_COLUMNS], rows));
+    table([{ label: 'Fonte', text: true, get: (row) => row.source }, ...OFFICIAL_COLUMNS], rows, { id: `ufficiali-${mode}` }));
 }
 
 function missingCard(comparison, takenAt) {
@@ -67,14 +70,14 @@ function missingCard(comparison, takenAt) {
   }
   return card(title, `Dal ${format.dateTime(comparison.since)} al ${format.dateTime(comparison.until)}. `
     + 'I totali ufficiali possono aggiornarsi in ritardo.', table([
-    { label: 'Modalità', text: true, value: ([mode]) => mode },
-    { label: 'Giocate', value: ([, row]) => row.official },
-    { label: 'Con screenshot', value: ([, row]) => row.screenshots },
-    { label: 'Esito', text: true, value: ([, row]) => outcome(row.official - row.screenshots) },
-  ], Object.entries(comparison.modes)));
+    { label: 'Modalità', text: true, get: ([mode]) => mode },
+    { label: 'Giocate', get: ([, row]) => row.official },
+    { label: 'Con screenshot', get: ([, row]) => row.screenshots },
+    { label: 'Esito', text: true, get: ([, row]) => outcome(row.official - row.screenshots) },
+  ], Object.entries(comparison.modes), { id: 'mancanti' }));
 }
 
 function outcome(difference) {
   if (difference === 0) return '✓ Tornano';
-  return difference > 0 ? `⚠ Mancano ${difference} screenshot` : `${-difference} in attesa dei dati ufficiali`;
+  return difference > 0 ? `⚠ ${difference === 1 ? 'Manca' : 'Mancano'} ${difference} screenshot` : `${-difference} in attesa dei dati ufficiali`;
 }

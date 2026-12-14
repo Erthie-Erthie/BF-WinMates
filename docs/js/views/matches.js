@@ -3,27 +3,33 @@ import { readOnly, screenshotUrl, send } from '../data.js';
 import { card, el, table } from '../dom.js';
 import * as format from '../format.js';
 import { players } from '../stats.js';
+import { placeBadge } from './overview.js';
 
 export function matchList({ matches, issues, columns, refresh }) {
   const wrong = (match, key) => (issues[match.id] ?? []).some(({ field }) => field === key);
-  const column = (key, label, show = (value) => value, text = false) => ({
-    label, text, value: (match) => (match[key] === null ? '–' : show(match[key])),
-    cellClass: (match) => (wrong(match, key) ? 'wrong' : ''),
+  const column = (key, label, show, options) => ({
+    label, get: (match) => match[key], show: (value) => (value === null ? '–' : show(value)),
+    cellClass: (match) => (wrong(match, key) ? 'wrong' : ''), ...options,
   });
-  return card('Partite', readOnly ? 'Dalla più recente' : 'Dalla più recente. Clicca una riga per vedere lo screenshot e correggere i dati.',
-    table([
-      column('date', 'Data', format.date, true),
-      column('time', 'Ora', format.hour, true),
-      column('placement', 'Posizione', format.place),
-      column('duration', 'Durata'),
-      column('squad_kills', 'Kill squadra', format.whole),
-      column('squad_damage', 'Danni squadra', format.whole),
-      {
-        label: 'Giocatori (kill)', text: true,
-        value: (match) => players(match).map(({ name, kills }) => `${name} (${kills ?? '?'})`).join(', '),
-      },
-      { label: 'Verifica', text: true, value: (match) => checkLabel(match) },
-    ], [...matches].reverse(), readOnly ? null : (match) => editMatch(match, { issues, columns, refresh })));
+  return card('Partite', readOnly ? 'Dalla più recente. Clicca un’intestazione per ordinare.'
+    : 'Dalla più recente. Clicca un’intestazione per ordinare, una riga per vedere lo screenshot e correggere i dati.',
+  table([
+    column('date', 'Data', format.date, { text: true }),
+    column('time', 'Ora', format.hour, { text: true }),
+    column('placement', 'Posizione', placeBadge),
+    column('duration', 'Durata', (value) => value),
+    column('squad_kills', 'Kill squadra', format.whole, { bar: true, best: 'max' }),
+    column('squad_damage', 'Danni squadra', format.whole, { bar: true, best: 'max' }),
+    {
+      label: 'Giocatori (kill)', text: true,
+      get: (match) => players(match).map(({ name }) => name).join(', '),
+      show: (_, match) => el('span', { class: 'chips' }, players(match).map(({ name, kills }) => el('span', {},
+        name, el('b', {}, kills ?? '?')))),
+    },
+    { label: 'Verifica', text: true, get: (match) => match.check ?? '', show: (_, match) => checkLabel(match) },
+  ], [...matches].reverse(), {
+    id: 'partite', onRowClick: readOnly ? null : (match) => editMatch(match, { issues, columns, refresh }),
+  }));
 }
 
 function checkLabel(match) {
@@ -49,9 +55,9 @@ export function editMatch(match, { issues, columns, refresh }) {
 
   const editable = columns.filter((column) => column.editable && column.key !== 'confirmed');
   const slots = match.mode === 'Duo' ? [1, 2] : [1, 2, 3, 4];
-  const playerGroup = (slot) => group(slot === 1 ? 'Io' : `Compagno ${slot - 1}`,
+  const playerGroup = (slot) => group(slot === 1 ? 'I tuoi dati' : `Compagno ${slot - 1}`,
     editable.filter(({ key }) => key.startsWith(`p${slot}_`)),
-    ({ label }) => label.replace(/^(Io|Compagno \d)\s*/, '') || 'nickname');
+    ({ short }) => short);
 
   const save = async (extra = {}) => {
     const values = Object.fromEntries([...inputs].map(([key, input]) => [key, input.value]));

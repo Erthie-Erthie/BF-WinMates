@@ -17,6 +17,7 @@ class Column:
     label: str
     kind: str                # "text" o "number"
     editable: bool = True
+    short: str = ""          # etichetta quando si sa già di quale giocatore si parla
 
 
 _MATCH_START = [
@@ -31,15 +32,20 @@ _MATCH_START = [
     Column("squad_damage", "Danni squadra", "number"),
 ]
 PLAYER_FIELDS = [
-    Column("name", "", "text"),
-    Column("level", "livello", "number"),
-    Column("score", "punteggio", "number"),
-    Column("kills", "kill", "number"),
-    Column("deaths", "morti", "number"),
-    Column("assists", "assist", "number"),
-    Column("highlight", "specialità", "text"),
-    Column("highlight_value", "specialità n.", "number"),
+    Column("name", "Nickname", "text"),
+    Column("level", "Livello", "number"),
+    Column("score", "Punteggio", "number"),
+    Column("kills", "Kill", "number"),
+    Column("deaths", "Morti", "number"),
+    Column("assists", "Assist", "number"),
+    Column("highlight", "Specialità", "text"),
+    Column("highlight_value", "Valore specialità", "number"),
 ]
+_MY_LABELS = {
+    "name": "Il mio nickname", "level": "Il mio livello", "score": "Il mio punteggio",
+    "kills": "Le mie kill", "deaths": "Le mie morti", "assists": "I miei assist",
+    "highlight": "La mia specialità", "highlight_value": "Valore della mia specialità",
+}
 _MATCH_END = [
     Column("confirmed", "Confermata", "text"),
     Column("check", "Verifica", "text", editable=False),
@@ -53,9 +59,11 @@ def player_key(slot, field):
 
 
 def _player_columns(slot):
-    who = "Io" if slot == 1 else f"Compagno {slot - 1}"
     return [
-        Column(player_key(slot, field.key), f"{who} {field.label}".strip(), field.kind)
+        Column(
+            player_key(slot, field.key),
+            _MY_LABELS[field.key] if slot == 1 else f"{field.label} compagno {slot - 1}",
+            field.kind, short=field.label)
         for field in PLAYER_FIELDS
     ]
 

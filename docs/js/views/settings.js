@@ -1,6 +1,8 @@
-import { send } from '../data.js';
+import { send, sheetUrl } from '../data.js';
 import { card, el } from '../dom.js';
 import { backupNotice, restoreFromSheet, sheetGuide } from './sheet.js';
+
+const FRIENDS_PAGE = 'https://erthie-erthie.github.io/Battlefield-Stats/';
 
 const sheetIdFrom = (text) => text.match(/\/d\/([\w-]+)/)?.[1] ?? text.trim();
 
@@ -57,9 +59,7 @@ export function settings({ config, version, refresh }) {
         el('label', {}, 'Numero del profilo tracker.gg (solo per avere il link nella scheda Dati ufficiali)',
           input('persona_id', { inputmode: 'numeric' })))),
     card('Pagina per gli amici', 'Sola lettura: mostra i dati del foglio Google anche quando questo PC è spento.',
-      el('div', { class: 'form' },
-        el('label', {}, 'Indirizzo della pagina pubblica', input('friends_page_url', { type: 'url' })),
-        friendsLink(config))),
+      friendsLink(config)),
     version ? card('Versione del programma', null, ...versionInfo(version).map((text) => el('p', {}, text))) : null,
     el('div', { class: 'actions' }, el('button', { class: 'primary' }, 'Salva e aggiorna'), message));
 }
@@ -89,8 +89,23 @@ function officialGuide() {
 
 const externalLink = (href, text) => el('a', { href, target: '_blank', rel: 'noopener' }, text);
 
-function friendsLink({ friends_page_url: page, sheet_id: sheet }) {
-  if (!page || !sheet) return el('p', { class: 'note' }, 'Il link da condividere comparirà qui.');
-  const link = `${page}?sheet=${encodeURIComponent(sheet)}`;
-  return el('p', {}, 'Link da condividere: ', externalLink(link, link));
+// Il link si mostra solo se funziona davvero: pagina online e foglio leggibile da chiunque abbia il link
+function friendsLink({ sheet_id: sheet }) {
+  const holder = el('p', { class: 'note', role: 'status' }, 'Controllo in corso…');
+  const isReachable = (url) => fetch(url, { cache: 'no-store' }).then(({ ok }) => ok, () => false);
+  const check = async () => {
+    if (!sheet) return ['Scrivi prima il link del foglio Google qui sopra e salva.'];
+    const [page, data] = await Promise.all([isReachable(FRIENDS_PAGE), isReachable(sheetUrl(sheet))]);
+    if (!page) return ['⚠ La pagina non è ancora online (GitHub Pages non è attivo) oppure manca la connessione.'];
+    if (!data) return ['⚠ Il foglio Google non è visibile agli altri: aprilo, premi Condividi e scegli "Chiunque abbia il link".'];
+    const link = `${FRIENDS_PAGE}?sheet=${encodeURIComponent(sheet)}`;
+    const copy = async ({ target: button }) => {
+      await navigator.clipboard.writeText(link);
+      button.textContent = '✓ Link copiato';
+    };
+    return [el('span', { class: 'row' }, externalLink(link, 'Apri la pagina per gli amici'),
+      el('button', { type: 'button', onclick: copy }, 'Copia il link'))];
+  };
+  check().then((content) => holder.replaceChildren(...content));
+  return holder;
 }

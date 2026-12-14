@@ -1,3 +1,4 @@
+import copy
 import json
 import os
 import tempfile
@@ -7,7 +8,7 @@ from pathlib import Path
 from unittest.mock import patch
 from urllib.error import HTTPError
 
-from bfstats import official, sheets
+from bfstats import official, sheet_client, sheets
 from bfstats.app import App
 from bfstats.checks import find_issues
 from bfstats.columns import COLUMNS, parse_value
@@ -41,7 +42,7 @@ class ChecksTest(unittest.TestCase):
         self.assertEqual(messages(make_match()), {})
 
     def test_missing_value_wrong_total_and_wrong_player(self):
-        self.assertEqual(messages(make_match(p2_deaths=None)), {"p-1": ["Manca: Compagno 1 morti"]})
+        self.assertEqual(messages(make_match(p2_deaths=None)), {"p-1": ["Manca: Morti compagno 1"]})
         self.assertIn("fanno 5, il totale è 9", messages(make_match(squad_kills=9))["p-1"][0])
         self.assertIn("non Altro", messages(make_match(), my_name="Altro")["p-1"][0])
 
@@ -79,7 +80,7 @@ class NamesTest(unittest.TestCase):
             NameBook([{"p2_name": "Marco"}], "Erthie", storage.renames()).apply(match)
             self.assertEqual((match["p2_name"], match["p3_name"]), ("Mirko", "Mirko"))
             storage.save_rename("Mirko", "Mirco")       # ci si può ripensare
-            self.assertEqual(storage.renames(), {"Mirko": "Mirco", "Marco": "Mirco"})
+            self.assertEqual(storage.renames(), {"Mirko": "Mirco", "Marco": "Mirco", "Mirco": "Mirco"})
 
     def test_rename(self):
         match = {"p2_name": "a", "p3_name": "b"}
@@ -130,22 +131,38 @@ class ImportTest(unittest.TestCase):
         self.assertEqual((match["squad_kills"], match["p1_name"], match["file"]), (5, "Io", "1.png"))
 
 
-class FakeSheet:
-    """Si comporta come google/Code.gs, tenendo le righe in memoria."""
+class FakeSheet(sheet_client.SheetClient):
+    """Risponde come google/Code.gs, tenendo le tabelle in memoria."""
 
-    def __init__(self):
-        self.rows, self.writes = {}, 0
+    def __init__(self, old_script=False):
+        super().__init__("", "")
+        self.tables, self.labels, self.writes, self._old_script = {"Partite": {}}, {}, 0, old_script
 
-    def read(self):
-        return {key: dict(row) for key, row in self.rows.items()}
+    @property
+    def rows(self):
+        return self.tables["Partite"]
 
-    def write(self, matches, copies):
+    def _call(self, action, **request):
+        if action == "read":
+            if self._old_script:
+                return {"rows": self._values("Partite")}
+            return {"tables": {name: self._values(name) for name in request["sheets"]}}
+        name = "Partite" if self._old_script else request["sheet"]
+        keys = [column["key"] for column in request["columns"]]
         self.writes += 1
-        for match in matches:
-            self.rows[match["id"]] = {
-                c.key: "" if match.get(c.key) is None else str(match[c.key]) for c in COLUMNS}
-        for match_id in copies:
-            del self.rows[match_id]
+        self.labels[name] = [column["label"] for column in request["columns"]]
+        table = self.tables.setdefault(name, {})
+        table.update({row[0]: dict(zip(keys, row)) for row in request["rows"]})
+        for match_id in request["deleted"]:
+            del table[match_id]
+        return {"ok": True}
+
+    def _values(self, name):
+        rows = list(self.tables.get(name, {}).values())
+        if name not in self.labels:
+            return []
+        keys = list(rows[0]) if rows else ["id"]
+        return [keys, self.labels[name], *(list(row.values()) for row in rows)]
 
 
 class SheetSyncTest(unittest.TestCase):
@@ -204,7 +221,7 @@ class RestoreTest(unittest.TestCase):
         return sheets.synchronize(self.sheet, self.new, "Io", restore=True)
 
     def test_every_value_comes_back(self):
-        before = self.sheet.read()
+        before = copy.deepcopy(self.sheet.rows)
         self.assertEqual(self.restore(), 2)
         for old, new in zip(self.old.matches(), self.new.matches(), strict=True):
             for column in COLUMNS:
@@ -233,6 +250,69 @@ class RestoreTest(unittest.TestCase):
                 app.restore_from_sheet()
 
 
+class SheetBackupTest(unittest.TestCase):
+    """Nickname controllati e totali ufficiali passano da un PC all'altro tramite il foglio."""
+
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.old, self.new = (Storage(Path(folder.name) / f"{name}.db") for name in ("old", "new"))
+        self.sheet = FakeSheet()
+
+    def sync(self, *storages):
+        for storage in storages:
+            sheets.synchronize(self.sheet, storage, "Io")
+
+    def test_checked_nicknames_reach_the_new_computer(self):
+        self.old.save_rename("Arnico", "Amico")
+        self.new.save_match(make_match("p-9", p2_name="Arnico"))
+        self.sync(self.old, self.new)
+        self.assertEqual(self.new.renames(), {"Arnico": "Amico", "Amico": "Amico"})
+        self.assertEqual(self.new.match("p-9")["p2_name"], "Amico")
+        self.assertEqual({key: row["status"] for key, row in self.sheet.tables["Nickname"].items()},
+                         {"Arnico": "Corretto", "Amico": "Confermato"})
+        writes = self.sheet.writes
+        self.sync(self.old, self.new)
+        self.assertEqual(self.sheet.writes, writes)
+
+    def test_the_latest_change_wins(self):
+        self.old.save_nickname("Amico", "Amico", "2026-01-01T10:00:00")
+        self.sync(self.old, self.new)
+        self.new.save_nickname("Amico", "", "2026-01-02T10:00:00")
+        self.sync(self.new, self.old, self.new)
+        self.assertEqual((self.old.renames(), self.new.renames()), ({}, {}))
+        self.assertEqual(self.sheet.tables["Nickname"]["Amico"]["status"], "Da controllare")
+
+    def test_official_history_keeps_the_last_reading_of_the_day(self):
+        def totals(matches):
+            return {"Season5": {"Quad": {"matches": matches, "wins": 2.0}}}
+        self.old.save_snapshot("2026-01-01T10:00:00", totals(10))
+        self.old.save_snapshot("2026-01-01T20:00:00", totals(12))
+        self.old.save_snapshot("2026-01-02T20:00:00", totals(15))
+        self.sync(self.old, self.new)
+        self.assertEqual(self.new.snapshots(), [
+            {"taken_at": "2026-01-01T20:00:00", "totals": totals(12)},
+            {"taken_at": "2026-01-02T20:00:00", "totals": totals(15)}])
+        writes = self.sheet.writes
+        self.sync(self.old, self.new)
+        self.assertEqual(self.sheet.writes, writes)
+
+    def test_the_old_script_still_receives_only_the_matches(self):
+        self.sheet = FakeSheet(old_script=True)
+        self.old.save_match(make_match())
+        self.old.save_nickname("Amico", "Amico")
+        self.old.save_snapshot("2026-01-01T10:00:00", {"Season5": {"Quad": {"matches": 1}}})
+        self.sync(self.old, self.old)
+        self.assertEqual((list(self.sheet.tables), list(self.sheet.rows)), (["Partite"], ["p-1"]))
+
+    def test_changed_headings_are_written_again(self):
+        self.old.save_match(make_match())
+        self.sync(self.old)
+        self.sheet.labels["Partite"][9] = "Io"
+        self.sync(self.old)
+        self.assertEqual(self.sheet.labels["Partite"][9], "Il mio nickname")
+
+
 class ScriptVersionTest(unittest.TestCase):
     """Lo script nel foglio non si aggiorna da solo: bisogna accorgersi che è vecchio."""
 
@@ -248,15 +328,15 @@ class ScriptVersionTest(unittest.TestCase):
             return app.state()["script_outdated"]
 
     def test_only_an_old_script_is_reported(self):
-        self.assertFalse(self.outdated_after(rows=[], version=sheets.script_version()))
+        self.assertFalse(self.outdated_after(rows=[], version=sheet_client.script_version()))
         self.assertTrue(self.outdated_after(rows=[], version="vecchia"))
         self.assertTrue(self.outdated_after(rows=[]))       # script precedente alle versioni
         self.assertTrue(self.outdated_after(error="qualcosa", version="vecchia"))
 
     def test_the_copied_script_contains_token_and_version(self):
-        script = sheets.script_for("segreto")
+        script = sheet_client.script_for("segreto")
         self.assertIn("'segreto'", script)
-        self.assertIn(f"'{sheets.script_version()}'", script)
+        self.assertIn(f"'{sheet_client.script_version()}'", script)
         self.assertNotIn("__", script)
 
 
@@ -331,7 +411,7 @@ class RenamePlayerTest(unittest.TestCase):
                     with self.subTest(old), self.assertRaises(ValueError):
                         app.rename_player(old, new)
             self.assertEqual(storage.match("p-1")["p2_name"], "Amica")
-            self.assertEqual(storage.renames(), {"Amico": "Amica"})
+            self.assertEqual(storage.renames(), {"Amico": "Amica", "Amica": "Amica"})
 
 
 class ParseValueTest(unittest.TestCase):

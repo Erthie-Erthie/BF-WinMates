@@ -46,6 +46,10 @@ export function gamesOf(name, matches) {
   });
 }
 
+// Il totale letto può essere più basso del vero, se lo screenshot è stato fatto durante l'animazione,
+// e anche la somma, se manca un giocatore: quello giusto è il più alto dei due.
+const squadKills = (match) => Math.max(sum(players(match).map((player) => player.kills)), match.squad_kills ?? 0);
+
 export function summarize(games) {
   const placed = games.filter(({ match }) => isNumber(match.placement));
   const of = (field) => games.map(({ player }) => player[field]);
@@ -65,6 +69,8 @@ export function summarize(games) {
     score: average(of('score')),
     killDeath: deaths ? sum(of('kills')) / deaths : NaN,
     bestKills: Math.max(...of('kills').filter(isNumber)),
+    squadKills: average(games.map(({ match }) => squadKills(match))),
+    squadDamage: average(games.map(({ match }) => match.squad_damage)),
   };
 }
 
@@ -142,27 +148,44 @@ export function frequentTeammates(name, matches, allMatches = matches) {
     .sort((a, b) => b.matches - a.matches);
 }
 
-// Risultati delle squadre complete in cui ha giocato "name"
-export function squads(name, matches) {
-  const groups = new Map();
+// I team con cui "name" ha giocato, dal più frequente. Contano solo i compagni abituali ("regular",
+// un Set di nomi): chi ha riempito la squadra non distingue un team dall'altro.
+export function teams(name, matches, regular) {
   const allGames = gamesOf(name, matches);
   const usualWinRate = summarize(allGames).winRate;
-  for (const game of allGames) {
-    const others = players(game.match).map((player) => player.name)
-      .filter((other) => other !== name).sort((a, b) => a.localeCompare(b));
-    const key = JSON.stringify(others);
-    if (!groups.has(key)) groups.set(key, { others, games: [] });
-    groups.get(key).games.push(game);
-  }
-  return [...groups.values()]
-    .map(({ others, games }) => ({
+  const groups = Map.groupBy(allGames, ({ match }) => players(match).map((player) => player.name)
+    .filter((other) => regular.has(other)).sort((a, b) => a.localeCompare(b)).join('\n'));
+  groups.delete('');
+  return [...groups].map(([key, games]) => {
+    const others = key.split('\n');
+    return {
+      key,
       others,
-      squadKills: average(games.map(({ match }) => match.squad_kills)),
-      squadDamage: average(games.map(({ match }) => match.squad_damage)),
+      withFillers: games.some(({ match }) => players(match).length > others.length + 1),
+      games,
       ...summarize(games),
       weightedWinRate: weightedWinRate(games, usualWinRate),
-    }))
-    .sort(byWinRate);
+    };
+  }).sort((a, b) => b.matches - a.matches);
+}
+
+// Quanto fanno in media, sommati, i giocatori che non sono in "names"
+export function othersAverage(games, names, field) {
+  const totals = games.map(({ match }) => players(match).filter((player) => !names.includes(player.name)))
+    .map((others) => sum(others.map((player) => player[field])));
+  return average(totals);
+}
+
+// Quante volte ogni giocatore ha fatto il punteggio più alto della squadra: Map nome -> volte
+export function topScorers(games) {
+  const count = new Map();
+  for (const { match } of games) {
+    const scored = players(match).filter((player) => isNumber(player.score));
+    const best = Math.max(...scored.map((player) => player.score));
+    scored.filter((player) => player.score === best)
+      .forEach(({ name }) => count.set(name, (count.get(name) ?? 0) + 1));
+  }
+  return count;
 }
 
 // [{ label, value }] per ogni piazzamento dal primo al peggiore ottenuto

@@ -6,7 +6,7 @@ export function backupNotice({ sheet_script_url: connected }) {
   return el('div', { class: `message ${connected ? 'info' : 'warning'}` },
     el('strong', {}, 'Il foglio Google è la copia di backup online delle tue partite.'),
     el('p', {}, connected
-      ? 'A ogni aggiornamento le partite vengono copiate nel foglio. Se cambi PC o perdi i dati, puoi recuperarle da lì.'
+      ? 'A ogni aggiornamento vengono copiate nel foglio, insieme ai nickname controllati e allo storico dei totali ufficiali.'
       : '⚠ Non è ancora collegato: le partite sono salvate solo su questo PC. Se il PC si rompe o lo cambi, le perdi.'));
 }
 

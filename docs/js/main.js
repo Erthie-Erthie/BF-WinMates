@@ -1,6 +1,7 @@
 // Avvio, navigazione e filtri. I contenuti sono in views/.
 import { keepProgramOpen, loadState, readOnly, send } from './data.js';
 import { el } from './dom.js';
+import { hero } from './hero.js';
 import { filterMatches, playerNames } from './stats.js';
 import { checks } from './views/checks.js';
 import { matchList } from './views/matches.js';
@@ -15,15 +16,36 @@ const POLL_MS = 700;
 const MODES = ['Quad', 'Duo'];
 const PERIODS = [[0, 'Sempre'], [1, 'Oggi'], [7, 'Ultimi 7 giorni'], [30, 'Ultimi 30 giorni'], [90, 'Ultimi 90 giorni']];
 
-// filtered: la sezione usa i filtri; local: disponibile solo nel programma
+// filtered: la sezione usa i filtri; player: anche la scelta del giocatore; local: solo nel programma
 const VIEWS = [
-  { id: 'panoramica', label: 'Panoramica', draw: overview, filtered: true },
-  { id: 'teammates', label: 'Teammates', draw: mates, filtered: true },
-  { id: 'specialita', label: 'Specialità', draw: specialties, filtered: true },
-  { id: 'partite', label: 'Partite', draw: matchList, filtered: true },
-  { id: 'controlli', label: 'Controlli', draw: checks, local: true },
-  { id: 'ufficiali', label: 'Dati ufficiali', draw: officialView, local: true },
-  { id: 'impostazioni', label: 'Impostazioni', draw: settings, local: true },
+  {
+    id: 'panoramica', label: 'Panoramica', draw: overview, filtered: true, player: true,
+    hero: { image: 'squad', title: 'Panoramica', text: 'Risultati, partite migliori e andamento' },
+  },
+  {
+    id: 'teammates', label: 'Teammates', draw: mates, filtered: true,
+    hero: { image: 'rescue', title: 'Teammates', text: 'Con chi vinci di più e cosa fa ognuno nella squadra' },
+  },
+  {
+    id: 'specialita', label: 'Specialità', draw: specialties, filtered: true, player: true,
+    hero: { image: 'sniper', title: 'Specialità', text: 'Le statistiche che il gioco mette in evidenza a fine partita' },
+  },
+  {
+    id: 'partite', label: 'Partite', draw: matchList, filtered: true,
+    hero: { image: 'assault', title: 'Partite', text: 'Tutte le partite importate' },
+  },
+  {
+    id: 'controlli', label: 'Controlli', draw: checks, local: true,
+    hero: { image: 'trench', title: 'Controlli', text: 'Dati da verificare e nickname' },
+  },
+  {
+    id: 'ufficiali', label: 'Dati ufficiali', draw: officialView, local: true,
+    hero: { image: 'helicopter', title: 'Dati ufficiali', text: 'Confronto con i totali registrati dal gioco' },
+  },
+  {
+    id: 'impostazioni', label: 'Impostazioni', draw: settings, local: true,
+    hero: { image: 'tank', title: 'Impostazioni', text: 'Screenshot, foglio Google e pagina per gli amici' },
+  },
 ].filter((view) => !view.local || !readOnly);
 
 let state = null;
@@ -72,21 +94,23 @@ function draw() {
   drawTabs(view);
   drawStatus();
   const matches = filterMatches(state.matches, filters);
-  find('filters').replaceChildren(...(view.filtered ? filterControls() : []));
+  find('hero').replaceChildren(...hero(view.hero));
+  find('filters').replaceChildren(...(view.filtered ? filterControls(view) : []));
   const context = { ...state, allMatches: state.matches, matches, filters, refresh };
+  const player = view.player ? filters.player : state.config.nickname;
   const isEmpty = view.filtered
-    && !(view.id === 'partite' ? matches.length : playerNames(matches).some(({ name }) => name === filters.player));
+    && !(view.id === 'partite' ? matches.length : playerNames(matches).some(({ name }) => name === player));
   find('view').replaceChildren(
     notices(),
-    isEmpty ? el('p', { class: 'empty' }, emptyText()) : view.draw(context));
+    isEmpty ? el('p', { class: 'empty' }, emptyText(player)) : view.draw(context));
 }
 
-function emptyText() {
+function emptyText(player) {
   if (!state.matches.length) {
     return readOnly ? 'Il foglio non contiene ancora partite.'
       : 'Nessuna partita importata. Scegli la cartella degli screenshot nelle impostazioni.';
   }
-  return `Nessuna partita ${filters.mode} di ${filters.player} in questo periodo.`;
+  return `Nessuna partita ${filters.mode} di ${player} in questo periodo.`;
 }
 
 function notices() {
@@ -117,7 +141,7 @@ function drawStatus() {
     }, state.job.running ? 'Aggiornamento…' : 'Aggiorna'));
 }
 
-function filterControls() {
+function filterControls(view) {
   const change = (name, value) => { filters[name] = value; draw(); };
   const names = playerNames(state.matches.filter(({ mode }) => mode === filters.mode));
   if (!names.some(({ name }) => name === filters.player)) names.unshift({ name: filters.player, matches: 0 });
@@ -130,7 +154,7 @@ function filterControls() {
     el('div', { class: 'segmented', role: 'group', 'aria-label': 'Modalità' }, MODES.map((mode) => el('button', {
       'aria-pressed': String(mode === filters.mode), onclick: () => change('mode', mode),
     }, mode))),
-    select('Giocatore', 'player', names.map(({ name, matches }) => [name, `${name} (${matches})`])),
+    ...(view.player ? [select('Giocatore', 'player', names.map(({ name, matches }) => [name, `${name} (${matches})`]))] : []),
   ];
 }
 

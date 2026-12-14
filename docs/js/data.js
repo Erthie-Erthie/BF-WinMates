@@ -31,9 +31,10 @@ async function request(path, options) {
   return data;
 }
 
+export const sheetUrl = (id) => `https://docs.google.com/spreadsheets/d/${encodeURIComponent(id)}/export?format=csv`;
+
 async function loadFromSheet() {
-  const url = `https://docs.google.com/spreadsheets/d/${encodeURIComponent(sheetId)}/export?format=csv`;
-  const response = await fetch(url);
+  const response = await fetch(sheetUrl(sheetId));
   if (!response.ok) throw new Error('Foglio Google non accessibile: deve essere visibile a chiunque abbia il link');
   // Riga 1: chiavi, riga 2: intestazioni, dalla 3: partite
   const [keys = [], , ...rows] = parseCsv(await response.text());

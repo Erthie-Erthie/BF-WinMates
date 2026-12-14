@@ -2,6 +2,7 @@
 import json
 import sqlite3
 from contextlib import closing
+from datetime import datetime
 from pathlib import Path
 
 from .config import DATA_DIR
@@ -20,7 +21,11 @@ CREATE TABLE IF NOT EXISTS files (
     match_id TEXT,
     error TEXT                  -- perché il file non è diventato una partita
 );
-CREATE TABLE IF NOT EXISTS renames (old TEXT PRIMARY KEY, new TEXT NOT NULL);     -- nick corretti a mano
+CREATE TABLE IF NOT EXISTS renames (
+    old TEXT PRIMARY KEY,       -- nickname letto
+    new TEXT NOT NULL,          -- quello giusto: uguale se è stato confermato, vuoto se è da controllare
+    changed_at TEXT NOT NULL DEFAULT ''
+);
 CREATE TABLE IF NOT EXISTS snapshots (taken_at TEXT PRIMARY KEY, data TEXT NOT NULL);
 """
 
@@ -31,6 +36,8 @@ class Storage:
         self._path.parent.mkdir(parents=True, exist_ok=True)
         with closing(self._connect()) as db:
             db.executescript(_SCHEMA)
+            if "changed_at" not in {column[1] for column in db.execute("PRAGMA table_info(renames)")}:
+                db.execute("ALTER TABLE renames ADD COLUMN changed_at TEXT NOT NULL DEFAULT ''")
 
     def _connect(self):
         return sqlite3.connect(self._path, timeout=10)
@@ -102,16 +109,24 @@ class Storage:
         rows = self._query("SELECT path FROM files WHERE match_id = ?", match_id)
         return next((Path(path) for path, in rows if Path(path).exists()), None)
 
-    # Nickname corretti a mano
+    # Nickname controllati a mano
+    def nicknames(self):
+        rows = self._query("SELECT old, new, changed_at FROM renames ORDER BY rowid DESC")
+        return [{"id": old, "correct": new, "changed_at": changed_at} for old, new, changed_at in rows]
+
     def renames(self):
-        """{nick letto: nick corretto}, dalla correzione più recente."""
-        return dict(self._query("SELECT old, new FROM renames ORDER BY rowid DESC"))
+        """{nick letto: nick giusto}, dal più recente. Se sono uguali il nick è confermato."""
+        return {entry["id"]: entry["correct"] for entry in self.nicknames() if entry["correct"]}
+
+    def save_nickname(self, read_as, correct, changed_at=None):
+        self._execute("INSERT OR REPLACE INTO renames VALUES (?, ?, ?)",
+                      read_as, correct, changed_at or _now())
 
     def save_rename(self, old, new):
-        with closing(self._connect()) as db, db:
-            db.execute("UPDATE renames SET new = ? WHERE new = ?", (new, old))
-            db.execute("INSERT OR REPLACE INTO renames VALUES (?, ?)", (old, new))
-            db.execute("DELETE FROM renames WHERE old = new")       # correzione annullata
+        """Corregge il nick e conferma quello nuovo."""
+        self._execute("UPDATE renames SET new = ?, changed_at = ? WHERE new = ?", new, _now(), old)
+        self.save_nickname(old, new)
+        self.save_nickname(new, new)
 
     # Fotografie dei totali ufficiali
     def snapshots(self):
@@ -120,3 +135,7 @@ class Storage:
 
     def save_snapshot(self, taken_at, totals):
         self._execute("INSERT OR REPLACE INTO snapshots VALUES (?, ?)", taken_at, json.dumps(totals))
+
+
+def _now():
+    return datetime.now().isoformat(timespec="seconds")

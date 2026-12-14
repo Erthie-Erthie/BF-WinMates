@@ -54,7 +54,9 @@ dove cancellerebbero il lavoro non pubblicato: non toglierlo. I dati (`data/`) d
 | `bfstats/checks.py` | Dati mancanti, totali errati |
 | `bfstats/duplicates.py` | Riconosce la stessa partita dai dati, non dal file |
 | `bfstats/storage.py` | SQLite in `data/bfstats.db` |
-| `bfstats/sheets.py` + `google/Code.gs` | Sincronizzazione con il foglio |
+| `bfstats/sheets.py` | Sincronizzazione delle partite con il foglio (`synchronize`) |
+| `bfstats/sheet_backup.py` | Altre due tabelle del foglio: nickname controllati e totali ufficiali |
+| `bfstats/sheet_client.py` + `google/Code.gs` | Lettura e scrittura delle tabelle del foglio |
 | `bfstats/official.py` | Totali ufficiali da gametools.network |
 | `bfstats/app.py`, `server.py` | Operazioni disponibili; server HTTP locale |
 | `bfstats/__main__.py`, `program.py` | Avvio: prima l'aggiornamento, poi il programma vero e proprio |
@@ -62,6 +64,9 @@ dove cancellerebbero il lavoro non pubblicato: non toglierlo. I dati (`data/`) d
 | `bfstats/presence.py` | Chiude il programma un minuto dopo che l'ultima pagina è stata chiusa |
 | `bfstats/shortcut.py` | Icona e collegamento sul desktop |
 | `docs/` | Interfaccia (JS senza librerie). È in `docs` per poterla pubblicare con GitHub Pages |
+
+Interfaccia: `js/main.js` navigazione e filtri, `js/views/` una scheda per file (`team.js` = grafici di un team,
+dentro Teammates), `js/dom.js` tabelle ordinabili, `js/charts.js` grafici, `js/tiles.js` riquadri, `js/hero.js` immagini.
 
 Le statistiche si calcolano solo in `docs/js/stats.js`, così valgono sia in locale sia
 nella pagina per gli amici (`?sheet=ID`, legge il CSV del foglio).
@@ -76,12 +81,18 @@ Tema chiaro/scuro: colori in `docs/style.css` con `light-dark()`, scelta in `doc
   `(somma + 10 × media generale) / (partite + 10)`. Media generale = vittorie dell'utente nel
   periodo, oppure punteggio medio di tutti i compagni. Il peso 10 (`PRIOR_MATCHES`) è una scelta
   di Claude. Classifiche e ordinamento usano i valori pesati; le tabelle mostrano anche i reali.
-
+  I dati sono sempre quelli dell'utente (niente scelta del giocatore) e la sua riga resta fissa in alto mentre
+  scorre solo la tabella. I **team** si distinguono solo dai compagni abituali; gli altri diventano "+ altri".
+- **Aspetto** (l'utente trovava la pagina "base e noiosa" e i numeri poco leggibili): tabelle ordinabili con
+  barre e ★, numero di partite dentro le barre dei grafici giornalieri, grafici da mostrare o nascondere.
+  Arancione = comandi, blu = dati. Le immagini di BF6 arrivano dai server di Steam e **non** vanno copiate
+  nel repository: EA ammette i siti amatoriali non commerciali con la dicitura che è in fondo alla pagina, senza loghi.
 - L'OCR di Windows legge bene i testi ma sbaglia i numeri (virgola letta come 1): per questo
   esiste `digits.py`. Nel font del gioco `I`, `l` e `1` sono uguali, quindi i nick nuovi
   possono richiedere una correzione, che poi vale anche per le partite future.
 - La somma delle kill dei giocatori è sempre uguale alle kill di squadra: è il controllo principale.
-- Uno screenshot fatto troppo presto non contiene kill e danni di squadra (animazione in corso).
+- Uno screenshot fatto troppo presto non contiene kill e danni di squadra, o contiene un totale ancora in
+  crescita (animazione in corso). Per le medie `stats.js` usa il più alto fra totale letto e somma dei giocatori.
 - **Doppioni**: mai fidarsi del nome del file. Prima si confronta il contenuto del file (`id` = hash),
   poi i dati letti: stessa partita se almeno 4 valori coincidono e al massimo 1 è diverso. La copia
   (anche lo screenshot di un compagno) riempie solo i dati mancanti, abbinando per nickname.
@@ -92,19 +103,24 @@ Tema chiaro/scuro: colori in `docs/style.css` con `light-dark()`, scelta in `doc
   prima, completata con i dati della copia. Vale anche per quelle confermate a mano.
 - **Nickname corretti a mano** (Controlli): restano nella tabella `renames` e valgono anche per le letture
   future. Anche qui solo i compagni con almeno 5 partite (`frequentTeammates`), su richiesta
-  dell'utente: chi ha solo riempito la squadra non interessa.
+  dell'utente: chi ha solo riempito la squadra non interessa. Due liste: da controllare e confermati (verde).
+  In `renames`, `new` uguale a `old` = confermato, vuoto = da ricontrollare. Fra PC e foglio vale la modifica più recente.
 - **Specialità**: scheda a parte, per il giocatore e i compagni con almeno 5 partite insieme. I valori
   esistono solo per le partite in cui il gioco ha assegnato quella specialità.
 - Foglio: riga 1 nascosta con le chiavi, riga 2 intestazioni. Unione a tre vie in `sheets.merge`.
+  Schede: Partite (sempre la prima, la legge la pagina per gli amici), Nickname, Totali ufficiali (ultima lettura
+  di ogni giorno). `Code.gs` è generico: una tabella nuova si aggiunge solo in Python. Con lo script precedente
+  continuano a sincronizzarsi le sole partite.
+- Intestazioni in italiano corretto: "Le mie kill", "I miei assist", non "Io kill" (chiesto dall'utente).
 - **Il foglio è il backup online** (chiesto dall'utente, avviso nelle Impostazioni). La sincronizzazione
   normale non scarica le partite che sono solo nel foglio: lo fa il pulsante "Ripristina le partite dal
   foglio" (`synchronize(restore=True)`), che aggiunge e non cancella.
-  Nel foglio non ci sono screenshot, impostazioni, correzioni dei nick e storico ufficiale. Un PC nuovo
-  ha un altro token, quindi lo script va ricopiato nel foglio.
+  Nel foglio non ci sono screenshot e impostazioni: è leggibile da chi ha il link, quindi niente numeri
+  dell'account. Un PC nuovo ha un altro token, quindi lo script va ricopiato nel foglio.
 - **Le partite non si eliminano** (deciso dall'utente: sono statistiche), né dal programma né dal foglio: una
   riga tolta dal foglio viene riscritta. `deleteRows` in `Code.gs` serve solo per le copie della stessa partita.
 - **Versione dello script** (chiesta dall'utente): lo script nel foglio non si può aggiornare da qui. La sua
-  versione è l'hash di `Code.gs` (`sheets.script_version`), inclusa in ogni risposta; se è diversa compare un
+  versione è l'hash di `Code.gs` (`sheet_client.script_version`), inclusa in ogni risposta; se è diversa compare un
   avviso in tutte le schermate (`scriptNotice` in `views/sheet.js`). Quindi **ogni** modifica a `Code.gs`, anche
   un commento, obbliga l'utente a ricopiarlo a mano: modificarlo solo se serve davvero.
 - tracker.gg blocca i programmi (403) e non ha un'API pubblica per BF6: c'è solo il link al profilo.
@@ -120,19 +136,21 @@ Tema chiaro/scuro: colori in `docs/style.css` con `light-dark()`, scelta in `doc
   kill/danni di squadra. Per separare le partite serve una lettura fra l'una e l'altra, quindi il
   programma deve restare attivo mentre si gioca.
 
-## Stato (13/12/2026)
+## Stato (14/12/2026)
 
 Funzionano lettura, controlli, interfaccia, correzioni e confronto ufficiale.
 Verificati 9 screenshot reali: 8 in 21:9 e 1 in 16:9, tutti Quad.
 
 Da fare:
-- [ ] L'utente deve scaricare una volta lo ZIP da GitHub sul suo PC; poi il programma si aggiorna da solo.
-- [ ] L'utente deve collegare il foglio (Impostazioni > Foglio Google): finora i dati sono solo in
-      locale. `Code.gs` e il ripristino sono stati provati solo con un foglio simulato. `@OnlyCurrentDoc` limita il permesso a quel foglio: da confermare
-      dal vivo che funzioni con `doPost` (la documentazione di Google non lo dice).
+- [ ] Il foglio è collegato dal PC dell'utente e contiene le sue partite. Con l'aggiornamento del 14/12 deve
+      ricopiare lo script una volta (compare l'avviso): prima di allora Nickname e Totali ufficiali non si salvano.
+      Il nuovo `Code.gs` è stato eseguito solo con servizi Google simulati.
 - [ ] Verificare uno screenshot **Duo** reale: finora solo simulato con due schede centrate.
 - [ ] Pagina per gli amici: attivare GitHub Pages (ramo main, cartella /docs) se l'utente conferma.
-      I nickname dei compagni diventano visibili a chi ha il link.
+      I nickname dei compagni diventano visibili a chi ha il link. Provata in locale con il foglio vero: funziona.
+      Finché non è attiva, le Impostazioni lo spiegano invece di mostrare un link rotto.
+- [ ] La Quad delle 22:52 del 13/12 ha 21 kill di squadra, ma i giocatori ne sommano 46 (confermata a mano con
+      il totale letto durante l'animazione): detto all'utente, può correggerla dalla scheda Partite.
 - [ ] Proposta fatta, in attesa di risposta: registrare da soli le partite dell'utente dalle
       differenze dei totali ufficiali, per quelle senza screenshot. Seconda conferma: la Quad
       delle 22:52 del 13/12 era stata ricavata così prima che arrivasse lo screenshot, e i dati

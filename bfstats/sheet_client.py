@@ -1,0 +1,111 @@
+"""Lettura e scrittura delle tabelle del foglio Google.
+
+Il foglio è raggiunto tramite un piccolo script (google/Code.gs) che l'utente
+incolla nel foglio stesso: nessuna libreria Google e nessuna chiave da gestire.
+"""
+import hashlib
+import json
+import urllib.request
+from dataclasses import dataclass
+
+from .columns import COLUMNS, Column
+from .config import PROJECT_DIR
+
+SCRIPT_PATH = PROJECT_DIR / "google" / "Code.gs"
+TIMEOUT = 60
+
+
+@dataclass(frozen=True)
+class Table:
+    """Una scheda del foglio. La prima colonna ha chiave "id" e distingue le righe."""
+    name: str
+    columns: list[Column]
+    hide_id: bool = False
+
+    def cells(self, row):
+        return [_cell(row.get(column.key)) for column in self.columns]
+
+    @property
+    def labels(self):
+        return [column.label for column in self.columns]
+
+
+MATCHES = Table("Partite", COLUMNS, hide_id=True)
+
+
+def script_version():
+    """Ricavata dal contenuto: cambia da sola ogni volta che cambia Code.gs."""
+    return hashlib.sha1(SCRIPT_PATH.read_text(encoding="utf-8").encode()).hexdigest()[:8]
+
+
+def script_for(token):
+    """Lo script da incollare nel foglio."""
+    source = SCRIPT_PATH.read_text(encoding="utf-8")
+    return source.replace("__TOKEN__", token).replace("__VERSION__", script_version())
+
+
+class SheetError(Exception):
+    pass
+
+
+class SheetClient:
+    def __init__(self, url, token):
+        self._url, self._token = url, token
+        self._labels = {}           # intestazioni trovate in ogni tabella
+        self.outdated = False       # si scopre dalla prima risposta dello script
+
+    def read(self, tables):
+        """Contenuto delle tabelle come testo: {nome: {id: {chiave: testo}}}.
+
+        Lo script precedente conosce solo le partite: le altre tabelle allora mancano.
+        """
+        answer = self._call(action="read", sheets=[table.name for table in tables])
+        found = answer["tables"] if "tables" in answer else {MATCHES.name: answer["rows"]}
+        result = {}
+        for name, values in found.items():
+            keys, self._labels[name] = values[:2] if values else ([], None)
+            rows = [dict(zip(keys, row)) for row in values[2:]]
+            result[name] = {row["id"]: row for row in rows if row.get("id")}
+        return result
+
+    def write_changes(self, table, rows, remote, copies=()):
+        """Scrive solo le righe diverse da quelle lette e toglie quelle delle copie (gli id)."""
+        changed = [row for row in rows if _differs(table, row, remote.get(row["id"]))]
+        labels = self._labels.get(table.name)
+        old_labels = labels is not None and labels[:len(table.labels)] != table.labels
+        if changed or copies or old_labels:
+            self._call(
+                action="write",
+                sheet=table.name,
+                hide_id=table.hide_id,
+                columns=[{"key": c.key, "label": c.label, "kind": c.kind} for c in table.columns],
+                rows=[table.cells(row) for row in changed],
+                deleted=sorted(copies),
+            )
+
+    def _call(self, **payload):
+        body = json.dumps({"token": self._token, **payload}).encode()
+        request = urllib.request.Request(
+            self._url, data=body, headers={"Content-Type": "application/json"})
+        try:
+            with urllib.request.urlopen(request, timeout=TIMEOUT) as response:
+                answer = json.loads(response.read())
+        except ValueError as error:
+            raise SheetError("Risposta non valida dal foglio Google: controlla l'indirizzo "
+                             "dello script e che l'accesso sia impostato su Chiunque") from error
+        except OSError as error:
+            raise SheetError(f"Foglio Google non raggiungibile: {error}") from error
+        self.outdated = answer.get("version") != script_version()
+        if "error" in answer:
+            raise SheetError(f"Errore dal foglio Google: {answer['error']}")
+        return answer
+
+
+def _differs(table, row, remote_row):
+    if remote_row is None:
+        return True
+    return table.cells(row) != [remote_row.get(column.key, "") for column in table.columns]
+
+
+def _cell(value):
+    return "" if value is None else str(value)

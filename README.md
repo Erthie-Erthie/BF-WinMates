@@ -5,7 +5,7 @@ dati in un foglio Google e mostra le statistiche in una pagina web locale.
 
 - Legge gli screenshot 21:9 e 16:9 sul tuo PC, senza servizi a pagamento
 - Separa Quad e Duo
-- Confronta i compagni: con chi si vince di più e che punteggi fanno
+- Confronta i compagni e i team: con chi si vince di più e cosa fa ognuno nella squadra
 - Segnala dati mancanti e totali che non tornano
 - Non conta mai due volte la stessa partita: le copie vengono riconosciute e unite
 - Confronta i risultati con i totali ufficiali del giocatore
@@ -55,14 +55,22 @@ Il foglio è anche la copia di backup online delle partite. Se cambi PC o perdi 
 2. Ripeti la procedura guidata con lo stesso foglio, sostituendo lo script che contiene, e salva.
 3. Premi **Ripristina le partite dal foglio**.
 
-Vengono aggiunte solo le partite che mancano sul PC. Nel foglio non ci sono le immagini,
-le impostazioni e lo storico dei totali ufficiali.
+Vengono aggiunte solo le partite che mancano sul PC.
+
+| Scheda del foglio | Contenuto |
+|---|---|
+| Partite | Una riga per partita |
+| Nickname | I nickname confermati o corretti, per non doverli ricontrollare |
+| Totali ufficiali | L'ultimo valore di ogni giorno, per stagione e modalità |
+
+Nel foglio non ci sono le immagini e le impostazioni.
 
 ## Pagina per gli amici
 
 La cartella `docs` può essere pubblicata con GitHub Pages. Aperta con
 `?sheet=ID_DEL_FOGLIO` mostra i dati del foglio in sola lettura, anche a PC
-spento. Il foglio deve essere visibile a chiunque abbia il link.
+spento. Il foglio deve essere visibile a chiunque abbia il link. Quando tutto è pronto, il link
+da condividere compare in **Impostazioni > Pagina per gli amici**.
 
 ## Dati personali
 
@@ -72,4 +80,5 @@ arrivano da [gametools.network](https://gametools.network), un servizio non
 ufficiale a cui viene inviato solo il numero utente EA. Il pulsante **Trova il numero** lo cerca
 sul sito EA a partire dal nome dell'account. Vale anche per chi gioca da Steam.
 
-Progetto amatoriale, non affiliato a Electronic Arts.
+Progetto amatoriale, non affiliato a Electronic Arts né approvato da EA. Le immagini di Battlefield 6
+sono © Electronic Arts: vengono caricate dalla pagina Steam del gioco e non sono incluse nel progetto.

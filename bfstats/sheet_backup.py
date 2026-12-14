@@ -1,0 +1,71 @@
+"""Nel foglio, oltre alle partite: nickname controllati e storico dei totali ufficiali.
+
+Servono a non rifare il lavoro su un altro PC. Le righe che qui mancano vengono prese dal foglio.
+"""
+from .columns import Column
+from .names import rename
+from .official import FIELDS
+from .sheet_client import Table
+
+NICKNAMES = Table("Nickname", [
+    Column("id", "Letto come", "text"),
+    Column("correct", "Nickname giusto", "text"),
+    Column("status", "Stato", "text"),
+    Column("changed_at", "Modificato il", "text"),
+])
+
+_TOTAL_LABELS = {
+    "matches": "Partite", "wins": "Vittorie", "top3": "Top 3", "kills": "Kill",
+    "deaths": "Morti", "assists": "Assist", "score": "Punteggio",
+}
+OFFICIAL = Table("Totali ufficiali", [
+    Column("id", "ID", "text"),
+    Column("taken_at", "Rilevato il", "text"),
+    Column("season", "Stagione", "text"),
+    Column("mode", "Modalità", "text"),
+    *(Column(key, _TOTAL_LABELS[key], "number") for key in FIELDS.values()),
+], hide_id=True)
+
+
+def sync_nicknames(client, storage, remote):
+    """Per ogni nick vale la modifica più recente, fatta qui o su un altro PC."""
+    local = {entry["id"]: entry for entry in storage.nicknames()}
+    for read_as, row in remote.items():
+        if read_as in local and row["changed_at"] <= local[read_as]["changed_at"]:
+            continue
+        storage.save_nickname(read_as, row["correct"], row["changed_at"])
+        if row["correct"] not in ("", read_as):
+            for match in storage.matches():
+                if rename(match, read_as, row["correct"]):
+                    storage.save_match(match)
+    rows = [{**entry, "status": _status(entry)} for entry in storage.nicknames()]
+    client.write_changes(NICKNAMES, rows, remote)
+
+
+def _status(entry):
+    if not entry["correct"]:
+        return "Da controllare"
+    return "Confermato" if entry["correct"] == entry["id"] else "Corretto"
+
+
+def sync_official(client, storage, remote):
+    """Una riga al giorno per stagione e modalità: l'ultima lettura di quel giorno."""
+    local_days = {snapshot["taken_at"][:10] for snapshot in storage.snapshots()}
+    missing = {}
+    for row in remote.values():
+        if row["taken_at"][:10] not in local_days:
+            season = missing.setdefault(row["taken_at"], {}).setdefault(row["season"], {})
+            season[row["mode"]] = {key: int(row[key]) for key in FIELDS.values() if row[key].isdigit()}
+    for taken_at, totals in missing.items():
+        storage.save_snapshot(taken_at, totals)
+
+    rows = {}
+    for snapshot in storage.snapshots():        # in ordine di tempo: resta l'ultima del giorno
+        for season, modes in snapshot["totals"].items():
+            for mode, totals in modes.items():
+                row_id = f"{snapshot['taken_at'][:10]} {season} {mode}"
+                rows[row_id] = {
+                    "id": row_id, "taken_at": snapshot["taken_at"], "season": season, "mode": mode,
+                    **{key: round(value) for key, value in totals.items()},
+                }
+    client.write_changes(OFFICIAL, rows.values(), remote)

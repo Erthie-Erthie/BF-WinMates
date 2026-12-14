@@ -5,11 +5,11 @@ import * as format from '../format.js';
 import { FREQUENT_MATCHES, frequentTeammates, gamesOf, highlights } from '../stats.js';
 
 const COLUMNS = [
-  { label: 'Specialità', text: true, value: (row) => row.label },
-  { label: 'Volte', value: (row) => format.whole(row.times) },
-  { label: 'Totale', value: (row) => format.whole(row.total) },
-  { label: 'Media', value: (row) => format.decimal(row.average) },
-  { label: 'Migliore', value: (row) => format.whole(row.best) },
+  { label: 'Specialità', text: true, get: (row) => row.label },
+  { label: 'Volte', get: (row) => row.times, show: format.whole, bar: true },
+  { label: 'Totale', get: (row) => row.total, show: format.whole },
+  { label: 'Media', get: (row) => row.average, show: format.decimal },
+  { label: 'Migliore', get: (row) => row.best, show: format.whole },
 ];
 
 export function specialties({ matches, allMatches, filters }) {
@@ -28,5 +28,5 @@ export function specialties({ matches, allMatches, filters }) {
 }
 
 function playerCard(name, games, unit) {
-  return card(name, `${games.length} ${unit}`, table(COLUMNS, highlights(games)));
+  return card(name, `${games.length} ${unit}`, table(COLUMNS, highlights(games), { id: `specialita-${name}` }));
 }

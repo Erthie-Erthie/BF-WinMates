@@ -4,7 +4,7 @@ import sys
 import threading
 
 from . import config as config_module
-from . import official, sheets, updates
+from . import official, sheet_client, sheets, updates
 from .checks import find_issues
 from .columns import COLUMNS, EDITABLE, parse_value
 from .duplicates import merge_duplicates
@@ -76,6 +76,11 @@ class App:
         self.updater.start(only_sheet=True)
         return len(changed)
 
+    def confirm_player(self, name, confirmed):
+        """Segna che il nick è scritto giusto, oppure lo rimette fra quelli da controllare."""
+        self.storage.save_nickname(name, name if confirmed else "")
+        self.updater.start(only_sheet=True)
+
     def save_config(self, values):
         self.config.update(values)
         config_module.save(self.config)
@@ -87,7 +92,7 @@ class App:
             raise ValueError("Prima collega il foglio Google e premi Salva e aggiorna")
         try:
             return self.updater.restore()
-        except sheets.SheetError as error:
+        except sheet_client.SheetError as error:
             raise ValueError(str(error)) from error
 
     def choose_folder(self):
@@ -98,7 +103,7 @@ class App:
         return result.stdout
 
     def sheet_script(self):
-        return sheets.script_for(self.config.sheet_token)
+        return sheet_client.script_for(self.config.sheet_token)
 
 
 class Updater:
@@ -137,12 +142,11 @@ class Updater:
             with self._working:
                 if requested == "all":
                     self._step(self._import)
+                    self._step(self._official)
                 else:
                     self.status["text"] = "Modifiche salvate"
                 self._step(self._merge_duplicates)
                 self._step(self._sync_sheet)
-                if requested == "all":
-                    self._step(self._official)
 
     def _step(self, action):
         try:
@@ -168,7 +172,7 @@ class Updater:
         if not self._config.sheet_script_url:
             self.script_outdated = False
             return 0
-        client = sheets.SheetClient(self._config.sheet_script_url, self._config.sheet_token)
+        client = sheet_client.SheetClient(self._config.sheet_script_url, self._config.sheet_token)
         try:
             return sheets.synchronize(client, self._storage, self._config.nickname, restore)
         finally:

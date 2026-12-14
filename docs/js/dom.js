@@ -18,16 +18,71 @@ export function card(title, note, ...content) {
     el('h2', {}, title), note ? el('p', { class: 'note' }, note) : null, ...content);
 }
 
-// columns: [{ label, text?: true, value: (riga) => testo, cellClass?: (riga) => classe }]
-export function table(columns, rows, onRowClick) {
-  const className = (column) => (column.text ? 'text' : '');
+// Un valore con un dettaglio più piccolo accanto, es. "30%  3 su 10"
+export const withDetail = (value, detail) => [value, el('small', {}, detail)];
+
+const hasValue = (value) => value !== null && value !== undefined && !Number.isNaN(value);
+const compare = (a, b) => (typeof a === 'string' ? a.localeCompare(b, 'it', { numeric: true }) : a - b);
+
+// L'ordinamento scelto resta anche quando la pagina si ridisegna: { id tabella: { label, descending } }
+const chosenSorts = new Map();
+
+// columns: [{ label, get: (riga) => valore usato per ordinare, show?: (valore, riga) => cosa mostrare,
+//   text?: true, bar?: true o massimo (barra nella cella), best?: 'max' | 'min' (evidenzia il migliore),
+//   cellClass?: (riga) => classe }]
+// options: { id, onRowClick, pinned: riga che resta sempre in vista sotto le intestazioni }
+export function table(columns, rows, { id = '', onRowClick, pinned } = {}) {
+  const scales = new Map(columns.map((column) => [column, scaleOf(column, rows, pinned)]));
+  const body = el('tbody');
+  const headings = columns.map((column) => el('th', { class: column.text ? 'text' : '', scope: 'col' },
+    el('button', { type: 'button', onclick: () => sortBy(column) }, column.label)));
+
+  function sortBy(column) {
+    const current = chosenSorts.get(id);
+    const descending = current?.label === column.label ? !current.descending : !column.text;
+    chosenSorts.set(id, { label: column.label, descending });
+    draw();
+  }
+
+  function draw() {
+    const sort = chosenSorts.get(id);
+    const column = columns.find(({ label }) => label === sort?.label);
+    headings.forEach((heading, i) => {
+      if (columns[i] === column) heading.ariaSort = sort.descending ? 'descending' : 'ascending';
+      else heading.removeAttribute('aria-sort');
+    });
+    const sorted = column ? sortRows(rows, column, sort.descending) : rows;
+    body.replaceChildren(...sorted.map((row) => el('tr', rowAttributes(row, onRowClick),
+      columns.map((each) => cell(each, row, scales.get(each))))));
+  }
+
+  draw();
   return el('div', { class: 'scroll' }, el('table', {},
-    el('thead', {}, el('tr', {},
-      columns.map((column) => el('th', { class: className(column), scope: 'col' }, column.label)))),
-    el('tbody', {}, rows.map((row) => el('tr', rowAttributes(row, onRowClick),
-      columns.map((column) => el('td', {
-        class: `${className(column)} ${column.cellClass?.(row) ?? ''}`,
-      }, column.value(row) ?? '–')))))));
+    el('thead', {}, el('tr', {}, headings),
+      pinned ? el('tr', { class: 'pinned' }, columns.map((column) => cell(column, pinned, scales.get(column)))) : null),
+    body));
+}
+
+function sortRows(rows, { get }, descending) {
+  const known = rows.filter((row) => hasValue(get(row)));
+  known.sort((a, b) => (descending ? -1 : 1) * compare(get(a), get(b)));
+  return [...known, ...rows.filter((row) => !hasValue(get(row)))];     // i dati mancanti sempre in fondo
+}
+
+function scaleOf({ get, bar, best }, rows, pinned) {
+  const values = rows.map(get).filter(Number.isFinite);
+  const different = new Set(values).size > 1;
+  return {
+    top: typeof bar === 'number' ? bar : Math.max(...values, pinned && bar ? get(pinned) || 0 : 0),
+    best: best && different ? Math[best](...values) : NaN,
+  };
+}
+
+function cell({ get, show = (value) => value, text, bar, cellClass }, row, { top, best }) {
+  const value = get(row);
+  return el('td', { class: `${text ? 'text' : ''} ${cellClass?.(row) ?? ''}` },
+    el('span', { class: value === best ? 'best' : '' }, show(value, row) ?? '–'),
+    bar && value > 0 ? el('span', { class: 'databar', style: `--fill: ${(value / top) * 100}%` }) : null);
 }
 
 function rowAttributes(row, onRowClick) {

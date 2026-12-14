@@ -23,44 +23,77 @@ export function checks({ allMatches, issues, rejected, renames, config, columns,
         ? rejected.map(({ file, error }) => el('div', { class: 'issue' },
           el('div', { class: 'grow' }, file, el('div', { class: 'note' }, error))))
         : el('p', {}, '✓ Nessuno.')),
-    card('Correggi un nickname',
-      'Facoltativo: serve solo se un nome qui sotto è scritto male. Alcune lettere sono identiche nel font del gioco '
-        + '(I, l, 1). La correzione vale per tutte le partite, anche future.',
-      renameForm(frequentTeammates(config.nickname, allMatches), refresh),
-      renameHistory(renames ?? {})));
+    nicknameCard({ config, allMatches, renames, refresh }));
 }
 
-// Dopo una correzione la pagina si ridisegna: l’esito va ricordato per poterlo mostrare
-let lastRename = '';
+// Dopo una modifica la pagina si ridisegna: l’esito va ricordato per poterlo mostrare
+let lastResult = '';
 
-function renameForm(mates, refresh) {
-  if (!mates.length) return el('p', {}, `Nessun compagno con almeno ${FREQUENT_MATCHES} partite insieme.`);
-  const select = el('select', { 'aria-label': 'Nickname letto male' },
-    mates.map(({ name, matches }) => el('option', { value: name }, `${name} (${matches} partite)`)));
-  const input = el('input', { value: select.value, 'aria-label': 'Nickname corretto' });
-  const result = el('p', { role: 'status' }, lastRename);
-  select.addEventListener('change', () => { input.value = select.value; });
+function nicknameCard({ config, allMatches, renames, refresh }) {
+  const mates = frequentTeammates(config.nickname, allMatches);
+  const isConfirmed = ({ name }) => renames[name] === name;
+  const result = el('p', { role: 'status' }, lastResult);
+  const run = async (action) => {
+    try {
+      lastResult = await action();
+      await refresh();
+    } catch (problem) {
+      result.textContent = `⚠ ${problem.message}`;
+    }
+  };
+  const confirm = (name, confirmed) => run(async () => {
+    await send('nickname/confirm', { name, confirmed });
+    return confirmed ? `✓ ${name} è confermato.` : `${name} è di nuovo fra quelli da controllare.`;
+  });
+  const correct = (old, corrected) => run(async () => {
+    const { matches } = await send('rename', { old, new: corrected });
+    return `✓ Salvato: ${old} ora è ${corrected} in ${matches} ${matches === 1 ? 'partita' : 'partite'}.`;
+  });
+
+  return card('Nickname dei teammates',
+    'Alcune lettere sono identiche nel font del gioco (I, l, 1): controlla che i nomi siano scritti bene. '
+      + 'Conferme e correzioni valgono per tutte le partite, anche future, e vengono salvate nel foglio Google.',
+    result,
+    el('div', { class: 'grid' },
+      nicknameList('Da controllare', mates.filter((mate) => !isConfirmed(mate)), '✓ Nessuno.',
+        (mate) => uncheckedName(mate, confirm, correct)),
+      nicknameList('Confermati', mates.filter(isConfirmed), 'Ancora nessuno.',
+        (mate) => confirmedName(mate, confirm))),
+    el('p', { class: 'note' }, `Compaiono i teammates con almeno ${FREQUENT_MATCHES} partite insieme. `
+      + 'Per gli altri apri la partita dalla scheda Partite.'),
+    renameHistory(Object.entries(renames).filter(([old, corrected]) => old !== corrected)));
+}
+
+function nicknameList(title, mates, emptyText, draw) {
+  return el('div', {}, el('h3', {}, `${title} (${mates.length})`),
+    mates.length ? mates.map(draw) : el('p', { class: 'note' }, emptyText));
+}
+
+const played = ({ matches }) => el('span', { class: 'note' }, `${matches} partite`);
+
+function uncheckedName(mate, confirm, correct) {
+  const input = el('input', { value: mate.name, 'aria-label': `Nickname giusto di ${mate.name}` });
+  const button = el('button', { class: 'primary' }, '✓ È giusto');
+  input.addEventListener('input', () => {
+    button.textContent = input.value.trim() === mate.name ? '✓ È giusto' : 'Correggi';
+  });
   return el('form', {
-    onsubmit: async (event) => {
+    class: 'nickname',
+    onsubmit: (event) => {
       event.preventDefault();
-      const [old, corrected] = [select.value, input.value.trim()];
-      try {
-        const { matches } = await send('rename', { old, new: corrected });
-        lastRename = `✓ Salvato: ${old} ora è ${corrected} in ${matches} ${matches === 1 ? 'partita' : 'partite'}.`;
-        await refresh();
-      } catch (problem) {
-        result.textContent = `⚠ ${problem.message}`;
-      }
+      const name = input.value.trim();
+      if (name === mate.name) confirm(name, true);
+      else correct(mate.name, name);
     },
-  },
-  el('div', { class: 'row' }, select, input, el('button', { class: 'primary' }, 'Correggi')),
-  result,
-  el('p', { class: 'note' }, `Compaiono i compagni con almeno ${FREQUENT_MATCHES} partite insieme. `
-    + 'Per gli altri apri la partita dalla scheda Partite.'));
+  }, input, played(mate), button);
 }
 
-function renameHistory(renames) {
-  const entries = Object.entries(renames);
+function confirmedName(mate, confirm) {
+  return el('div', { class: 'nickname confirmed' }, el('strong', {}, `✓ ${mate.name}`), played(mate),
+    el('button', { type: 'button', onclick: () => confirm(mate.name, false) }, 'Ricontrolla'));
+}
+
+function renameHistory(entries) {
   if (!entries.length) return null;
   return el('details', {}, el('summary', {}, `Correzioni salvate (${entries.length})`),
     el('ul', {}, entries.map(([old, corrected]) => el('li', {}, `${old} → ${corrected}`))));

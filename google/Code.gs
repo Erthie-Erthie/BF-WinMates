@@ -1,12 +1,13 @@
 // Battlefield Stats - da incollare in Estensioni > Apps Script del foglio Google.
-// Riga 1 (nascosta): chiavi usate dal programma. Riga 2: intestazioni. Dalla 3: partite.
+// Ogni scheda del foglio è una tabella decisa dal programma: aggiungerne una non richiede
+// di cambiare questo script. Riga 1 (nascosta): chiavi. Riga 2: intestazioni. Dalla 3: dati.
 /**
  * Chiede il permesso solo per questo foglio, non per tutti quelli dell'account:
  * @OnlyCurrentDoc
  */
 const TOKEN = '__TOKEN__';
 const VERSION = '__VERSION__';     // se non è l'ultima, il programma avvisa
-const SHEET_NAME = 'Partite';
+const MAIN_SHEET = 'Partite';      // sempre la prima: è quella che legge la pagina per gli amici
 const HEADER_ROWS = 2;
 
 function doPost(event) {
@@ -15,7 +16,9 @@ function doPost(event) {
   try {
     const request = JSON.parse(event.postData.contents);
     if (request.token !== TOKEN) return reply({ error: 'lo script appartiene a un altro PC. Ripeti la procedura "Come collegarlo" nelle Impostazioni' });
-    if (request.action === 'read') return reply({ rows: readRows() });
+    if (request.action === 'read') {
+      return reply({ tables: Object.fromEntries(request.sheets.map((name) => [name, readRows(name)])) });
+    }
     if (request.action === 'write') {
       writeRows(request);
       return reply({ ok: true });
@@ -33,16 +36,16 @@ function reply(data) {
     .setMimeType(ContentService.MimeType.JSON);
 }
 
-function readRows() {
-  const sheet = SpreadsheetApp.getActive().getSheetByName(SHEET_NAME);
+function readRows(name) {
+  const sheet = SpreadsheetApp.getActive().getSheetByName(name);
   if (!sheet || sheet.getLastRow() === 0) return [];
   return sheet.getDataRange().getDisplayValues();
 }
 
-// Aggiorna le righe esistenti (riconosciute dall'ID) e aggiunge in fondo le nuove.
+// Aggiorna le righe esistenti (riconosciute dalla prima colonna) e aggiunge in fondo le nuove.
 // Non tocca le righe senza ID né le colonne aggiunte a destra.
-function writeRows({ columns, rows, deleted }) {
-  const sheet = prepareSheet(columns);
+function writeRows({ sheet: name, columns, rows, deleted, hide_id: hideId }) {
+  const sheet = prepareSheet(name, columns, hideId);
   deleteRows(sheet, deleted);
 
   const position = rowsById(sheet);
@@ -63,15 +66,8 @@ function writeRows({ columns, rows, deleted }) {
   sheet.getRange(first, 1, added.length, columns.length).setValues(added);
 }
 
-function prepareSheet(columns) {
-  const file = SpreadsheetApp.getActive();
-  let sheet = file.getSheetByName(SHEET_NAME);
-  if (!sheet) {
-    const firstSheet = file.getSheets()[0];
-    sheet = firstSheet.getLastRow() === 0
-      ? firstSheet.setName(SHEET_NAME)
-      : file.insertSheet(SHEET_NAME, 0);
-  }
+function prepareSheet(name, columns, hideId) {
+  const sheet = SpreadsheetApp.getActive().getSheetByName(name) ?? createSheet(name);
   const missing = columns.length - sheet.getMaxColumns();
   if (missing > 0) sheet.insertColumnsAfter(sheet.getMaxColumns(), missing);
   if (sheet.getLastRow() === 0) {
@@ -79,13 +75,20 @@ function prepareSheet(columns) {
       .setFontWeight('bold').setBackground('#1f2a33').setFontColor('#ffffff');
     sheet.setFrozenRows(HEADER_ROWS);
     sheet.hideRows(1);
-    sheet.hideColumns(1);
+    if (hideId) sheet.hideColumns(1);
   }
   sheet.getRange(1, 1, HEADER_ROWS, columns.length).setValues([
     columns.map((column) => column.key),
     columns.map((column) => column.label),
   ]);
   return sheet;
+}
+
+function createSheet(name) {
+  const file = SpreadsheetApp.getActive();
+  const sheets = file.getSheets();
+  if (name !== MAIN_SHEET) return file.insertSheet(name, sheets.length);
+  return sheets[0].getLastRow() === 0 ? sheets[0].setName(name) : file.insertSheet(name, 0);
 }
 
 // Date, ore e durate restano testo: altrimenti Google le reinterpreta.
@@ -105,6 +108,7 @@ function rowsById(sheet) {
   return position;
 }
 
+// Solo per le copie della stessa partita
 function deleteRows(sheet, ids) {
   const position = rowsById(sheet);
   ids.map((id) => position[id]).filter(Boolean).sort((a, b) => b - a)
