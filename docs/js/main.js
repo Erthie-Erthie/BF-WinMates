@@ -20,7 +20,7 @@ const PERIODS = [[0, 'Sempre'], [1, 'Oggi'], [7, 'Ultimi 7 giorni'], [30, 'Ultim
 const VIEWS = [
   {
     id: 'panoramica', label: 'Panoramica', draw: overview, filtered: true, player: true,
-    hero: { image: 'squad', title: 'Panoramica', text: 'Risultati, partite migliori e andamento' },
+    hero: { image: 'cover', title: 'Panoramica', text: 'Risultati, partite migliori e andamento' },
   },
   {
     id: 'teammates', label: 'Teammates', draw: mates, filtered: true,
@@ -115,7 +115,7 @@ function emptyText(player) {
 
 function notices() {
   return el('div', { class: 'messages' },
-    state.script_outdated ? scriptNotice() : null,
+    state.script_outdated ? scriptNotice(state.config) : null,
     (state.job?.errors ?? []).map((text) => el('p', { class: 'message', role: 'alert' }, `⚠ ${text}`)));
 }
 

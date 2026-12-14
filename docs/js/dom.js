@@ -18,6 +18,8 @@ export function card(title, note, ...content) {
     el('h2', {}, title), note ? el('p', { class: 'note' }, note) : null, ...content);
 }
 
+export const externalLink = (href, text) => el('a', { href, target: '_blank', rel: 'noopener' }, text);
+
 // Un valore con un dettaglio più piccolo accanto, es. "30%  3 su 10"
 export const withDetail = (value, detail) => [value, el('small', {}, detail)];
 

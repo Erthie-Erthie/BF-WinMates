@@ -1,6 +1,8 @@
 // Collegamento con il foglio Google: guida, backup, ripristino, aggiornamento dello script.
-import { send, sheetScript } from '../data.js';
-import { el } from '../dom.js';
+import { send, sheetScript, sheetUrl } from '../data.js';
+import { el, externalLink } from '../dom.js';
+
+const sheetName = ({ sheet_id: id }) => (id ? externalLink(sheetUrl(id), 'foglio Google') : 'foglio Google');
 
 export function backupNotice({ sheet_script_url: connected }) {
   return el('div', { class: `message ${connected ? 'info' : 'warning'}` },
@@ -43,7 +45,7 @@ export function sheetGuide(config) {
     el('summary', {}, 'Come collegarlo (una volta sola)'),
     el('ol', {},
       el('li', {}, 'Premi ', copyButton()),
-      el('li', {}, 'Nel foglio Google apri Estensioni > Apps Script, cancella quello che c’è e incolla.'),
+      el('li', {}, 'Nel ', sheetName(config), ' apri Estensioni > Apps Script, cancella quello che c’è e incolla.'),
       el('li', {}, 'Salva, poi Esegui il deployment > Nuovo deployment > tipo "App web".'),
       el('li', {}, 'Imposta "Esegui come: me" e "Chi può accedere: Chiunque", poi conferma e autorizza. Google avvisa che l’app non è verificata: è lo script appena incollato. '
         + 'Controlla che lo sviluppatore indicato sia il tuo account, poi premi Avanzate > Vai a…'),
@@ -51,13 +53,13 @@ export function sheetGuide(config) {
 }
 
 // Compare in ogni schermata: il programma si aggiorna da solo, lo script nel foglio no
-export function scriptNotice() {
+export function scriptNotice(config) {
   return el('div', { class: 'message update', role: 'alert' },
     el('strong', {}, '⚠ Lo script del foglio Google va aggiornato'),
     el('p', {}, 'Il programma è cambiato e nel foglio c’è ancora lo script vecchio: il backup delle partite potrebbe non funzionare bene.'),
     el('ol', {},
       el('li', {}, 'Premi ', copyButton()),
-      el('li', {}, 'Nel foglio Google apri Estensioni > Apps Script, cancella quello che c’è, incolla e salva.'),
+      el('li', {}, 'Nel ', sheetName(config), ' apri Estensioni > Apps Script, cancella quello che c’è, incolla e salva.'),
       el('li', {}, 'Premi Esegui il deployment > Gestisci deployment, poi la matita. In "Versione" scegli "Nuova versione" e conferma. '
         + 'L’indirizzo resta lo stesso.'),
       el('li', {}, 'Torna qui e premi Aggiorna: questo avviso sparisce.')));

@@ -85,7 +85,8 @@ Tema chiaro/scuro: colori in `docs/style.css` con `light-dark()`, scelta in `doc
   scorre solo la tabella. I **team** si distinguono solo dai compagni abituali; gli altri diventano "+ altri".
 - **Aspetto** (l'utente trovava la pagina "base e noiosa" e i numeri poco leggibili): tabelle ordinabili con
   barre e ★, numero di partite dentro le barre dei grafici giornalieri, grafici da mostrare o nascondere.
-  Arancione = comandi, blu = dati. Le immagini di BF6 arrivano dai server di Steam e **non** vanno copiate
+  Arancione = comandi, blu = dati. In Panoramica c'è la copertina del gioco (`library_hero.jpg`, chiesta dall'utente:
+  "qualcosa di più iconico"), nelle altre schede gli screenshot. Le immagini di BF6 arrivano dai server di Steam e **non** vanno copiate
   nel repository: EA ammette i siti amatoriali non commerciali con la dicitura che è in fondo alla pagina, senza loghi.
 - L'OCR di Windows legge bene i testi ma sbaglia i numeri (virgola letta come 1): per questo
   esiste `digits.py`. Nel font del gioco `I`, `l` e `1` sono uguali, quindi i nick nuovi
@@ -132,6 +133,8 @@ Tema chiaro/scuro: colori in `docs/style.css` con `light-dark()`, scelta in `doc
   versione è l'hash di `Code.gs` (`sheet_client.script_version`), inclusa in ogni risposta; se è diversa compare un
   avviso in tutte le schermate (`scriptNotice` in `views/sheet.js`). Quindi **ogni** modifica a `Code.gs`, anche
   un commento, obbliga l'utente a ricopiarlo a mano: modificarlo solo se serve davvero.
+- **Link del foglio**: in `sheet_id` si salva solo l'ID, ma nelle Impostazioni si vede sempre il link completo, con "Apri il
+  foglio" accanto (chiesto dall'utente). Anche guida e avviso sullo script aprono il foglio (`sheetName` in `views/sheet.js`).
 - tracker.gg blocca i programmi (403) e non ha un'API pubblica per BF6: c'è solo il link al profilo.
 - gametools.network: la ricerca per nome non funziona. Serve solo `nucleus_id`, il numero utente EA:
   `official.find_user_id` lo ricava dall'EA ID (`userId` nei dati della pagina

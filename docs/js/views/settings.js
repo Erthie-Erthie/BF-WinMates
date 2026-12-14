@@ -1,9 +1,10 @@
-import { send, sheetUrl, waitForRestart } from '../data.js';
-import { card, el } from '../dom.js';
+import { send, sheetCsvUrl, sheetUrl, waitForRestart } from '../data.js';
+import { card, el, externalLink } from '../dom.js';
 import { backupNotice, restoreFromSheet, sheetGuide } from './sheet.js';
 
 const FRIENDS_PAGE = 'https://erthie-erthie.github.io/Battlefield-Stats/';
 
+// Si salva solo l'ID, ma nella pagina si mostra sempre il link completo
 const sheetIdFrom = (text) => text.match(/\/d\/([\w-]+)/)?.[1] ?? text.trim();
 
 export function settings({ config, version, refresh }) {
@@ -46,7 +47,9 @@ export function settings({ config, version, refresh }) {
         el('button', { type: 'button', onclick: choose }, 'Sfoglia…'))),
       el('label', {}, 'Il tuo nickname nel gioco', input('nickname')))),
     card('Foglio Google', null, backupNotice(config), sheetGuide(config), el('div', { class: 'form' },
-      el('label', {}, 'Link del foglio', input('sheet_id')),
+      el('label', {}, 'Link del foglio', el('div', { class: 'row' },
+        input('sheet_id', { value: config.sheet_id ? sheetUrl(config.sheet_id) : '' }),
+        config.sheet_id ? externalLink(sheetUrl(config.sheet_id), 'Apri il foglio') : null)),
       el('label', {}, 'Indirizzo dello script (finisce con /exec)',
         input('sheet_script_url', { type: 'url', placeholder: 'https://script.google.com/macros/s/…/exec' }))),
       restoreFromSheet(config, refresh)),
@@ -110,15 +113,13 @@ function officialGuide() {
       el('li', {}, 'Il numero di tracker.gg si trova nel link del tuo profilo: tracker.gg/bf6/profile/NUMERO/overview.')));
 }
 
-const externalLink = (href, text) => el('a', { href, target: '_blank', rel: 'noopener' }, text);
-
 // Il link si mostra solo se funziona davvero: pagina online e foglio leggibile da chiunque abbia il link
 function friendsLink({ sheet_id: sheet }) {
   const holder = el('p', { class: 'note', role: 'status' }, 'Controllo in corso…');
   const isReachable = (url) => fetch(url, { cache: 'no-store' }).then(({ ok }) => ok, () => false);
   const check = async () => {
     if (!sheet) return ['Scrivi prima il link del foglio Google qui sopra e salva.'];
-    const [page, data] = await Promise.all([isReachable(FRIENDS_PAGE), isReachable(sheetUrl(sheet))]);
+    const [page, data] = await Promise.all([isReachable(FRIENDS_PAGE), isReachable(sheetCsvUrl(sheet))]);
     if (!page) return ['⚠ La pagina non è ancora online (GitHub Pages non è attivo) oppure manca la connessione.'];
     if (!data) return ['⚠ Il foglio Google non è visibile agli altri: aprilo, premi Condividi e scegli "Chiunque abbia il link".'];
     const link = `${FRIENDS_PAGE}?sheet=${encodeURIComponent(sheet)}`;
