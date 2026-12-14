@@ -206,7 +206,15 @@ export function highlights(games) {
   return [...groups].map(([label, taken]) => {
     const values = taken.map((player) => player.highlightValue).filter(isNumber);
     return {
-      label, times: taken.length, total: sum(values), average: average(values), best: Math.max(...values),
+      label, times: taken.length, total: sum(values), average: average(values), best: values.length ? Math.max(...values) : NaN,
     };
   }).sort((a, b) => b.times - a.times || b.total - a.total);
+}
+
+// La stessa specialità per più giocatori, dalla media più alta. people: [{ name, games }]
+export function compareHighlight(label, people) {
+  return people.map(({ name, games }) => {
+    const taken = highlights(games).find((each) => each.label === label) ?? { times: 0 };
+    return { ...taken, name, matches: games.length, share: taken.times / games.length };
+  }).sort((a, b) => (b.average || 0) - (a.average || 0));
 }

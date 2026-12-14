@@ -106,7 +106,8 @@ Tema chiaro/scuro: colori in `docs/style.css` con `light-dark()`, scelta in `doc
   dell'utente: chi ha solo riempito la squadra non interessa. Due liste: da controllare e confermati (verde).
   In `renames`, `new` uguale a `old` = confermato, vuoto = da ricontrollare. Fra PC e foglio vale la modifica più recente.
 - **Specialità**: scheda a parte, per il giocatore e i compagni con almeno 5 partite insieme. I valori
-  esistono solo per le partite in cui il gioco ha assegnato quella specialità.
+  esistono solo per le partite in cui il gioco ha assegnato quella specialità. Due modalità, chieste dall'utente:
+  "Per giocatore" e "Confronta una specialità" (una specialità a scelta, tutti i giocatori a confronto).
 - Foglio: riga 1 nascosta con le chiavi, riga 2 intestazioni. Unione a tre vie in `sheets.merge`.
   Schede: Partite (sempre la prima, la legge la pagina per gli amici), Nickname, Totali ufficiali (ultima lettura
   di ogni giorno). `Code.gs` è generico: una tabella nuova si aggiunge solo in Python. Con lo script precedente
@@ -117,6 +118,11 @@ Tema chiaro/scuro: colori in `docs/style.css` con `light-dark()`, scelta in `doc
   foglio" (`synchronize(restore=True)`), che aggiunge e non cancella.
   Nel foglio non ci sono screenshot e impostazioni: è leggibile da chi ha il link, quindi niente numeri
   dell'account. Un PC nuovo ha un altro token, quindi lo script va ricopiato nel foglio.
+- **Pagina per gli amici**: online dal 14/12/2026 con GitHub Pages (ramo main, cartella /docs), attivata dall'utente perché
+  il token di `gh` non ha quel permesso. Provata con il foglio vero. Ogni pubblicazione aggiorna anche lei.
+  Al foglio basta la condivisione "Visualizzatore": lo script scrive con i permessi del proprietario.
+- Il pulsante "Aggiorna" importa gli screenshot, **non** installa le versioni nuove: quello succede solo all'avvio, dopo
+  che il programma si è chiuso (un minuto dopo l'ultima pagina). L'utente si è già confuso su questo punto.
 - **Le partite non si eliminano** (deciso dall'utente: sono statistiche), né dal programma né dal foglio: una
   riga tolta dal foglio viene riscritta. `deleteRows` in `Code.gs` serve solo per le copie della stessa partita.
 - **Versione dello script** (chiesta dall'utente): lo script nel foglio non si può aggiornare da qui. La sua
@@ -146,9 +152,6 @@ Da fare:
       ricopiare lo script una volta (compare l'avviso): prima di allora Nickname e Totali ufficiali non si salvano.
       Il nuovo `Code.gs` è stato eseguito solo con servizi Google simulati.
 - [ ] Verificare uno screenshot **Duo** reale: finora solo simulato con due schede centrate.
-- [ ] Pagina per gli amici: attivare GitHub Pages (ramo main, cartella /docs) se l'utente conferma.
-      I nickname dei compagni diventano visibili a chi ha il link. Provata in locale con il foglio vero: funziona.
-      Finché non è attiva, le Impostazioni lo spiegano invece di mostrare un link rotto.
 - [ ] La Quad delle 22:52 del 13/12 ha 21 kill di squadra, ma i giocatori ne sommano 46 (confermata a mano con
       il totale letto durante l'animazione): detto all'utente, può correggerla dalla scheda Partite.
 - [ ] Proposta fatta, in attesa di risposta: registrare da soli le partite dell'utente dalle
