@@ -37,7 +37,7 @@ export function multiplayer(context) {
 
   const root = el('div', { class: 'stack' });
   const choose = (mode) => { chosen = mode; draw(); };
-  // La modalità si sceglie accanto al periodo, come Quad e Duo nelle altre sezioni
+  // La modalità si sceglie accanto al periodo, come Quad, Trio e Duo nelle altre sezioni
   const picker = el('select', { onchange: (event) => choose(event.target.value) });
   filterBar.append(el('label', {}, t('Modalità'), picker));
   const toggle = (mode) => {

@@ -1,9 +1,10 @@
-"""Nickname: rimedia alle lettere che l'OCR non può distinguere (I, l, 1, O, 0, _)."""
+"""Nickname: rimedia alle lettere che l'OCR non può distinguere (I, l, 1, O, Q, 0, _)."""
 from difflib import SequenceMatcher
 
 from .columns import ALL_PLAYER_FIELDS, MAX_PLAYERS, NAME_KEYS, player_key
 
-_LOOKALIKES = str.maketrans({"l": "1", "i": "1", "|": "1", "o": "0", "_": " "})
+# Q: nel font del gioco la coda è piccola e l'OCR la perde, leggendo una O
+_LOOKALIKES = str.maketrans({"l": "1", "i": "1", "|": "1", "o": "0", "q": "0", "_": " "})
 MIN_SIMILARITY = 0.6
 
 

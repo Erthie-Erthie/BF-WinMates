@@ -20,7 +20,7 @@ COMPRESSED = {**HEADERS, "Accept-Encoding": "gzip"}     # 0,3 MB invece di 5
 TIMEOUT = 60
 MIN_INTERVAL = timedelta(minutes=4)
 
-MODES = {"GraniteSquad0": "Quad", "GraniteDuo0": "Duo"}
+MODES = {"GraniteSquad0": "Quad", "GraniteRapidTrio0": "Trio", "GraniteDuo0": "Duo"}     # quelle con lo screenshot
 # Qui la fonte conta meno partite del vero (es. più top 3 che partite giocate)
 UNRELIABLE_SEASONS = {"Season1", "Season2"}
 FIELDS = {
@@ -120,7 +120,7 @@ def season_stats(answer):
 
 
 def parse_totals(answer):
-    """Solo Quad e Duo: {"Season5": {"Quad": {"matches": 327, ...}, "Duo": {...}}, ...}"""
+    """Solo le modalità di MODES: {"Season5": {"Quad": {"matches": 327, ...}, "Duo": {...}}, ...}"""
     totals = {}
     for name, mode, season, value in season_stats(answer):
         if name in FIELDS and mode in MODES and season not in UNRELIABLE_SEASONS:

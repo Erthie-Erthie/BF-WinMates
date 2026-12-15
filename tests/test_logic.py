@@ -12,10 +12,10 @@ from urllib.error import HTTPError
 from bfstats import damage, official, recorder, sheet_client, sheets
 from bfstats.app import App
 from bfstats.checks import find_issues
-from bfstats.columns import COLUMNS, CONFIRMED, MULTIPLAYER_MODES, parse_value
+from bfstats.columns import COLUMNS, CONFIRMED, MULTIPLAYER_MODES, SQUAD_SIZE, parse_value
 from bfstats.config import Config
 from bfstats.importer import import_folder, played_at
-from bfstats.names import NameBook, rename
+from bfstats.names import NameBook, rename, skeleton
 from bfstats.presence import Presence
 from bfstats.reading.reader import NotAMatchScreenshot
 from bfstats.sheet_backup import OTHER_MATCHES
@@ -64,6 +64,11 @@ class ChecksTest(unittest.TestCase):
         self.assertIn("fanno 5, il totale è 9", messages(make_match(squad_kills=9))["p-1"][0])
         self.assertIn("non Altro", messages(make_match(), my_name="Altro")["p-1"][0])
 
+    def test_a_teammate_can_send_a_match_played_without_me(self):
+        """Il primo giocatore è un compagno già noto: lo screenshot è suo, non è il mio nick letto male."""
+        without_me = make_match("p-2", p1_name="Amico", p2_name="Sconosciuto")
+        self.assertEqual(messages(make_match(), without_me), {})
+
     def test_quad_with_two_players_is_incomplete(self):
         """Se le kill dei presenti non fanno il totale di squadra, mancano davvero dei giocatori."""
         found = messages(make_match(mode="Quad", squad_kills=9))["p-1"]
@@ -73,6 +78,10 @@ class ChecksTest(unittest.TestCase):
     def test_smaller_squad_is_fine_when_the_kills_add_up(self):
         """Un compagno uscito o crashato: nella schermata ci sono solo tre schede, e i totali tornano."""
         self.assertEqual(messages(make_match(mode="Quad")), {})
+
+    def test_trio_has_three_players(self):
+        self.assertEqual(messages(make_match(mode="Trio")), {})       # il terzo è crashato
+        self.assertEqual(messages(make_match(mode="Trio", squad_kills=9))["p-1"][-1], "Manca il giocatore 3 su 3")
 
     def test_confirmed_match_has_no_issues(self):
         self.assertEqual(messages(make_match(squad_kills=9, confirmed="Sì")), {})
@@ -88,6 +97,7 @@ class NamesTest(unittest.TestCase):
         match = {"p1_name": "Frthie", "p2_name": "TRl 9I", "p3_name": "Nuovo"}
         book.apply(match)
         self.assertEqual(match, {"p1_name": "Erthie", "p2_name": "TRI_91", "p3_name": "Nuovo"})
+        self.assertEqual(skeleton("AQUA"), skeleton("AOUA"))       # la coda della Q si perde
 
     def test_someone_else_is_not_renamed_to_me(self):
         match = {"p1_name": "Completamente"}
@@ -669,6 +679,14 @@ class RecorderTest(unittest.TestCase):
         modes = re.findall(r"'([^']+)'", re.search(r"MULTIPLAYER_MODES = \[(.*?)\]", script, re.DOTALL)[1])
         self.assertEqual(modes, MULTIPLAYER_MODES)
         self.assertTrue(all(recorder.mode_label(name) in MULTIPLAYER_MODES for name in ("Breakthrough0", "MP_KOTH0", "MP_TeamDM0")))
+
+    def test_the_interface_knows_the_same_battle_royale_modes(self):
+        """Quad, Trio e Duo: schede dell'interfaccia, giocatori attesi, totali ufficiali e partite registrate."""
+        script = (Path(__file__).parent.parent / "docs/js/stats.js").read_text(encoding="utf-8")
+        sizes = re.search(r"SQUAD_SIZE = \{(.*?)\}", script)[1]
+        self.assertEqual({mode: int(size) for mode, size in re.findall(r"(\w+): (\d+)", sizes)}, SQUAD_SIZE)
+        self.assertEqual(set(official.MODES.values()), set(SQUAD_SIZE))
+        self.assertTrue(all(recorder.mode_label(name) == mode for name, mode in official.MODES.items()))
 
     def test_a_screenshot_is_taken_out_of_the_sum(self):
         self.play_two_duos()

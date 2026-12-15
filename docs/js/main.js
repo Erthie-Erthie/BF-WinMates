@@ -4,7 +4,9 @@ import { attachTooltip, el } from './dom.js';
 import { hero } from './hero.js';
 import { language, t, translated } from './i18n.js';
 import { languagePicker, themeButton } from './preferences.js';
-import { FREQUENT_MATCHES, filterMatches, filterOthers, isMultiplayer, playerNames, withAliases } from './stats.js';
+import {
+  FREQUENT_MATCHES, SCREENSHOT_MODES, filterMatches, filterOthers, isMultiplayer, playerNames, withAliases,
+} from './stats.js';
 import { checks } from './views/checks.js';
 import { matchList } from './views/matches.js';
 import { mates } from './views/mates.js';
@@ -16,7 +18,6 @@ import { scriptNotice } from './views/sheet.js';
 import { specialties } from './views/specialties.js';
 
 const POLL_MS = 700;
-const MODES = ['Quad', 'Duo'];
 const PERIODS = [[0, t('Sempre')], [1, t('Oggi')], [7, t('Ultimi 7 giorni')], [30, t('Ultimi 30 giorni')], [90, t('Ultimi 90 giorni')]];
 
 // filtered: la sezione usa i filtri; player: anche la scelta del giocatore;
@@ -40,7 +41,7 @@ const VIEWS = [
     hero: { image: 'assault', title: t('Partite'), text: t('Le partite importate e quelle registrate senza screenshot') },
   },
   {
-    // Ha la sua scelta della modalità: Quad e Duo non c'entrano
+    // Ha la sua scelta della modalità: Quad, Trio e Duo non c'entrano
     id: 'multiplayer', label: t('Multiplayer'), draw: multiplayer, filtered: true, multiplayer: true,
     hero: { image: 'advance', title: t('Multiplayer'), text: t('Breakthrough, Conquest, King of the Hill e le altre modalità') },
   },
@@ -192,7 +193,7 @@ function filterControls(view, allMatches) {
   if (view.multiplayer) return [select(t('Periodo'), 'days', PERIODS)];
   return [
     select(t('Periodo'), 'days', PERIODS),
-    el('div', { class: 'segmented', role: 'group', 'aria-label': t('Modalità') }, MODES.map((mode) => el('button', {
+    el('div', { class: 'segmented', role: 'group', 'aria-label': t('Modalità') }, SCREENSHOT_MODES.map((mode) => el('button', {
       'aria-pressed': String(mode === filters.mode), onclick: () => change('mode', mode),
     }, mode))),
     ...(view.player ? [select(t('Giocatore'), 'player', names.map(({ name, matches }) => [name, `${name} (${matches})`]))] : []),
@@ -208,7 +209,7 @@ function otherModesControl(onChange) {
   const control = el('label', { class: 'check' },
     el('input', { type: 'checkbox', checked: filters.otherModes, onchange: ({ target }) => onChange(target.checked) }),
     t('Conta anche le altre modalità'));
-  attachTooltip(control, null, [t('Aggiunge alle tue statistiche Conquest, Breakthrough, Solo, Trio e tutte le altre, ricavate dai totali ufficiali. Quad e Duo restano separate fra loro.')]);
+  attachTooltip(control, null, [t('Aggiunge alle tue statistiche Conquest, Breakthrough, Solo e tutte le altre, ricavate dai totali ufficiali. Quad, Trio e Duo restano separate fra loro.')]);
   return control;
 }
 

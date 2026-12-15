@@ -2,9 +2,8 @@
 import { card, el, table, withDetail } from '../dom.js';
 import * as format from '../format.js';
 import { t } from '../i18n.js';
-import { gamesOf, summarize } from '../stats.js';
+import { SCREENSHOT_MODES, gamesOf, summarize } from '../stats.js';
 
-const MODES = ['Quad', 'Duo'];
 const seasonNumber = (name) => Number(name.replace(/\D/g, ''));
 
 export function officialView({ allMatches, official, config }) {
@@ -16,15 +15,17 @@ export function officialView({ allMatches, official, config }) {
 
   return el('div', { class: 'stack' },
     missingCard(official.comparison, takenAt),
-    el('div', { class: 'grid' }, MODES.map((mode) => modeCard(
-      mode, seasons[0], totals[seasons[0]][mode], summarizeScreenshots(allMatches, mode, config.nickname)))),
+    el('div', { class: 'grid' }, SCREENSHOT_MODES.map((mode) => [mode, totals[seasons[0]][mode],
+      summarizeScreenshots(allMatches, mode, config.nickname)])
+      .filter(([, total, screenshots]) => total?.matches || screenshots.matches)     // solo le modalità giocate
+      .map(([mode, total, screenshots]) => modeCard(mode, seasons[0], total, screenshots))),
     card(t('Storico ufficiale'), t('Fonte: gametools.network, servizio non ufficiale.'),
       el('p', { class: 'note' }, t('Aggiornato il {date}', { date: format.dateTime(takenAt) })),
       table([
         { label: t('Stagione'), text: true, get: (row) => String(seasonNumber(row.season)) },
         { label: t('Modalità'), text: true, get: (row) => row.mode },
         ...OFFICIAL_COLUMNS,
-      ], seasons.flatMap((season) => MODES.filter((mode) => totals[season][mode]?.matches)
+      ], seasons.flatMap((season) => SCREENSHOT_MODES.filter((mode) => totals[season][mode]?.matches)
         .map((mode) => ({ season, mode, ...perGame(totals[season][mode]) }))), { id: 'storico' })),
     config.persona_id ? el('p', {}, el('a', {
       href: `https://tracker.gg/bf6/profile/${encodeURIComponent(config.persona_id)}/overview`,

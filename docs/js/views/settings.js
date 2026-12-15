@@ -125,7 +125,7 @@ function screenshotGuide({ screenshots_dir: folder }) {
   return el('details', { class: 'guide', open: !folder },
     el('summary', {}, t('Quali screenshot servono e quali dati se ne ricavano')),
     section(t('Quale screenshot fare'),
-      t('Uno per partita, Quad o Duo, nella schermata "Your squad" che compare alla fine.'),
+      t('Uno per partita, Quad, Trio o Duo, nella schermata "Your squad" che compare alla fine.'),
       t('Aspetta che i numeri smettano di salire: le kill e i danni di squadra compaiono per ultimi. Se scatti troppo presto mancano o sono sbagliati, e la partita finisce in Controlli.'),
       t('Il gioco può essere in inglese o in italiano, con lo schermo in 16:9 o 21:9 e l’immagine intera, non ritagliata.'),
       t('Vanno bene i file PNG, JPG, BMP e WEBP. Anche lo screenshot di un compagno: se la partita c’è già, completa solo i dati mancanti.')),
@@ -140,7 +140,7 @@ function screenshotGuide({ screenshots_dir: folder }) {
       t('Le partite giocate a programma chiuso: il servizio dà solo i totali, quindi quelle finite fra due letture restano sommate.')),
     section(t('Partite senza screenshot'),
       t('Con il numero utente EA compilato, il programma legge i totali ogni 5 minuti e registra da solo le tue partite di ogni modalità: risultato, kill, morti, assist e punteggio. Per separarle, lascia aperta questa pagina mentre giochi, anche in secondo piano.'),
-      t('Le Quad e le Duo contano sempre nelle tue statistiche. Le altre modalità solo con la spunta "Conta anche le altre modalità".'),
+      t('Le Quad, le Trio e le Duo contano sempre nelle tue statistiche. Le altre modalità solo con la spunta "Conta anche le altre modalità".'),
       t('Quando importi lo screenshot di una partita già registrata, vale lo screenshot e la partita non viene contata due volte.'),
       t('Le partite Portal non si possono registrare: il servizio non dice quante ne hai giocate.')));
 }

@@ -1,5 +1,5 @@
 // Specialità: la statistica che il gioco mette in evidenza a fine partita,
-// per il giocatore scelto e per i compagni con cui ha giocato di più. Solo battle royale (Quad o Duo, come nel filtro):
+// per il giocatore scelto e per i compagni con cui ha giocato di più. Solo battle royale (Quad, Trio o Duo, come nel filtro):
 // quelle del multiplayer sono nella sua scheda.
 import { chartGrid, horizontalBars } from '../charts.js';
 import { card, el, table } from '../dom.js';

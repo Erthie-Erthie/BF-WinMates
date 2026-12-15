@@ -8,7 +8,7 @@ from PIL import Image
 from bfstats.columns import NAME_KEYS
 from bfstats.names import skeleton
 from bfstats.reading import layout
-from bfstats.reading.reader import NotAMatchScreenshot, read_match
+from bfstats.reading.reader import NotAMatchScreenshot, _battle_royale, read_match
 from tests.local_data import load_verified
 
 VERIFIED = load_verified()
@@ -85,9 +85,45 @@ class ReadingTest(unittest.TestCase):
             self.assertEqual(got[f"p{slot}_score"], expected[f"p{original}_score"])
         self.assertNotIn("p3_score", got)
 
+    def test_simulated_trio_with_a_crashed_player(self):
+        """Uno è crashato: restano due schede centrate, e chi ha fatto lo screenshot resta il primo."""
+        trios = [entry for entry in VERIFIED if entry[1]["mode"] == "Trio"]
+        if not trios:
+            self.skipTest("nessuno screenshot Trio verificato su questo PC")
+        path, expected, order = trios[0]
+        with Image.open(path) as source, tempfile.TemporaryDirectory() as folder:
+            image = source.convert("RGB")
+
+            def box(dx):
+                middle = layout.REF_WIDTH // 2 + dx
+                return layout.Region(middle - layout.CARD_PITCH // 2, 790,
+                                     middle + layout.CARD_PITCH // 2, 1210).to_pixels(*image.size)
+
+            kept = [i for i, player in enumerate(order) if player != 3]
+            cards = [image.crop(box(layout.card_offsets(3)[i])) for i in kept]
+            image.paste((10, 14, 16), (0, box(0)[1], image.width, box(0)[3]))
+            for content, dx in zip(cards, layout.card_offsets(2)):
+                image.paste(content, box(dx)[:2])
+            target = Path(folder) / "trio.png"
+            image.save(target)
+            got = read_match(target)
+        self.assertEqual(got["mode"], "Trio")
+        for slot in (1, 2):
+            self.assertEqual(got[f"p{slot}_score"], expected[f"p{slot}_score"])
+        self.assertNotIn("p3_score", got)
+
     def test_other_images_are_rejected(self):
         with tempfile.TemporaryDirectory() as folder:
             target = Path(folder) / "altro.png"
             Image.new("RGB", (1920, 1080), (40, 60, 80)).save(target)
             with self.assertRaises(NotAMatchScreenshot):
                 read_match(target)
+
+
+class TitleTest(unittest.TestCase):
+    def test_battle_royale_from_the_title(self):
+        self.assertEqual(_battle_royale("RAPID ROYALE TRIO"), "Trio")
+        self.assertEqual(_battle_royale("BATTLE ROYALE QUAD"), "Quad")
+        self.assertEqual(_battle_royale("BATTLE ROYALE QUADS"), "Quad")
+        self.assertEqual(_battle_royale("BATTLE ROYALE DUO"), "Duo")
+        self.assertIsNone(_battle_royale("SQUAD DEATHMATCH"))

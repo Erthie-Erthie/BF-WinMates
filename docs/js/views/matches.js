@@ -3,7 +3,7 @@ import { readOnly, screenshotUrl, send } from '../data.js';
 import { card, el, table } from '../dom.js';
 import * as format from '../format.js';
 import { t, translated } from '../i18n.js';
-import { filterOthers, isWin, players, VICTORY } from '../stats.js';
+import { filterOthers, isWin, players, SQUAD_SIZE, VICTORY } from '../stats.js';
 import { placeBadge, playedOn, resultBadge } from './overview.js';
 
 // Una riga ricavata dai totali ufficiali, con le chiavi usate dalla tabella
@@ -92,7 +92,7 @@ export function editMatch(match, { issues, columns, refresh }) {
     el('legend', {}, title), el('div', { class: 'fields' }, group_.map((c) => field(c, translated(label(c))))));
 
   const editable = columns.filter((column) => column.editable && column.key !== 'confirmed');
-  const slots = match.mode === 'Duo' ? [1, 2] : [1, 2, 3, 4];
+  const slots = Array.from({ length: SQUAD_SIZE[match.mode] ?? 4 }, (_, i) => i + 1);
   const playerGroup = (slot) => group(slot === 1 ? t('I tuoi dati') : t('Compagno {n}', { n: slot - 1 }),
     editable.filter(({ key }) => key.startsWith(`p${slot}_`)),
     ({ short }) => short);

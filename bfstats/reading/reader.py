@@ -4,7 +4,7 @@ from difflib import SequenceMatcher, get_close_matches
 
 from PIL import Image, ImageStat
 
-from ..columns import DEFEAT, MAX_PLAYERS, MULTIPLAYER_MODES, VICTORY, player_key
+from ..columns import DEFEAT, MAX_PLAYERS, MULTIPLAYER_MODES, SQUAD_SIZE, VICTORY, player_key
 from . import layout
 from .digits import read_number, whiteness
 from .text import read_lines
@@ -18,7 +18,7 @@ _HIGHLIGHTS = [
     "Kills with assault rifles", "Kills with carbines", "Kills with smgs",
     "Kills with machine guns", "Kills with sniper rifles", "Headshot kills",
     "Teammates revived", "Dog tags taken", "Spot assists", "Missions completed",
-    "Safes cracked", "Vehicles destroyed",
+    "Safes cracked", "Vehicles destroyed", "Grenades thrown",
     # Multiplayer
     "Kills with pistols", "Kills with marksman rifles", "Melee kills", "Objectives captured & neutralized",
 ]
@@ -28,7 +28,9 @@ _ITALIAN_HIGHLIGHTS = {
     "Uccisioni con fucili d'assalto": "Kills with assault rifles",
     "Uccisioni con carabine": "Kills with carbines",
     "Uccisioni con fucili da cecchino": "Kills with sniper rifles",
+    "Uccisioni con smg": "Kills with smgs",
     "Veicoli distrutti": "Vehicles destroyed",
+    "Granate lanciate": "Grenades thrown",
 }
 # La scritta sopra la scheda di chi ha fatto lo screenshot, in inglese e in italiano
 _YOU = re.compile(r"\b(YOU|TU)\b")
@@ -120,15 +122,18 @@ def _read_header(screen):
         if likeness == 1:
             break
     title = lines[0].upper() if lines else ""
-    if "QUAD" in title:
-        mode = "Quad"
-    elif "DUO" in title:
-        mode = "Duo"
-    else:       # le modalità multiplayer note, anche con qualche lettera letta male
+    # Le battle royale dal numero di giocatori, qualunque sia il resto del titolo ("RAPID ROYALE TRIO")
+    mode = _battle_royale(title)
+    if not mode:       # le modalità multiplayer note, anche con qualche lettera letta male
         known = {name.upper(): name for name in MULTIPLAYER_MODES}
         found = get_close_matches(title, known, n=1, cutoff=0.8)
         mode = known[found[0]] if found else title.title() or None
     return {"mode": mode, "map": lines[1].title() if len(lines) > 1 else None}
+
+
+def _battle_royale(title):
+    """Parole intere, anche al plurale ("BATTLE ROYALE QUADS"): "SQUAD DEATHMATCH" contiene QUAD."""
+    return next((mode for mode in SQUAD_SIZE if re.search(rf"\b{mode.upper()}S?\b", title)), None)
 
 
 def _shows_weapons(screen):
@@ -140,7 +145,7 @@ def _shows_weapons(screen):
 def _mode_likeness(title):
     """Da 0 a 1, quanto il titolo letto somiglia a una modalità conosciuta."""
     title = title.upper()
-    if "QUAD" in title or "DUO" in title:
+    if _battle_royale(title):
         return 1
     return max(SequenceMatcher(None, title, mode.upper()).ratio() for mode in MULTIPLAYER_MODES)
 

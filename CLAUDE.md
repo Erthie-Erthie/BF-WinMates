@@ -8,8 +8,8 @@ altri file pubblicati) ID, token, link del foglio o nickname dei compagni. Stann
 ## Cosa vuole l'utente
 
 - Programma **leggero e gratuito**: niente librerie pesanti, niente servizi a pagamento.
-- Screenshot REDSEC e multiplayer letti da una cartella a scelta, 21:9 e 16:9. Quad e Duo sempre separati; il
-  multiplayer ha la sua scheda.
+- Screenshot REDSEC e multiplayer letti da una cartella a scelta, 21:9 e 16:9. Quad, Trio e Duo sempre separati
+  (Trio chiesta il 15/12, con il suo pulsante come le altre due); il multiplayer ha la sua scheda.
 - Un solo foglio Google, una riga per partita, con i giocatori e le loro statistiche nelle colonne.
 - Correzioni soprattutto nell'interfaccia, a volte nel foglio.
 - Avvio da un'icona: niente `.bat` da usare ogni volta né terminale aperto.
@@ -165,6 +165,14 @@ dall'utente).
   ha fatto lo screenshot si riconosce dal riquadro chiaro della scritta (`_brightest_badge`). "Vehicles destroyed" è
   il nome inglese supposto di "Veicoli distrutti". Nel font del gioco `I`, `l` e `1` sono uguali, quindi i nick nuovi
   possono richiedere una correzione, che poi vale anche per le partite future.
+- **Trio** (15/12): lo screenshot visto è "RAPID ROYALE TRIO", 16:9 2560×1440, gioco in italiano, 3 schede centrate:
+  il lettore lo leggeva già, mancava solo la modalità. Le battle royale stanno in `SQUAD_SIZE` (`columns.py`) e
+  `SQUAD_SIZE` in `stats.js` (un test controlla che coincidano anche con `official.MODES`, `GraniteRapidTrio0` = Trio);
+  pulsanti, Dati ufficiali, finestra di correzione e squadre li ricavano da lì. Il titolo si riconosce a parole intere,
+  anche al plurale (`_battle_royale`: in inglese è "BATTLE ROYALE QUADS", e "SQUAD DEATHMATCH" contiene QUAD).
+  Quella Trio era di un compagno, giocata senza l'utente: un compagno già noto al primo posto non è un avviso in
+  Controlli (`checks._not_me`). Nei nick la Q vale O (`names._LOOKALIKES`: l'OCR perde la coda della Q).
+  "Grenades thrown" è il nome inglese supposto di "Granate lanciate".
 - La somma delle kill dei giocatori è sempre uguale alle kill di squadra: è il controllo principale.
   Serve anche per le squadre incomplete (un compagno crashato, visto il 15/12: 3 schede in una Quad): se i presenti
   fanno già il totale, i posti vuoti non sono un errore (`checks._squad_complete`).
@@ -330,7 +338,8 @@ Da fare:
 - [ ] Il foglio è collegato dal PC dell'utente e contiene le sue partite. Con l'aggiornamento del 14/12 deve
       ricopiare lo script una volta (compare l'avviso): prima di allora si salvano solo le partite con screenshot.
       Il nuovo `Code.gs` è stato eseguito solo con servizi Google simulati.
-- [ ] Verificare uno screenshot **Duo** reale: finora solo simulato con due schede centrate.
+- [ ] Verificare uno screenshot **Duo** reale: finora solo simulato con due schede centrate. La Trio con un
+      giocatore crashato è simulata allo stesso modo (due schede centrate), non ancora vista.
 - [ ] La Quad delle 22:52 del 13/12 ha 21 kill di squadra, ma i giocatori ne sommano 46 (confermata a mano con
       il totale letto durante l'animazione): detto all'utente, può correggerla dalla scheda Partite.
 - [ ] Chiedere all'utente com'è andata la prima serata con la registrazione delle partite senza screenshot.

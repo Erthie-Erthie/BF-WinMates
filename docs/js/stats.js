@@ -52,15 +52,18 @@ function daysBefore(today, days) {
   return day.toLocaleDateString('sv');
 }
 
-// Senza "mode" restano sia le Quad sia le Duo
+// Le battle royale con lo screenshot e quanti giocatori hanno: come SQUAD_SIZE in bfstats/columns.py
+export const SQUAD_SIZE = { Quad: 4, Trio: 3, Duo: 2 };
+export const SCREENSHOT_MODES = Object.keys(SQUAD_SIZE);
+
+// Senza "mode" restano tutte le modalità
 export function filterMatches(matches, { mode, days }, today = new Date()) {
   const from = days ? daysBefore(today, days - 1) : '';
   return matches.filter((match) => (!mode || match.mode === mode) && (match.date ?? '') >= from);
 }
 
 // Le partite senza screenshot da contare: quelle della modalità scelta e, se richieste, le altre.
-// Le Quad e le Duo non si mescolano mai fra loro.
-const SCREENSHOT_MODES = ['Quad', 'Duo'];
+// Quad, Trio e Duo non si mescolano mai fra loro.
 export function filterOthers(records = [], { mode, days, otherModes }) {
   return filterMatches(records, { days }).filter((record) => record.mode === mode
     || (otherModes && !SCREENSHOT_MODES.includes(record.mode)));

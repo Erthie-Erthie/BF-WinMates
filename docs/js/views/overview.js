@@ -157,7 +157,7 @@ export function dailyChart(title, days, field, show, mean) {
   };
 }
 
-// Il livello è del giocatore, non della modalità: contano sia le Quad sia le Duo
+// Il livello è del giocatore, non della modalità: contano tutte le battle royale
 function levelChart(points) {
   const instant = ({ date, time }) => Date.parse(`${date}T${(time ?? '').padStart(5, '0')}`) || Date.parse(date);
   const gain = (value) => {
@@ -167,7 +167,7 @@ function levelChart(points) {
   return {
     key: 'livello',
     title: t('Crescita del livello'),
-    note: t('Il livello alla prima partita del periodo e alla fine di ogni giorno di gioco, contando Quad e Duo'),
+    note: t('Il livello alla prima partita del periodo e alla fine di ogni giorno di gioco, contando Quad, Trio e Duo'),
     wide: true,
     draw: () => el('div', {},
       points.length > 1 ? el('p', { class: 'note' }, t('{gain} dal {date}', { gain: gain(points.at(-1).level - points[0].level), date: format.date(points[0].date) })) : null,

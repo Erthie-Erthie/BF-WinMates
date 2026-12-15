@@ -4,7 +4,7 @@ import { donut } from '../charts.js';
 import { card, el, table } from '../dom.js';
 import * as format from '../format.js';
 import { t } from '../i18n.js';
-import { contributions, FREQUENT_MATCHES, players, squad, teams } from '../stats.js';
+import { contributions, FREQUENT_MATCHES, players, SQUAD_SIZE, squad, teams } from '../stats.js';
 import { comparison, tile } from '../tiles.js';
 
 const TOP_SQUADS = 8;
@@ -31,7 +31,8 @@ const together = (names) => (names.length > 1
 
 // mates: i teammates abituali; mine: le medie dell'utente con chiunque
 export function squads(me, mates, matches, mine) {
-  const slots = Math.max(...matches.map((match) => players(match).length)) - 1;    // 3 in Quad, 1 in Duo
+  // I posti oltre all'utente: 3 in Quad, 2 in Trio, 1 in Duo
+  const slots = (SQUAD_SIZE[matches[0]?.mode] ?? Math.max(...matches.map((match) => players(match).length))) - 1;
   const names = [...mates].sort((a, b) => b.matches - a.matches).map(({ name }) => name);
   const frequent = teams(me, matches, new Set(names))
     .filter((team) => team.matches >= FREQUENT_MATCHES).slice(0, TOP_SQUADS);
