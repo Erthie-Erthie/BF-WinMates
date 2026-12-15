@@ -9,7 +9,7 @@ from .capture import Capturer
 from .checks import find_issues
 from .columns import COLUMNS, EDITABLE, NAME_KEYS, parse_value
 from .duplicates import merge_duplicates
-from .importer import import_folder
+from .importer import folder_usage, import_folder
 from .names import rename
 
 WATCH_SECONDS = 5 * 60
@@ -57,6 +57,7 @@ class App:
             "config": settings,
             "job": self.updater.status,
             "capture": self.capturer.status,
+            "folder": folder_usage(self.config.screenshots_dir),
             "script_outdated": self.updater.script_outdated,
             "version": updates.status(),
         }
@@ -240,7 +241,7 @@ class Updater:
         self.status["text"] = "Ricerca di nuovi screenshot…"
         added = import_folder(
             self._config.screenshots_dir, self._storage, self._config.nickname, progress)
-        self.status["text"] = f"{added} nuove partite" if added else "Nessuna nuova partita"
+        self.status["text"] = {0: "Nessuna nuova partita", 1: "1 nuova partita"}.get(added, f"{added} nuove partite")
 
     def _merge_duplicates(self):
         merged = len(merge_duplicates(self._storage))

@@ -9,7 +9,21 @@ const FRIENDS_PAGE = 'https://erthie-erthie.github.io/Battlefield-Stats/';
 // Si salva solo l'ID, ma nella pagina si mostra sempre il link completo
 const sheetIdFrom = (text) => text.match(/\/d\/([\w-]+)/)?.[1] ?? text.trim();
 
-export function settings({ config, version, capture, refresh }) {
+// "1,4 GB": l'unità più grande in cui il numero resta almeno 1
+function size(bytes) {
+  const units = [['gigabyte', 1e9], ['megabyte', 1e6], ['kilobyte', 1e3]];
+  const [unit, factor] = units.find(([, value]) => bytes >= value) ?? units.at(-1);
+  return new Intl.NumberFormat(locale, { style: 'unit', unit, maximumFractionDigits: 1 }).format(bytes / factor);
+}
+
+function folderUsage(usage) {
+  if (!usage) return null;
+  return el('p', { class: 'note' }, usage.screenshots === 1
+    ? t('1 screenshot, {size} in tutto', { size: size(usage.bytes) })
+    : t('{n} screenshot, {size} in tutto', { n: usage.screenshots, size: size(usage.bytes) }));
+}
+
+export function settings({ config, version, capture, folder: usage, refresh }) {
   const input = (name, attributes = {}) => el('input', { name, value: config[name] ?? '', ...attributes });
   const folder = input('screenshots_dir');
   const message = el('span', { role: 'status', class: 'note' });
@@ -50,7 +64,7 @@ export function settings({ config, version, capture, refresh }) {
   return el('form', { class: 'stack', onsubmit: save },
     card(t('Screenshot'), t('Vengono lette anche le sottocartelle.'), screenshotGuide(config), el('div', { class: 'form' },
       el('label', {}, t('Cartella'), el('div', { class: 'row' }, folder,
-        el('button', { type: 'button', onclick: choose }, t('Sfoglia…')))),
+        el('button', { type: 'button', onclick: choose }, t('Sfoglia…'))), folderUsage(usage)),
       el('label', {}, t('Il tuo nickname nel gioco'), input('nickname')))),
     captureCard(config, capture, folder),
     card(t('Foglio Google'), null, backupNotice(config), sheetGuide(config), el('div', { class: 'form' },
@@ -60,7 +74,7 @@ export function settings({ config, version, capture, refresh }) {
       el('label', {}, t('Indirizzo dello script (finisce con /exec)'),
         input('sheet_script_url', { type: 'url', placeholder: 'https://script.google.com/macros/s/…/exec' }))),
       restoreFromSheet(config, refresh)),
-    card(t('Statistiche ufficiali'), t('Facoltative: servono a registrare le tue partite senza screenshot, di ogni modalità, e a confrontare gli screenshot con i totali del gioco. Il programma li legge ogni 5 minuti finché questa pagina resta aperta.'),
+    card(t('Statistiche ufficiali'), t('Ogni 5 minuti, finché questa pagina è aperta, il programma legge i totali del tuo account: registra le partite senza screenshot, di ogni modalità, e confronta gli screenshot con i numeri ufficiali.'),
       officialGuide(), el('div', { class: 'form' },
         el('label', {}, t('Nome del tuo account EA (EA ID)'), el('div', { class: 'row' }, eaId,
           el('button', { type: 'button', onclick: findUser }, t('Trova il numero')))),

@@ -14,6 +14,18 @@ IMAGE_TYPES = {".png", ".jpg", ".jpeg", ".bmp"}
 READER_VERSION = 4      # 2: multiplayer; 3: durata su sfondo chiaro; 4: schermata con le armi
 
 
+def folder_usage(folder):
+    """Quanti screenshot ci sono nella cartella, sottocartelle comprese, e quanto spazio occupa tutto."""
+    root = Path(folder) if folder else None
+    if root is None or not root.is_dir():
+        return None
+    files = [path for path in root.rglob("*") if path.is_file()]
+    return {
+        "screenshots": sum(path.suffix.lower() in IMAGE_TYPES for path in files),
+        "bytes": sum(path.stat().st_size for path in files),
+    }
+
+
 def import_folder(folder, storage, nickname="", on_progress=lambda done, total: None):
     """Legge solo i file nuovi o modificati. Restituisce quante partite ha aggiunto."""
     root = Path(folder)

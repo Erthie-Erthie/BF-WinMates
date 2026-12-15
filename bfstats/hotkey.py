@@ -12,6 +12,7 @@ KEYS = {
     **{chr(code): code for code in range(ord("A"), ord("Z") + 1)},
     **{str(digit): 0x30 + digit for digit in range(10)},
     **{f"Num{digit}": 0x60 + digit for digit in range(10)},
+    "NumMultiply": 0x6A, "NumAdd": 0x6B, "NumSubtract": 0x6D, "NumDecimal": 0x6E, "NumDivide": 0x6F,
     "PrintScreen": 0x2C, "Pause": 0x13, "ScrollLock": 0x91, "Insert": 0x2D, "Delete": 0x2E,
     "Home": 0x24, "End": 0x23, "PageUp": 0x21, "PageDown": 0x22,
 }

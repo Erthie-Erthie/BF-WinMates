@@ -12,9 +12,24 @@ const FOLDERS = [
   ['', t('Nessuna: tutto nella stessa cartella')],
 ];
 const CUSTOM = 'custom';
-// I nomi dei tasti come in bfstats/hotkey.py
-const SPECIAL_KEYS = ['PrintScreen', 'Pause', 'ScrollLock', 'Insert', 'Delete', 'Home', 'End', 'PageUp', 'PageDown'];
 const pad = (value) => String(value).padStart(2, '0');
+const range = (count, make) => Array.from({ length: count }, (_, i) => make(i));
+
+// I nomi salvati sono quelli di bfstats/hotkey.py; accanto, come si leggono sulla tastiera
+const MODIFIERS = [['Ctrl', 'Ctrl'], ['Alt', 'Alt'], ['Shift', t('Maiusc')], ['Win', 'Win']];
+const KEY_GROUPS = [
+  [t('Tasti funzione'), range(24, (i) => [`F${i + 1}`, `F${i + 1}`])],
+  [t('Tastierino numerico'), [...range(10, (i) => [`Num${i}`, `Num ${i}`]),
+    ['NumAdd', 'Num +'], ['NumSubtract', 'Num −'], ['NumMultiply', 'Num *'], ['NumDivide', 'Num /'], ['NumDecimal', 'Num .']]],
+  [t('Lettere'), range(26, (i) => [String.fromCharCode(65 + i), String.fromCharCode(65 + i)])],
+  [t('Numeri'), range(10, (i) => [String(i), String(i)])],
+  [t('Altri tasti'), [['PrintScreen', t('Stamp')], ['Pause', t('Pausa')], ['ScrollLock', t('Bloc Scorr')], ['Insert', t('Ins')],
+    ['Delete', t('Canc')], ['Home', t('Home')], ['End', t('Fine')], ['PageUp', t('Pag su')], ['PageDown', t('Pag giù')]]],
+];
+const LABELS = Object.fromEntries([...MODIFIERS, ...KEY_GROUPS.flatMap(([, keys]) => keys)]);
+
+// "Ctrl+Alt+NumAdd" -> "Ctrl + Alt + Num +"
+const hotkeyLabel = (value) => value.split('+').map((part) => LABELS[part] ?? part).join(' + ');
 
 export function captureCard(config, status, folderInput) {
   const enabled = el('input', { type: 'checkbox', name: 'capture_enabled', checked: Boolean(config.capture_enabled) });
@@ -29,19 +44,17 @@ export function captureCard(config, status, folderInput) {
   matchPreset();
   showExample();
 
-  return card(t('Screenshot con il tasto rapido'), t('Facoltativo: il programma fa lo screenshot al posto di ShareX, della Game Bar o di Steam, e lo controlla subito.'),
+  return card(t('Screenshot con il tasto rapido'), t('Cattura la schermata di fine partita, la salva nella cartella degli screenshot e la legge subito.'),
     el('div', { class: 'message info' },
-      el('strong', {}, t('Funzione in più: il programma fa lo screenshot quando premi il tasto rapido.')),
       el('ul', {},
-        el('li', {}, t('Lo salva nella cartella degli screenshot qui sopra e lo legge subito. Due note acute: tutto a posto. Una nota bassa: c’è qualcosa da controllare, per esempio la schermata con le armi (premi F e rifallo). Due note basse: non era la schermata di fine partita e non viene tenuto.')),
-        el('li', {}, t('Per qualche secondo compare anche un piccolo avviso in alto sullo schermo del gioco, con il risultato. Non toglie il controllo al gioco.')),
-        el('li', {}, t('Se i numeri stanno ancora salendo, riprova da solo per qualche secondo.')),
-        el('li', {}, t('Funziona finché la pagina del programma è aperta, anche in secondo piano. Chiudendo la pagina il programma si chiude, come sempre.')),
-        el('li', {}, t('Non tocca il gioco: cattura lo schermo come Discord, OBS o ShareX. Funziona anche a schermo intero.')))),
+        el('li', {}, t('Esito con un suono e un breve avviso sullo schermo del gioco: due note acute, letto correttamente; una nota bassa, da controllare (con la schermata delle armi premi F e rifallo); due note basse, non è la schermata di fine partita e il file viene eliminato.')),
+        el('li', {}, t('Se i numeri sono ancora in animazione, riprova da solo per qualche secondo.')),
+        el('li', {}, t('Cattura lo schermo come Discord, OBS o ShareX, senza intervenire sul gioco, anche a schermo intero.')),
+        el('li', {}, t('Il tasto è attivo finché la pagina del programma è aperta, anche in secondo piano.')))),
     el('div', { class: 'form' },
       el('label', { class: 'check' }, enabled, t('Fai gli screenshot con il programma')),
       statusLine(config, status),
-      el('label', {}, explained('span', t('Tasto rapido'), t('Clicca nella casella e premi la combinazione. Meglio una che il gioco non usa.')),
+      el('div', { class: 'field' }, explained('span', t('Tasto rapido'), t('Scegli una combinazione che il gioco non usa.')),
         hotkeyField(config.capture_hotkey ?? '')),
       el('label', {}, t('Sottocartelle'), el('div', { class: 'row' }, presets, folder)),
       el('label', {}, t('Nome del file'), name),
@@ -53,7 +66,7 @@ export function captureCard(config, status, folderInput) {
 function statusLine({ capture_enabled: enabled, capture_hotkey: key }, { active, error, last } = {}) {
   const lines = [];
   if (error) lines.push(`⚠ ${translated(error)}`);
-  else if (active) lines.push(t('✓ Attivo: nella schermata "Your squad" premi {key}.', { key }));
+  else if (active) lines.push(t('✓ Attivo: nella schermata "Your squad" premi {key}.', { key: hotkeyLabel(key) }));
   else if (enabled) lines.push(t('Si attiva quando premi "Salva e aggiorna".'));
   if (last) {
     const result = {
@@ -65,33 +78,28 @@ function statusLine({ capture_enabled: enabled, capture_hotkey: key }, { active,
   return lines.length ? el('div', { class: 'note', role: 'status' }, lines.map((line) => el('p', {}, line))) : null;
 }
 
-// La combinazione si registra premendola. Un tasto da solo si può premere per sbaglio mentre si gioca
+// La combinazione si sceglie con i pulsanti e l'elenco, non premendola: il browser intercetterebbe Alt, Win e le sue
+// scorciatoie. Un tasto da solo si può premere per sbaglio mentre si gioca
 function hotkeyField(value) {
-  const input = el('input', { name: 'capture_hotkey', value, readonly: true, placeholder: t('Premi la combinazione') });
+  const parts = value.split('+');
+  const input = el('input', { type: 'hidden', name: 'capture_hotkey', value });
+  const key = el('select', { 'aria-label': t('Tasto') }, KEY_GROUPS.map(([group, keys]) =>
+    el('optgroup', { label: group }, keys.map(([code, label]) => el('option', { value: code }, label)))));
+  key.value = parts.at(-1) in LABELS ? parts.at(-1) : 'F12';
+  const modifiers = MODIFIERS.map(([code, label]) => el('button', {
+    type: 'button', 'aria-pressed': String(parts.slice(0, -1).includes(code)),
+    onclick: ({ currentTarget }) => { currentTarget.setAttribute('aria-pressed', String(currentTarget.getAttribute('aria-pressed') !== 'true')); update(); },
+  }, label));
   const warning = el('p', { class: 'note warning', role: 'status' });
-  const check = () => {
-    warning.textContent = input.value && !input.value.includes('+')
-      ? t('⚠ Un tasto da solo si può premere per sbaglio mentre giochi: meglio una combinazione, per esempio Ctrl+F12.') : '';
+  const update = () => {
+    const chosen = MODIFIERS.filter((_, i) => modifiers[i].getAttribute('aria-pressed') === 'true').map(([code]) => code);
+    input.value = [...chosen, key.value].join('+');
+    warning.textContent = chosen.length ? ''
+      : t('⚠ Un tasto da solo si può premere per sbaglio mentre giochi: meglio una combinazione, per esempio Ctrl + F12.');
   };
-  const record = (event) => {
-    const key = keyName(event.code);
-    if (event.key === 'Tab' || (!key && event.type === 'keyup')) return;
-    event.preventDefault();
-    if (!key) return;       // finora solo Ctrl, Alt o Maiusc
-    input.value = [event.ctrlKey && 'Ctrl', event.altKey && 'Alt', event.shiftKey && 'Shift', event.metaKey && 'Win', key]
-      .filter(Boolean).join('+');
-    check();
-  };
-  input.addEventListener('keydown', record);
-  // Windows manda Stamp solo quando si rilascia
-  input.addEventListener('keyup', (event) => { if (event.code === 'PrintScreen') record(event); });
-  check();
-  return el('span', { class: 'hotkey' }, input, warning);
-}
-
-function keyName(code) {
-  if (/^F\d{1,2}$/.test(code) || SPECIAL_KEYS.includes(code)) return code;
-  return code.match(/^Key([A-Z])$/)?.[1] ?? code.match(/^Digit(\d)$/)?.[1] ?? code.replace(/^Numpad(\d)$/, 'Num$1').match(/^Num\d$/)?.[0] ?? null;
+  key.addEventListener('change', update);
+  update();
+  return el('div', { class: 'hotkey' }, el('div', { class: 'toggles' }, modifiers, el('span', {}, '+'), key), input, warning);
 }
 
 // Come capture.target_path, per mostrare un esempio con l'ora attuale

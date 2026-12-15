@@ -1,4 +1,5 @@
 """Nomi degli screenshot fatti dal programma e tasto rapido."""
+import re
 import tempfile
 import unittest
 from datetime import datetime
@@ -52,6 +53,14 @@ class Hotkeys(unittest.TestCase):
         self.assertEqual((0x2 | 0x4, 0x7B), hotkey.parse("Ctrl+Shift+F12"))
         self.assertEqual((0, 0x2C), hotkey.parse("PrintScreen"))
         self.assertEqual((0x1, ord("S")), hotkey.parse("Alt+S"))
+        self.assertEqual((0x1, 0x6B), hotkey.parse("Alt+NumAdd"))      # + del tastierino
+
+    def test_page_offers_only_known_keys(self):
+        """I tasti dell'elenco nella pagina devono essere fra quelli che il programma sa registrare."""
+        page = (Path(__file__).parent.parent / "docs/js/views/capture.js").read_text(encoding="utf-8")
+        named = set(re.findall(r"\['(\w+)', ", page)) - set(hotkey.MODIFIERS)
+        self.assertTrue({"NumAdd", "PrintScreen", "PageDown"} <= named)
+        self.assertEqual(set(), named - set(hotkey.KEYS))
 
     def test_invalid(self):
         for text in ("", "Ctrl+", "Ctrl+Shift", "Hyper+F1", "F25"):

@@ -344,7 +344,8 @@ details > .scroll { margin-top: 8px; }
 .message ul { margin: 6px 0 0; padding-left: 20px; }
 .message li + li { margin-top: 4px; }
 .hotkey { display: grid; gap: 4px; }
-.hotkey input { max-width: 260px; cursor: pointer; caret-color: transparent; }
+.form .field { display: grid; gap: 4px; font-size: 13px; color: var(--text-2); }
+.hotkey select { font-size: 14px; }
 .note.warning { color: var(--worse); margin: 0; }
 .note.warning:empty { display: none; }
 .note p { margin: 0; }

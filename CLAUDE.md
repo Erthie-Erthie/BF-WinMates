@@ -129,6 +129,8 @@ dall'utente).
   risponde con la prima del foglio e salta la riga nascosta delle chiavi.
 - **Spiegazioni delle schede**: in un tooltip sul titolo, con la "i" accanto, non in un testo sotto (chiesto dall'utente).
   Lo fa `heading` in `dom.js`. Sotto il titolo restano solo i dati, come date e numero di partite.
+  **Stile dei testi** (chiesto dall'utente il 15/12): descrivere cosa fa la funzione, in modo conciso e professionale,
+  non come è nata ("Funzione in più", "Facoltativo: …" sono da evitare).
 - **Crescita del livello** (Panoramica): `levels` in `stats.js`, prima partita del periodo e ultima di ogni giorno. Conta Quad
   e Duo insieme, unica eccezione alla separazione: il livello è del giocatore, non della modalità.
 - **Controlli**: l'icona della cartella apre Esplora file con lo screenshot selezionato (`App.show_file`, solo file già
@@ -281,7 +283,11 @@ dall'utente).
 
 - **Screenshot dal programma** (chiesti dall'utente il 15/12, facoltativi: spenti finché non si attivano nelle Impostazioni,
   sezione in `views/capture.js`). Tasto rapido con `RegisterHotKey` come ShareX (`hotkey.py`): Windows avvisa solo per quella
-  combinazione. Un tasto da solo è permesso ma con un avviso. Cattura dello schermo della finestra in primo piano
+  combinazione. Un tasto da solo è permesso ma con un avviso. La combinazione si **sceglie** con i pulsanti dei
+  modificatori e un elenco di tasti, non premendola: registrandola, Firefox apriva il menu con Alt e il browser
+  intercetta Win e le sue scorciatoie (segnalato dall'utente con Alt + il + del tastierino). Un test controlla che i
+  tasti dell'elenco siano fra quelli di `hotkey.KEYS`. Sotto la cartella le Impostazioni mostrano quanti screenshot
+  contiene e quanto pesa (`importer.folder_usage`, chiesto dall'utente). Cattura dello schermo della finestra in primo piano
   (`screen.py`): prima `ImageGrab` (GDI, come ShareX, che all'utente funziona), se l'immagine è nera Windows Graphics
   Capture con i pacchetti `winrt-...Capture.Interop` e `Direct3D11.Interop` (niente COM a mano). Entrambi provati sulla
   macchina virtuale, non con il gioco a schermo intero. Lo screenshot si legge subito (`capture.judge`): due note acute =
