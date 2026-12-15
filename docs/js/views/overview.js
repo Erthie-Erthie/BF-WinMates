@@ -29,7 +29,9 @@ export function overview({ matches, allMatches, others, filters, config }) {
     return {
       value: show(summary[field]),
       comparison: several
-        ? comparison(latest, summary[field], `${show(latest)} nell’ultimo giorno`, field === 'placement') : null,
+        ? comparison(latest, summary[field], {
+          show, text: `${show(latest)} nell’ultimo giorno`, lowerIsBetter: field === 'placement',
+        }) : null,
       trend: several ? days.map((day) => day[field]) : null,
       ...options,
     };

@@ -67,7 +67,7 @@ dove cancellerebbero il lavoro non pubblicato: non toglierlo. I dati (`data/`) d
 | `docs/` | Interfaccia (JS senza librerie). È in `docs` per poterla pubblicare con GitHub Pages |
 
 Interfaccia: `js/main.js` navigazione e filtri, `js/views/` una scheda per file (`ranking.js` e `team.js` sono
-parti di Teammates: la classifica e il confronto fra team), `js/dom.js` tabelle ordinabili, `js/charts.js` grafici, `js/tiles.js` riquadri, `js/hero.js` immagini.
+parti di Teammates: la classifica e la squadra), `js/dom.js` tabelle ordinabili, `js/charts.js` grafici, `js/tiles.js` riquadri, `js/hero.js` immagini.
 
 Le statistiche si calcolano solo in `docs/js/stats.js`, così valgono sia in locale sia
 nella pagina per gli amici (`?sheet=ID`, legge il CSV del foglio).
@@ -83,22 +83,25 @@ Tema chiaro/scuro: colori in `docs/style.css` con `light-dark()`, scelta in `doc
   - **Deve rispondere a una domanda sola**: quale teammate gioca meglio e con chi gioca meglio anche l'utente. Prima c'erano
     troppi numeri, che distraevano (detto dall'utente il 14/12). In alto (`views/ranking.js`) una voce per volta, a scelta fra
     kill, K/D, KDA e punteggio (in quest'ordine, chiesto il 15/12), con due soli numeri per teammate. Il miglior teammate dice
-    "Insieme avete vinto il x% delle partite, la sua media di kill è y e la tua è z" (testo dell'utente). Sotto la classifica,
-    sempre visibili, le torte "Kill medie" e "Assist medi" nelle partite dell'utente (chieste il 15/12): `contributions` in
-    `stats.js`, chi non c'era conta zero, così la somma è la media della squadra. Tutto il resto è in "Altre informazioni",
-    nascosto finché non lo si sceglie: non riportarlo in alto.
+    "Insieme avete vinto il x% delle partite, la sua media di kill è y e la tua è z" (testo dell'utente). Sotto, sempre
+    visibile, la squadra (vedi sotto). Il resto è in "Altre informazioni", nascosto finché non lo si sceglie: non riportarlo in alto.
   - Ordine (`rankTeammates`, scelta di Claude): somma delle posizioni nelle due classifiche, così servono entrambe le cose.
     Sommando i valori vinceva chi fa molte kill anche se l'utente con lui rende meno. I numeri mostrati sono quelli reali, le
     posizioni usano quelli pesati: media bayesiana `(media × partite + 10 × media generale) / (partite + 10)`. Media
     generale = quella dell'utente con chiunque, oppure quella di tutti i compagni. Il peso 10 (`PRIOR_MATCHES`) è di Claude.
   - "Vittorie insieme" mostra le percentuali **reali**; "Kill e morti" ha cinque voci a scelta (chiesto dall'utente).
     Il grafico "Migliore della squadra" è stato tolto: non interessava.
-  - I **team** si distinguono solo dai compagni abituali; gli altri diventano "+ altri". Niente elenco a discesa, perché le
-    formazioni crescono troppo: si premono i teammates (`teamSection` in `mates.js`), la tabella mostra solo i team con
-    loro e fa da selettore per i dettagli sotto.
-  - Il confronto fra team (`views/team.js`) era "troppo confusionario" (15/12, "Less is More"): ora ha solo vittorie, top 3 e
-    kill di squadra, con la media dell'utente con chiunque fissa in alto, ▲/▼ e i team con meno di 5 partite sbiaditi. Del team
-    scelto c'è solo la tabella "Chi fa cosa". Tolti riquadri, schede dei giocatori e otto grafici: non rimetterli.
+  - **Squadre** (`views/team.js`, rifatte il 15/12: prima erano "troppo confusionarie" e scomode da scegliere, "Less is
+    More"). Si scelgono le **persone**, non le combinazioni, che crescono troppo: "Tu +" i teammates abituali, al massimo 3
+    in Quad e 1 in Duo (in Duo un nome nuovo sostituisce il precedente). Una squadra = tutte le partite in cui c'erano tutti
+    quelli scelti, chiunque fosse negli altri posti (`squad` in `stats.js`). Per la squadra scelta: vittorie, top 3 e kill di
+    squadra rispetto alla media dell'utente con chiunque, poi le torte di kill e assist (`contributions`) e, chiusi, tutti i
+    numeri. Le torte stanno **solo** qui: su tutte le partite mescolavano quanto uno gioca con l'utente e quanto è forte, e
+    avevano più fette dei 4 giocatori di una partita (discusso con l'utente). Sotto, "Le squadre più giocate": i gruppi di
+    abituali che si sono trovati insieme, con almeno 5 partite, al massimo 8; cliccando una riga la si sceglie. Tolti riquadri,
+    schede dei giocatori e otto grafici: non rimetterli.
+- **Confronti ▲/▼** (`comparison` in `tiles.js`): si fanno sui valori come appaiono (`round` dei formati in `format.js`),
+  così 8% e 8% danno "=" e la differenza scritta torna con i numeri mostrati.
 - **K/D e KDA** = kill, oppure kill + assist, diviso le morti. Zero morti contano come una (12 kill e 0 morti = 12), ma a
   parità la partita con zero morti vale di più (deciso dall'utente).
 - **Soprannomi** (chiesti dall'utente, si scrivono in Controlli): tabella `aliases`, separata da `renames` perché cambiano

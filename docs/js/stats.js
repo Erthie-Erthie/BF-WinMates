@@ -215,25 +215,20 @@ export function frequentTeammates(name, matches, allMatches = matches) {
     .sort((a, b) => b.matches - a.matches);
 }
 
-// I team con cui "name" ha giocato, dal più frequente. Contano solo i compagni abituali ("regular",
-// un Set di nomi): chi ha riempito la squadra non distingue un team dall'altro.
+// Le partite di "name" in cui c'erano anche tutti gli "others", chiunque fosse al posto rimasto
+export function squad(name, matches, others) {
+  const games = gamesOf(name, matches)
+    .filter(({ match }) => others.every((other) => players(match).some((player) => player.name === other)));
+  return { others, games, ...summarize(games) };
+}
+
+// Le squadre con cui "name" ha giocato, dalla più frequente: ogni gruppo di compagni abituali ("regular", un Set
+// di nomi) che si è trovato insieme, con tutte le partite in cui c'era. Chi ha riempito la squadra non conta.
 export function teams(name, matches, regular) {
-  const allGames = gamesOf(name, matches);
-  const usualWinRate = summarize(allGames).winRate;
-  const groups = Map.groupBy(allGames, ({ match }) => players(match).map((player) => player.name)
-    .filter((other) => regular.has(other)).sort((a, b) => a.localeCompare(b)).join('\n'));
+  const groups = new Set(gamesOf(name, matches).map(({ match }) => players(match).map((player) => player.name)
+    .filter((other) => regular.has(other)).sort((a, b) => a.localeCompare(b)).join('\n')));
   groups.delete('');
-  return [...groups].map(([key, games]) => {
-    const others = key.split('\n');
-    return {
-      key,
-      others,
-      withFillers: games.some(({ match }) => players(match).length > others.length + 1),
-      games,
-      ...summarize(games),
-      weightedWinRate: weightedWinRate(games, usualWinRate),
-    };
-  }).sort((a, b) => b.matches - a.matches);
+  return [...groups].map((key) => squad(name, matches, key.split('\n'))).sort((a, b) => b.matches - a.matches);
 }
 
 // Quanto porta in media a partita ognuno di "names" nelle partite "games"; chi non c'era conta zero.

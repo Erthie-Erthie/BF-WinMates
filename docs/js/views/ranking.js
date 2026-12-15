@@ -55,7 +55,7 @@ function rankingTable(me, rows, usual, { label, field, show }) {
   // La stessa scala nelle due colonne, così le barre si possono confrontare
   const top = Math.max(...rows.flatMap(({ theirs, mine }) => [theirs, mine]).filter(Number.isFinite), mean || 0);
   const difference = (value, row) => (row.matches
-    ? comparison(value, mean, show(Math.abs(value - mean))) : el('small', {}, 'la tua media con chiunque'));
+    ? comparison(value, mean, { show }) : el('small', {}, 'la tua media con chiunque'));
   return card(`${label}: chi gioca meglio e con chi giochi meglio`,
     'Contano solo le partite giocate insieme. In alto chi va bene in entrambe le cose: si sommano le posizioni nelle '
       + `due classifiche, quindi un 2° e 2° batte un 1° e 5°. Chi ha poche partite viene avvicinato alla media: con ${PRIOR_MATCHES} `

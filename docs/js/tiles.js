@@ -38,11 +38,14 @@ export function tile({ icon: name, label, value, detail, rate, comparison, trend
     trend ? sparkline(trend) : null);
 }
 
-// "▲ testo", verde se "value" è migliore di "usual" e rosso se è peggiore
-export function comparison(value, usual, text, lowerIsBetter = false) {
-  const difference = value - usual;
+// "▲ testo", verde se "value" è migliore di "usual" e rosso se è peggiore. show: come si scrivono i valori
+// (da format.js); il confronto è fra i valori come appaiono, così 8% e 8% sono uguali. text: senza, la differenza.
+export function comparison(value, usual, { show, text, lowerIsBetter = false }) {
+  const [shown, shownUsual] = show.round ? [show.round(value), show.round(usual)] : [value, usual];
+  const difference = shown - shownUsual;
   if (!Number.isFinite(difference)) return null;
-  if (Math.abs(difference) < 1e-9) return el('div', { class: 'comparison' }, `= ${text}`);
+  if (Math.abs(difference) < 1e-9) return el('div', { class: 'comparison' }, text ? `= ${text}` : '=');
+  text ??= show(Math.abs(difference));
   const better = difference > 0 !== lowerIsBetter;
   return el('div', { class: `comparison ${better ? 'better' : 'worse'}` }, `${difference > 0 ? '▲' : '▼'} ${text}`);
 }

@@ -1,16 +1,20 @@
-const formatter = (decimals) => new Intl.NumberFormat('it-IT', {
-  minimumFractionDigits: decimals, maximumFractionDigits: decimals, useGrouping: 'always',
-});
-const integer = formatter(0);
-const oneDecimal = formatter(1);
-const twoDecimals = formatter(2);
-
 const orDash = (format) => (value) => (Number.isFinite(value) ? format(value) : '–');
 
-export const whole = orDash((value) => integer.format(value));
-export const decimal = orDash((value) => oneDecimal.format(value));
-export const ratio = orDash((value) => twoDecimals.format(value));
-export const percent = orDash((value) => `${integer.format(value * 100)}%`);
+// Un numero scritto con "decimals" decimali. round dà il valore come appare, per confrontare quello che si vede
+function number(decimals, scale = 1, suffix = '') {
+  const formatter = new Intl.NumberFormat('it-IT', {
+    minimumFractionDigits: decimals, maximumFractionDigits: decimals, useGrouping: 'always',
+  });
+  const show = orDash((value) => `${formatter.format(value * scale)}${suffix}`);
+  const step = scale * 10 ** decimals;
+  show.round = (value) => Math.round(value * step) / step;
+  return show;
+}
+
+export const whole = number(0);
+export const decimal = number(1);
+export const ratio = number(2);
+export const percent = number(0, 100, '%');
 export const place = orDash((value) => `${value}°`);
 
 // "2026-12-13" -> "13/12/2026"
