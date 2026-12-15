@@ -40,6 +40,20 @@ CREATE TABLE IF NOT EXISTS baseline (
     data TEXT NOT NULL          -- gli ultimi totali letti, di ogni modalità
 );
 CREATE TABLE IF NOT EXISTS snapshots (taken_at TEXT PRIMARY KEY, data TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS accounts (
+    name TEXT PRIMARY KEY,      -- nickname di un compagno
+    ea_id TEXT NOT NULL,        -- il nome del suo account EA, se l'utente l'ha scritto perché è diverso
+    user_id TEXT NOT NULL,      -- il suo numero EA: vuoto se non è stato trovato
+    checked_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS damage_baseline (
+    user_id TEXT PRIMARY KEY,
+    data TEXT NOT NULL          -- gli ultimi totali letti del giocatore (vedi damage.py)
+);
+CREATE TABLE IF NOT EXISTS damage_events (
+    id TEXT PRIMARY KEY,
+    data TEXT NOT NULL          -- i danni di una partita, in JSON (vedi damage.py)
+);
 """
 
 
@@ -180,6 +194,31 @@ class Storage:
 
     def save_baseline(self, baseline):
         self._execute("INSERT OR REPLACE INTO baseline VALUES (1, ?)", json.dumps(baseline))
+
+    # Danni dei singoli giocatori
+    def accounts(self):
+        """{nickname: {"ea_id", "user_id", "checked_at"}}"""
+        rows = self._query("SELECT name, ea_id, user_id, checked_at FROM accounts")
+        return {name: {"ea_id": ea_id, "user_id": user_id, "checked_at": checked_at}
+                for name, ea_id, user_id, checked_at in rows}
+
+    def save_account(self, name, ea_id, user_id, checked_at):
+        self._execute("INSERT OR REPLACE INTO accounts VALUES (?, ?, ?, ?)", name, ea_id, user_id, checked_at)
+
+    def damage_baseline(self, user_id):
+        rows = self._query("SELECT data FROM damage_baseline WHERE user_id = ?", user_id)
+        return json.loads(rows[0][0]) if rows else None
+
+    def save_damage_baseline(self, user_id, baseline):
+        self._execute("INSERT OR REPLACE INTO damage_baseline VALUES (?, ?)", user_id, json.dumps(baseline))
+
+    def damage_events(self):
+        rows = [json.loads(data) for data, in self._query("SELECT data FROM damage_events")]
+        return sorted(rows, key=lambda row: row["until"])
+
+    def save_damage_event(self, event):
+        self._execute("INSERT OR REPLACE INTO damage_events VALUES (?, ?)",
+                      event["id"], json.dumps(event, ensure_ascii=False))
 
 
 def _now():

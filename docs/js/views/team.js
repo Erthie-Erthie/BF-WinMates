@@ -114,9 +114,20 @@ function squadResult(me, current, mine) {
       { label: 'K/D', get: (row) => row.killDeath, show: format.ratio, best: 'max' },
       { label: 'KDA', get: (row) => row.kda, show: format.ratio, best: 'max' },
       { label: 'Punteggio', get: (row) => row.score, show: format.whole, best: 'max' },
-    ], people, { id: 'squadra-giocatori' })),
+      damageColumn,
+    ], people, { id: 'squadra-giocatori' }), damageNote(people)),
   ];
 }
+
+// I danni dei singoli giocatori si conoscono solo in alcune partite: vedi bfstats/damage.py
+export const damageColumn = {
+  label: 'Danni', get: (row) => row.damage, best: 'max',
+  show: (value, row) => (row.damageMatches ? [format.whole(value), el('small', { class: 'count' }, ` (${row.damageMatches})`)] : '–'),
+};
+export const damageNote = (rows) => el('p', { class: 'note' }, rows.some((row) => row.damageMatches)
+  ? 'Danni: media a partita, fra parentesi in quante partite sono noti. Arrivano dai totali ufficiali, solo per le '
+    + 'partite giocate con il programma aperto e solo per chi ha un profilo EA pubblico.'
+  : 'Danni: arriveranno dalle prossime partite giocate con il programma aperto, per chi ha un profilo EA pubblico.');
 
 function versusUsual(value, usual, show) {
   const side = show(value) === show(usual) ? 'uguale alla' : `${value > usual ? 'sopra' : 'sotto'} la`;

@@ -9,7 +9,7 @@ from pathlib import Path
 from unittest.mock import patch
 from urllib.error import HTTPError
 
-from bfstats import official, recorder, sheet_client, sheets
+from bfstats import damage, official, recorder, sheet_client, sheets
 from bfstats.app import App
 from bfstats.checks import find_issues
 from bfstats.columns import COLUMNS, parse_value
@@ -393,13 +393,92 @@ class OfficialTest(unittest.TestCase):
                 self.find_user(**arguments)
 
 
-def official_answer(**modes):
+def official_answer(user="42", **modes):
     """La risposta di gametools.network: official_answer(Conquest0={"matches": 3, "kills": 20})."""
-    names = {**recorder.COUNTS, **recorder.PLACINGS}
-    return {"playerStats": [{"categories": [{"catFields": [
+    names = {**recorder.COUNTS, **recorder.PLACINGS, "damage": "Dmg_Dealt_Total"}
+    return {"playerStats": [{"player": {"nucleusId": user, "platformId": 1}, "categories": [{"catFields": [
         {"name": names[field], "value": float(value),
          "fields": [{"name": "GameMode", "value": mode}, {"name": "Season", "value": "Season5"}]}
         for mode, counts in modes.items() for field, value in counts.items()]}]}]}
+
+
+class DamageTest(unittest.TestCase):
+    """I danni di ogni giocatore, dalla crescita dei suoi totali fra due letture."""
+
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.storage = Storage(Path(folder.name) / "test.db")
+        self.config = Config(nickname="Io", nucleus_id="42")
+
+    def read(self, time, **players):
+        """read("15:30", **{"42": quad, "7": quad}): una lettura dei totali Quad di più giocatori."""
+        answers = {user: official_answer(user, GraniteSquad0=counts) for user, counts in players.items()}
+        names = {"42": "Io", "7": "Amico"}
+        return damage.record(answers, {user: names[user] for user in players}, self.storage,
+                             datetime.fromisoformat(f"2026-01-02T{time}:00"))
+
+    def test_one_match_between_readings_gives_its_damage(self):
+        before = {"matches": 10, "damage": 20000, "kills": 30, "deaths": 10, "assists": 5}
+        self.assertEqual(self.read("15:00", **{"42": before, "7": before}), 0)     # la prima è il punto di partenza
+        mine = {**before, "matches": 11, "damage": 22500, "kills": 33, "assists": 6}
+        his = {**before, "matches": 11, "damage": 21200, "kills": 32, "assists": 6}
+        self.assertEqual(self.read("15:30", **{"42": mine, "7": his}), 2)
+        self.assertEqual(self.read("15:35", **{"42": mine, "7": his}), 0)
+        self.storage.save_match(make_match(mode="Quad", time="15:25"))
+        self.storage.save_match(make_match("p-2", mode="Quad", time="15:10", p1_kills=9, p1_deaths=5, p2_kills=9, p2_deaths=5))   # un'altra
+
+        self.assertEqual(damage.fill(self.storage), 1)
+        match = self.storage.match("p-1")
+        self.assertEqual((match["p1_damage"], match["p2_damage"]), (2500, 1200))
+        self.assertEqual(damage.fill(self.storage), 0)      # ogni partita una volta sola
+
+    def test_two_matches_between_readings_are_not_split(self):
+        before = {"matches": 10, "damage": 20000, "kills": 30, "deaths": 10, "assists": 5}
+        self.read("15:00", **{"42": before})
+        self.assertEqual(self.read("16:00", **{"42": {**before, "matches": 12, "damage": 25000}}), 0)
+
+    def test_teammates_accounts_are_looked_up_once(self):
+        for i in range(5):
+            self.storage.save_match(make_match(f"p-{i}"))
+        self.storage.save_match(make_match("p-9", p2_name="Raro"))
+        found = {"Amico": "7"}
+
+        def find(name):
+            if name not in found:
+                raise official.NoAccount(name)
+            return found[name]
+
+        with patch("bfstats.damage.find_user_id", side_effect=find) as lookup:
+            self.assertEqual(damage.players(self.config, self.storage), {"7": "Amico", "42": "Io"})
+            damage.players(self.config, self.storage)
+        lookup.assert_called_once_with("Amico")      # "Raro" ha solo una partita insieme
+
+    def test_a_missing_account_is_looked_up_again_after_a_while(self):
+        for i in range(5):
+            self.storage.save_match(make_match(f"p-{i}"))
+        with patch("bfstats.damage.find_user_id", side_effect=official.NoAccount("privato")) as lookup:
+            self.assertEqual(damage.players(self.config, self.storage, now=datetime(2026, 1, 2)), {"42": "Io"})
+            damage.players(self.config, self.storage, now=datetime(2026, 1, 5))
+            damage.players(self.config, self.storage, now=datetime(2026, 1, 10))
+        self.assertEqual(lookup.call_count, 2)
+        with patch("bfstats.damage.find_user_id", side_effect=official.OfficialError("rete")):
+            damage.players(self.config, self.storage, now=datetime(2026, 1, 20))
+        self.assertEqual(self.storage.accounts()["Amico"]["checked_at"][:10], "2026-01-10")
+
+    def test_an_account_with_another_name_can_be_written(self):
+        for i in range(5):
+            self.storage.save_match(make_match(f"p-{i}"))
+        with patch("bfstats.damage.find_user_id", side_effect=lambda ea_id: {"Amico_EA": "7"}[ea_id]) as lookup:
+            damage.find_account(self.storage, "Amico", "Amico_EA")
+            self.assertEqual(damage.players(self.config, self.storage), {"7": "Amico", "42": "Io"})
+        lookup.assert_called_once_with("Amico_EA")
+
+    def test_the_damage_reaches_the_sheet(self):
+        self.storage.save_match(make_match(p2_damage=1200))
+        sheet = FakeSheet()
+        sheets.synchronize(sheet, self.storage, "Io")
+        self.assertEqual(sheet.tables["Partite"]["p-1"]["p2_damage"], "1200")
 
 
 class RecorderTest(unittest.TestCase):

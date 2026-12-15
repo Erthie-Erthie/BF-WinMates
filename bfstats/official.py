@@ -38,6 +38,10 @@ class OfficialError(ValueError):
     pass
 
 
+class NoAccount(OfficialError):
+    """L'account non esiste o non mostra il numero: inutile riprovare subito."""
+
+
 def find_user_id(ea_id):
     """Il numero utente EA dal nome dell'account: è nei dati della sua pagina su ea.com."""
     ea_id = ea_id.strip()
@@ -49,20 +53,24 @@ def find_user_id(ea_id):
             page = response.read().decode("utf-8")
     except urllib.error.HTTPError as error:
         if error.code == 404:
-            raise OfficialError(f"Nessun giocatore di Battlefield 6 con account EA {ea_id}") from error
+            raise NoAccount(f"Nessun giocatore di Battlefield 6 con account EA {ea_id}") from error
         raise OfficialError(f"Il sito EA non risponde: {error}") from error
     except OSError as error:
         raise OfficialError(f"Il sito EA non risponde: {error}") from error
     found = re.search(r'"playerStatsSummary":\{[^{}]*?"userId":"(\d+)"', page)
+    if not found and '"MISSING_STATS"' in page:
+        raise NoAccount(f"L'account EA {ea_id} esiste ma non ha statistiche di Battlefield 6: "
+                        "potrebbe essere di un'altra persona, oppure il profilo è privato")
     if not found:
-        raise OfficialError("La pagina EA non mostra il numero: il profilo potrebbe essere privato")
+        raise NoAccount("La pagina EA non mostra il numero: il profilo potrebbe essere privato")
     return found[1]
 
 
-def update_snapshot(config, storage):
+def update_snapshot(config, storage, others=()):
     """Salva i totali attuali, al massimo una volta ogni pochi minuti.
 
-    Restituisce la risposta completa del servizio, oppure None se è troppo presto per chiederla.
+    others: numeri EA di altri giocatori, letti nella stessa richiesta.
+    Restituisce le risposte di tutti, {numero EA: risposta}, oppure None se è troppo presto per chiederle.
     """
     if not config.nucleus_id:
         return None
@@ -70,7 +78,8 @@ def update_snapshot(config, storage):
     now = datetime.now()
     if snapshots and now - datetime.fromisoformat(snapshots[-1]["taken_at"]) < MIN_INTERVAL:
         return None
-    answer = _fetch(config.nucleus_id)
+    answers = by_player(_fetch([config.nucleus_id, *others]))
+    answer = answers.get(str(config.nucleus_id), {})
     if not any(season_stats(answer)):
         raise OfficialError("Nessun dato ricevuto: controlla il numero utente EA nelle impostazioni")
     totals, taken_at = parse_totals(answer), now.isoformat(timespec="seconds")
@@ -79,13 +88,13 @@ def update_snapshot(config, storage):
         storage.delete_snapshot(last["taken_at"])       # niente di nuovo: basta l'ultima lettura
     if totals:
         storage.save_snapshot(taken_at, totals)
-    return answer
+    return answers
 
 
-def _fetch(nucleus_id):
+def _fetch(user_ids):
     try:
         # player_id è obbligatorio ma ignorato, e "pc" dà gli stessi dati di "steam"
-        body = [{"player_id": 0, "user_id": int(nucleus_id), "platform": "pc"}]
+        body = [{"player_id": 0, "user_id": int(user_id), "platform": "pc"} for user_id in user_ids]
         request = urllib.request.Request(
             URL, data=json.dumps(body).encode(), headers=COMPRESSED)
         with urllib.request.urlopen(request, timeout=TIMEOUT) as response:
@@ -93,6 +102,11 @@ def _fetch(nucleus_id):
         return json.loads(gzip.decompress(content) if content.startswith(b"\x1f\x8b") else content)
     except (OSError, ValueError) as error:
         raise OfficialError(f"Statistiche ufficiali non disponibili: {error}") from error
+
+
+def by_player(answer):
+    """{numero EA: risposta con i soli dati di quel giocatore}. I giocatori arrivano in un ordine qualsiasi."""
+    return {str(player["player"]["nucleusId"]): {"playerStats": [player]} for player in answer.get("playerStats", [])}
 
 
 def season_stats(answer):

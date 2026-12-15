@@ -4,7 +4,7 @@ import sys
 import threading
 
 from . import config as config_module
-from . import official, recorder, sheet_client, sheets, updates
+from . import damage, official, recorder, sheet_client, sheets, updates
 from .checks import find_issues
 from .columns import COLUMNS, EDITABLE, NAME_KEYS, parse_value
 from .duplicates import merge_duplicates
@@ -42,6 +42,7 @@ class App:
             "rejected": self.storage.rejected_files(),
             "renames": self.storage.renames(),
             "aliases": self.storage.aliases(),
+            "accounts": self.storage.accounts(),
             "official": {
                 "latest": snapshots[-1] if snapshots else None,
                 "comparison": official.compare(snapshots, matches),
@@ -96,6 +97,13 @@ class App:
             raise ValueError(f"{alias} è già il nome di un altro giocatore: scegline uno diverso")
         self.storage.save_alias(name, alias)
         self.updater.start(only_sheet=True)
+
+    def set_account(self, name, ea_id):
+        """Il nome dell'account EA di un compagno, se è diverso dal nickname; vuoto: il nickname."""
+        try:
+            damage.find_account(self.storage, name, ea_id.strip())
+        except official.OfficialError as error:
+            raise ValueError(str(error)) from error
 
     def _move_alias(self, old, new):
         aliases = self.storage.aliases()
@@ -235,6 +243,13 @@ class Updater:
             self.script_outdated = client.outdated
 
     def _official(self):
-        """Restituisce quante partite nuove ha registrato."""
-        answer = official.update_snapshot(self._config, self._storage)
-        return recorder.record(answer, self._config.nucleus_id, self._storage) if answer else 0
+        """Restituisce quante partite nuove o completate con i danni ha registrato."""
+        me = str(self._config.nucleus_id)
+        players = damage.players(self._config, self._storage) if me else {}
+        answers = official.update_snapshot(self._config, self._storage, sorted(set(players) - {me}))
+        added = 0
+        if answers:
+            added += recorder.record(answers[me], self._config.nucleus_id, self._storage)
+            damage.record(answers, players, self._storage)
+        # Anche senza una lettura nuova: lo screenshot di una partita può arrivare dopo i suoi danni
+        return added + damage.fill(self._storage)

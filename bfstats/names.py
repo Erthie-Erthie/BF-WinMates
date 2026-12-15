@@ -1,7 +1,7 @@
 """Nickname: rimedia alle lettere che l'OCR non può distinguere (I, l, 1, O, 0, _)."""
 from difflib import SequenceMatcher
 
-from .columns import MAX_PLAYERS, NAME_KEYS, PLAYER_FIELDS, player_key
+from .columns import ALL_PLAYER_FIELDS, MAX_PLAYERS, NAME_KEYS, player_key
 
 _LOOKALIKES = str.maketrans({"l": "1", "i": "1", "|": "1", "o": "0", "_": " "})
 MIN_SIMILARITY = 0.6
@@ -40,7 +40,7 @@ def _put_first(match, my_name):
     slot = next((s for s in range(2, MAX_PLAYERS + 1)
                  if my_name and match.get(player_key(s, "name")) == my_name), None)
     if slot and match.get(NAME_KEYS[0]) != my_name:
-        for field in PLAYER_FIELDS:
+        for field in ALL_PLAYER_FIELDS:
             mine, other = player_key(slot, field.key), player_key(1, field.key)
             match[mine], match[other] = match.get(other), match.get(mine)
 

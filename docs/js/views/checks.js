@@ -6,7 +6,7 @@ import { FREQUENT_MATCHES, frequentTeammates } from '../stats.js';
 import { icon } from '../tiles.js';
 import { editMatch } from './matches.js';
 
-export function checks({ allMatches, issues, rejected, renames, aliases, config, columns, refresh }) {
+export function checks({ allMatches, issues, rejected, renames, aliases, accounts = {}, config, columns, refresh }) {
   const wrong = allMatches.filter((match) => issues[match.id]).reverse();
   return el('div', { class: 'stack' },
     card('Partite da controllare',
@@ -26,6 +26,7 @@ export function checks({ allMatches, issues, rejected, renames, aliases, config,
           el('div', { class: 'grow' }, file, el('div', { class: 'note' }, error)), folderButton(file)))
         : el('p', {}, '✓ Nessuno.')),
     aliasCard({ config, allMatches, aliases, refresh }),
+    accountCard({ config, allMatches, accounts, refresh }),
     nicknameCard({ config, allMatches, renames, refresh }));
 }
 
@@ -77,6 +78,35 @@ function aliasCard({ config, allMatches, aliases, refresh }) {
   return card('Soprannomi dei teammates',
     'Il nome che vuoi vedere al posto del nickname, in tutte le statistiche e nella pagina per gli amici. '
       + 'Le partite salvate tengono il nickname del gioco. Per toglierlo, svuota la casella e salva.',
+    result, mates.length ? el('div', { class: 'grid aliases' }, mates.map(row))
+      : el('p', { class: 'note' }, `Compaiono i teammates con almeno ${FREQUENT_MATCHES} partite insieme.`));
+}
+
+// Servono per i danni dei teammates: il programma li cerca da solo con il nickname, qui si corregge chi non trova
+function accountCard({ config, allMatches, accounts, refresh }) {
+  const mates = frequentTeammates(config.nickname, allMatches);
+  const { result, run } = actionRunner('account', refresh);
+  const status = (account) => {
+    if (!account) return el('span', { class: 'note' }, 'Da cercare');
+    return account.user_id ? el('span', { class: 'ok' }, '✓ Trovato') : el('span', { class: 'badge' }, '⚠ Non trovato');
+  };
+  const row = ({ name }) => {
+    const account = accounts[name];
+    const input = el('input', {
+      value: account?.ea_id ?? '', placeholder: name, 'aria-label': `Account EA di ${name}`,
+    });
+    const find = async () => {
+      const eaId = input.value.trim();
+      await send('nickname/account', { name, ea_id: eaId });
+      return `✓ Trovato l’account EA ${eaId || name}: da ora si registrano anche i danni di ${name}.`;
+    };
+    return el('form', { class: 'nickname', onsubmit: (event) => { event.preventDefault(); run(find); } },
+      el('strong', {}, name), status(account), input, el('button', {}, 'Cerca'));
+  };
+  return card('Account EA dei teammates',
+    'Servono per i danni di ogni giocatore, che arrivano dai totali ufficiali del suo account. Il programma lo cerca '
+      + 'con il nickname; se non lo trova, scrivi il nome dell’account EA e premi Cerca. Il profilo deve essere pubblico. '
+      + 'I danni si registrano solo nelle partite giocate con il programma aperto.',
     result, mates.length ? el('div', { class: 'grid aliases' }, mates.map(row))
       : el('p', { class: 'note' }, `Compaiono i teammates con almeno ${FREQUENT_MATCHES} partite insieme.`));
 }

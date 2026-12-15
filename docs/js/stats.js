@@ -20,6 +20,7 @@ export function players(match) {
     assists: match[`p${slot}_assists`],
     highlight: match[`p${slot}_highlight`],
     highlightValue: match[`p${slot}_highlight_value`],
+    damage: match[`p${slot}_damage`],     // dai totali ufficiali: solo in alcune partite
   }));
 }
 
@@ -103,6 +104,8 @@ export function summarize(games) {
     deaths: mean('deaths'),
     assists: mean('assists'),
     score: mean('score'),
+    damage: mean('damage'),
+    damageMatches: games.filter(({ player }) => isNumber(player.damage)).length,
     killDeath: perDeath(sum(of('kills'))),
     kda: perDeath(sum(of('kills')) + sum(of('assists'))),
     bestKills: Math.max(...games.filter((game) => countOf(game) === 1).map(({ player }) => player.kills).filter(isNumber)),

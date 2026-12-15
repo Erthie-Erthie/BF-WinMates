@@ -58,7 +58,12 @@ export function overview({ matches, allMatches, others, filters, config }) {
         detail: `${format.decimal(summary.deaths)} morti a partita`,
       }),
       tile({ ...average('assists', format.decimal), icon: 'assists', label: 'Assist a partita' }),
-      tile({ ...average('score', format.whole), icon: 'score', label: 'Punteggio medio' })),
+      tile({ ...average('score', format.whole), icon: 'score', label: 'Punteggio medio' }),
+      // Si conoscono solo nelle partite giocate con il programma aperto: vedi bfstats/damage.py
+      summary.damageMatches ? tile({
+        value: format.whole(summary.damage), icon: 'damage', label: 'Danni a partita',
+        detail: `Noti in ${summary.damageMatches} ${summary.damageMatches === 1 ? 'partita' : 'partite'}`,
+      }) : null),
     el('section', {},
       heading('Migliori partite', `Le partite ${filters.mode} di ${filters.player} con più kill. A parità contano K/D, KDA e punteggio`, 'section'),
       el('div', { class: 'best-games' },

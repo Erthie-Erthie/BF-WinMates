@@ -41,10 +41,15 @@ PLAYER_FIELDS = [
     Column("highlight", "Specialità", "text"),
     Column("highlight_value", "Valore specialità", "number"),
 ]
+# Dati di ogni giocatore che non sono negli screenshot: vengono dai totali ufficiali (damage.py)
+OFFICIAL_PLAYER_FIELDS = [
+    Column("damage", "Danni", "number"),
+]
+ALL_PLAYER_FIELDS = PLAYER_FIELDS + OFFICIAL_PLAYER_FIELDS
 _MY_LABELS = {
     "name": "Il mio nickname", "level": "Il mio livello", "score": "Il mio punteggio",
     "kills": "Le mie kill", "deaths": "Le mie morti", "assists": "I miei assist",
-    "highlight": "La mia specialità", "highlight_value": "Valore della mia specialità",
+    "highlight": "La mia specialità", "highlight_value": "Valore della mia specialità", "damage": "I miei danni",
 }
 _MATCH_END = [
     Column("confirmed", "Confermata", "text"),
@@ -58,21 +63,18 @@ def player_key(slot, field):
     return f"p{slot}_{field}"
 
 
-def _player_columns(slot):
+def _player_columns(fields):
     return [
         Column(
             player_key(slot, field.key),
             _MY_LABELS[field.key] if slot == 1 else f"{field.label} compagno {slot - 1}",
             field.kind, short=field.label)
-        for field in PLAYER_FIELDS
+        for slot in range(1, MAX_PLAYERS + 1) for field in fields
     ]
 
 
-COLUMNS = (
-    _MATCH_START
-    + [column for slot in range(1, MAX_PLAYERS + 1) for column in _player_columns(slot)]
-    + _MATCH_END
-)
+# Le colonne nuove vanno sempre in fondo: il foglio scrive le celle per posizione
+COLUMNS = _MATCH_START + _player_columns(PLAYER_FIELDS) + _MATCH_END + _player_columns(OFFICIAL_PLAYER_FIELDS)
 # Dati della squadra che si leggono dallo screenshot
 MATCH_FIELDS = ["mode", "map", "duration", "placement", "squad_kills", "squad_damage"]
 BY_KEY = {column.key: column for column in COLUMNS}

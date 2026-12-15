@@ -59,6 +59,7 @@ dove cancellerebbero il lavoro non pubblicato: non toglierlo. I dati (`data/`) d
 | `bfstats/sheet_client.py` + `google/Code.gs` | Lettura e scrittura delle tabelle del foglio |
 | `bfstats/official.py` | Totali ufficiali da gametools.network |
 | `bfstats/recorder.py` | Partite senza screenshot, di ogni modalità, dalla crescita di quei totali |
+| `bfstats/damage.py` | Danni di ogni giocatore nelle singole partite, dalla crescita dei totali del suo account |
 | `bfstats/app.py`, `server.py` | Operazioni disponibili; server HTTP locale |
 | `bfstats/__main__.py`, `program.py` | Avvio: prima l'aggiornamento, poi il programma vero e proprio |
 | `bfstats/updates.py` | Installa la versione pubblicata su GitHub. Dipende solo da `config` |
@@ -194,6 +195,22 @@ Tema chiaro/scuro: colori in `docs/style.css` con `light-dark()`, scelta in `doc
     ha il numero di partite, quindi non si può registrare. Verificato con una risposta vera il 14/12/2026, ma con la lettura
     precedente simulata: non ancora visto durante una serata di gioco.
 
+- **Danni dei singoli giocatori** (chiesti dall'utente il 15/12, per lui e per i teammates): gli screenshot hanno solo i
+  danni di squadra e l'API solo totali per account (`Dmg_Dealt_Total`), nessuna partita singola (verificato su tutti i 23
+  indirizzi BF6 di gametools). `damage.py` legge nella stessa richiesta dei totali (`/bf6/multiple` accetta più `user_id`,
+  le risposte si dividono per `nucleusId`, che è una stringa) l'utente e i compagni con almeno 5 partite; se fra due letture
+  un giocatore ha fatto **una sola** partita Quad o Duo, la crescita è il danno di quella partita (`damage_events`). Poi
+  `fill` lo scrive in `p{slot}_damage` dello screenshot con stesso nome e modalità, orario nella finestra di `recorder`
+  e almeno 2 fra kill/morti/assist uguali. Solo partite future, giocate con il programma aperto.
+  - Il numero EA dei compagni si cerca dal nickname (`find_user_id`, tabella `accounts`, si riprova dopo 7 giorni se non
+    c'è). Il 15/12 sui dati della macchina virtuale si trovava 1 compagno su 3: uno non esiste su EA, l'altro è un account
+    senza statistiche BF6 (`MISSING_STATS`, probabilmente un'altra persona). Per questo in Controlli c'è "Account EA dei
+    teammates", dove si scrive il nome EA giusto. Gli account restano solo sul PC (non nel foglio).
+  - Colonne `p{slot}_damage` in **fondo** a `COLUMNS` (`OFFICIAL_PLAYER_FIELDS`): il foglio scrive per posizione. Non sono
+    fra i dati richiesti da `checks`. Nell'interfaccia: riquadro "Danni a partita" in Panoramica (solo se ce ne sono),
+    colonna Danni con il numero di partite note in "Tutti i numeri dei giocatori" e "Tutte le statistiche". Non sono fra le
+    voci della classifica: con pochi dati sarebbe inaffidabile.
+
 ## Stato (14/12/2026)
 
 Funzionano lettura, controlli, interfaccia, correzioni e confronto ufficiale.
@@ -207,3 +224,5 @@ Da fare:
 - [ ] La Quad delle 22:52 del 13/12 ha 21 kill di squadra, ma i giocatori ne sommano 46 (confermata a mano con
       il totale letto durante l'animazione): detto all'utente, può correggerla dalla scheda Partite.
 - [ ] Chiedere all'utente com'è andata la prima serata con la registrazione delle partite senza screenshot.
+- [ ] Danni dei giocatori: provati solo con letture simulate. Dopo una serata di gioco controllare che arrivino e che
+      corrispondano ai danni di squadra dello screenshot.

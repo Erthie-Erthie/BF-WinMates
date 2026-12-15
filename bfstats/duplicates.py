@@ -5,7 +5,7 @@ importati da un altro PC. Nickname, data e nome del file non contano: possono ca
 """
 from collections import Counter, defaultdict
 
-from .columns import MATCH_FIELDS, MAX_PLAYERS, NAME_KEYS, PLAYER_FIELDS, player_key
+from .columns import ALL_PLAYER_FIELDS, MATCH_FIELDS, MAX_PLAYERS, NAME_KEYS, player_key
 
 _FIELDS = ("duration", "placement", "squad_kills", "squad_damage")
 MIN_EQUAL = 4           # con meno valori in comune non si può esserne certi
@@ -68,7 +68,7 @@ def fill_missing(original, other):
     for key in NAME_KEYS:
         if original.get(key) in slots:
             pairs += [(key.removesuffix("name") + field.key, slots[original[key]] + field.key)
-                      for field in PLAYER_FIELDS]
+                      for field in ALL_PLAYER_FIELDS]
     for mine, theirs in pairs:
         if original.get(mine) is None:
             original[mine] = other.get(theirs)
