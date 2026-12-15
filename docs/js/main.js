@@ -41,7 +41,7 @@ const VIEWS = [
     hero: { image: 'assault', title: t('Partite'), text: t('Le partite importate e quelle registrate senza screenshot') },
   },
   {
-    // Ha la sua scelta della modalità: Quad, Trio e Duo non c'entrano
+    // Ha la sua scelta della modalità: Quad, Duo e Trio non c'entrano
     id: 'multiplayer', label: t('Multiplayer'), draw: multiplayer, filtered: true, multiplayer: true,
     hero: { image: 'advance', title: t('Multiplayer'), text: t('Breakthrough, Conquest, King of the Hill e le altre modalità') },
   },
@@ -209,7 +209,7 @@ function otherModesControl(onChange) {
   const control = el('label', { class: 'check' },
     el('input', { type: 'checkbox', checked: filters.otherModes, onchange: ({ target }) => onChange(target.checked) }),
     t('Conta anche le altre modalità'));
-  attachTooltip(control, null, [t('Aggiunge alle tue statistiche Conquest, Breakthrough, Solo e tutte le altre, ricavate dai totali ufficiali. Quad, Trio e Duo restano separate fra loro.')]);
+  attachTooltip(control, null, [t('Aggiunge alle tue statistiche Conquest, Breakthrough, Solo e tutte le altre, ricavate dai totali ufficiali. Quad, Duo e Trio restano separate fra loro.')]);
   return control;
 }
 

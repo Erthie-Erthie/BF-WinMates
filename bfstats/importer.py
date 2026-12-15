@@ -6,7 +6,7 @@ from pathlib import Path
 
 from .config import default_screenshots_dir
 from .duplicates import fill_missing, find_same
-from .names import NameBook
+from .names import NameBook, includes
 from .reading.reader import NotAMatchScreenshot, read_match
 
 IMAGE_TYPES = {".png", ".jpg", ".jpeg", ".bmp", ".webp"}
@@ -38,8 +38,9 @@ def import_folder(folder, storage, nickname="", on_progress=lambda done, total: 
     rejected = {entry["file"] for entry in storage.rejected_files()}
 
     def expected(path):
-        """Un file scartato si rilegge finché non è stato scartato dalla versione attuale del lettore."""
-        return _rejected_stamp(path) if str(path) in rejected else _stamp(path)
+        """Un file scartato si rilegge finché non è stato scartato dalla versione attuale del lettore, con il
+        nickname attuale (corretto il nickname nelle impostazioni, le partite in cui c'era tornano buone)."""
+        return _rejected_stamp(path, nickname) if str(path) in rejected else _stamp(path)
 
     new_files = [
         path for path in sorted(root.rglob("*"))
@@ -51,11 +52,11 @@ def import_folder(folder, storage, nickname="", on_progress=lambda done, total: 
     added = 0
     for done, path in enumerate(new_files):
         on_progress(done, len(new_files))
-        added += _import_file(path, storage, names, seen)
+        added += _import_file(path, storage, names, seen, nickname)
     return added
 
 
-def _import_file(path, storage, names, seen):
+def _import_file(path, storage, names, seen, nickname):
     stamp = _stamp(path)
     match_id = _content_id(path)
     if match_id in seen:        # stesso file spostato o copiato
@@ -63,10 +64,14 @@ def _import_file(path, storage, names, seen):
         return False
     try:
         match = read_match(path)
+        names.apply(match)
+        # Le statistiche sono di chi usa il programma: una partita giocata senza di lui non conta
+        if nickname and not includes(match, nickname):
+            raise NotAMatchScreenshot(f"Fra i giocatori non c'è {nickname}, il nickname delle impostazioni: "
+                                      "lo screenshot non viene usato")
     except (NotAMatchScreenshot, OSError) as error:
-        storage.save_file(str(path), _rejected_stamp(path), error=str(error))
+        storage.save_file(str(path), _rejected_stamp(path, nickname), error=str(error))
         return False
-    names.apply(match)
     original = find_same(match, storage.matches())
     if original:
         fill_missing(original, match)
@@ -104,8 +109,8 @@ def _stamp(path):
     return f"{info.st_size}-{int(info.st_mtime)}"
 
 
-def _rejected_stamp(path):
-    return f"{_stamp(path)} lettore {READER_VERSION}"
+def _rejected_stamp(path, nickname):
+    return f"{_stamp(path)} lettore {READER_VERSION} {nickname}"
 
 
 def _content_id(path):

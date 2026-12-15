@@ -64,11 +64,6 @@ class ChecksTest(unittest.TestCase):
         self.assertIn("fanno 5, il totale è 9", messages(make_match(squad_kills=9))["p-1"][0])
         self.assertIn("non Altro", messages(make_match(), my_name="Altro")["p-1"][0])
 
-    def test_a_teammate_can_send_a_match_played_without_me(self):
-        """Il primo giocatore è un compagno già noto: lo screenshot è suo, non è il mio nick letto male."""
-        without_me = make_match("p-2", p1_name="Amico", p2_name="Sconosciuto")
-        self.assertEqual(messages(make_match(), without_me), {})
-
     def test_quad_with_two_players_is_incomplete(self):
         """Se le kill dei presenti non fanno il totale di squadra, mancano davvero dei giocatori."""
         found = messages(make_match(mode="Quad", squad_kills=9))["p-1"]
@@ -192,6 +187,23 @@ class ImportTest(unittest.TestCase):
                 with patch("bfstats.importer.READER_VERSION", 99):
                     import_folder(shots, storage, "Io")
                 self.assertEqual(read.call_count, 4)
+
+    def test_a_match_without_me_is_not_used(self):
+        """Lo screenshot di una partita in cui l'utente non c'era resta fuori, in Controlli con il motivo. Se il
+        nickname nelle impostazioni era sbagliato, una volta corretto lo screenshot viene riletto e usato."""
+        with tempfile.TemporaryDirectory() as folder:
+            shots = Path(folder) / "screen"
+            shots.mkdir()
+            (shots / "1.png").write_bytes(b"amico")
+            storage = Storage(Path(folder) / "test.db")
+            with patch("bfstats.importer.read_match", side_effect=lambda path: make_match()):
+                self.assertEqual(import_folder(shots, storage, "Nessuno"), 0)
+                self.assertEqual(import_folder(shots, storage, "Nessuno"), 0)
+                [rejected] = storage.rejected_files()
+                self.assertIn("non c'è Nessuno", rejected["error"])
+                self.assertEqual(import_folder(shots, storage, "Amico"), 1)
+            self.assertEqual(storage.matches()[0]["p1_name"], "Amico")
+            self.assertEqual(storage.rejected_files(), [])
 
 
 class FakeSheet(sheet_client.SheetClient):
@@ -681,11 +693,13 @@ class RecorderTest(unittest.TestCase):
         self.assertTrue(all(recorder.mode_label(name) in MULTIPLAYER_MODES for name in ("Breakthrough0", "MP_KOTH0", "MP_TeamDM0")))
 
     def test_the_interface_knows_the_same_battle_royale_modes(self):
-        """Quad, Trio e Duo: schede dell'interfaccia, giocatori attesi, totali ufficiali e partite registrate."""
+        """Quad, Duo e Trio, in quest'ordine: schede dell'interfaccia, giocatori attesi, totali ufficiali e partite
+        registrate."""
         script = (Path(__file__).parent.parent / "docs/js/stats.js").read_text(encoding="utf-8")
         sizes = re.search(r"SQUAD_SIZE = \{(.*?)\}", script)[1]
-        self.assertEqual({mode: int(size) for mode, size in re.findall(r"(\w+): (\d+)", sizes)}, SQUAD_SIZE)
-        self.assertEqual(set(official.MODES.values()), set(SQUAD_SIZE))
+        self.assertEqual([(mode, int(size)) for mode, size in re.findall(r"(\w+): (\d+)", sizes)],
+                         list(SQUAD_SIZE.items()))
+        self.assertEqual(list(official.MODES.values()), list(SQUAD_SIZE))
         self.assertTrue(all(recorder.mode_label(name) == mode for name, mode in official.MODES.items()))
 
     def test_a_screenshot_is_taken_out_of_the_sum(self):

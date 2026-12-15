@@ -1,19 +1,18 @@
 """Controlli sulla completezza e la coerenza delle partite lette."""
 from .columns import (
-    BATTLE_ROYALE_FIELDS, BY_KEY, CONFIRMED, MAX_PLAYERS, MULTIPLAYER_FIELDS, PLAYER_FIELDS, SQUAD_SIZE, is_multiplayer,
-    player_key, slots_used)
+    BATTLE_ROYALE_FIELDS, BY_KEY, CONFIRMED, MULTIPLAYER_FIELDS, PLAYER_FIELDS, SQUAD_SIZE, is_multiplayer, player_key,
+    slots_used)
 
 
 def find_issues(matches, my_name=""):
     """Problemi per partita: {id: [{"field": chiave, "message": testo}]}."""
     result = {}
-    teammates = {match.get(player_key(slot, "name")) for match in matches for slot in range(2, MAX_PLAYERS + 1)}
     for match in matches:
         if match.get("confirmed") == CONFIRMED:
             continue
         issues = [
             *_missing_values(match), *_unknown_mode(match),
-            *_wrong_kill_total(match), *_not_me(match, my_name, teammates),
+            *_wrong_kill_total(match), *_not_me(match, my_name),
         ]
         if issues:
             result[match["id"]] = issues
@@ -92,9 +91,8 @@ def _wrong_kill_total(match):
         yield _issue("squad_kills", f"Le kill dei giocatori fanno {sum(kills)}, il totale è {total}")
 
 
-def _not_me(match, my_name, teammates):
-    """Il proprio nick letto male. Un compagno già visto al primo posto invece è normale: la partita è sua,
-    giocata senza l'utente, e lo screenshot lo ha fatto lui."""
+def _not_me(match, my_name):
+    """Il proprio nick letto male, o una partita importata prima che si scartassero quelle senza l'utente."""
     name = match.get(player_key(1, "name"))
-    if my_name and name and name != my_name and name not in teammates:
+    if my_name and name and name != my_name:
         yield _issue(player_key(1, "name"), f"Il primo giocatore è {name}, non {my_name}")

@@ -167,7 +167,7 @@ function levelChart(points) {
   return {
     key: 'livello',
     title: t('Crescita del livello'),
-    note: t('Il livello alla prima partita del periodo e alla fine di ogni giorno di gioco, contando Quad, Trio e Duo'),
+    note: t('Il livello alla prima partita del periodo e alla fine di ogni giorno di gioco, contando Quad, Duo e Trio'),
     wide: true,
     draw: () => el('div', {},
       points.length > 1 ? el('p', { class: 'note' }, t('{gain} dal {date}', { gain: gain(points.at(-1).level - points[0].level), date: format.date(points[0].date) })) : null,

@@ -31,7 +31,7 @@ const together = (names) => (names.length > 1
 
 // mates: i teammates abituali; mine: le medie dell'utente con chiunque
 export function squads(me, mates, matches, mine) {
-  // I posti oltre all'utente: 3 in Quad, 2 in Trio, 1 in Duo
+  // I posti oltre all'utente: 3 in Quad, 1 in Duo, 2 in Trio
   const slots = (SQUAD_SIZE[matches[0]?.mode] ?? Math.max(...matches.map((match) => players(match).length))) - 1;
   const names = [...mates].sort((a, b) => b.matches - a.matches).map(({ name }) => name);
   const frequent = teams(me, matches, new Set(names))

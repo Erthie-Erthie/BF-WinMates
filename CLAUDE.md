@@ -8,8 +8,11 @@ altri file pubblicati) ID, token, link del foglio o nickname dei compagni. Stann
 ## Cosa vuole l'utente
 
 - Programma **leggero e gratuito**: niente librerie pesanti, niente servizi a pagamento.
-- Screenshot REDSEC e multiplayer letti da una cartella a scelta, 21:9 e 16:9. Quad, Trio e Duo sempre separati
-  (Trio chiesta il 15/12, con il suo pulsante come le altre due); il multiplayer ha la sua scheda.
+- Screenshot REDSEC e multiplayer letti da una cartella a scelta, 21:9 e 16:9. Quad, Duo e Trio sempre separati
+  (Trio chiesta il 15/12, con il suo pulsante; sempre **dopo** Quad e Duo, perché è arrivata molto dopo nel gioco);
+  il multiplayer ha la sua scheda.
+- Uno screenshot in cui non c'è il nickname delle Impostazioni non si usa (chiesto il 15/12, vale per chiunque usi il
+  programma): vedi "Partite senza l'utente" sotto.
 - Un solo foglio Google, una riga per partita, con i giocatori e le loro statistiche nelle colonne.
 - Correzioni soprattutto nell'interfaccia, a volte nel foglio.
 - Avvio da un'icona: niente `.bat` da usare ogni volta né terminale aperto.
@@ -168,11 +171,16 @@ dall'utente).
 - **Trio** (15/12): lo screenshot visto è "RAPID ROYALE TRIO", 16:9 2560×1440, gioco in italiano, 3 schede centrate:
   il lettore lo leggeva già, mancava solo la modalità. Le battle royale stanno in `SQUAD_SIZE` (`columns.py`) e
   `SQUAD_SIZE` in `stats.js` (un test controlla che coincidano anche con `official.MODES`, `GraniteRapidTrio0` = Trio);
-  pulsanti, Dati ufficiali, finestra di correzione e squadre li ricavano da lì. Il titolo si riconosce a parole intere,
-  anche al plurale (`_battle_royale`: in inglese è "BATTLE ROYALE QUADS", e "SQUAD DEATHMATCH" contiene QUAD).
-  Quella Trio era di un compagno, giocata senza l'utente: un compagno già noto al primo posto non è un avviso in
-  Controlli (`checks._not_me`). Nei nick la Q vale O (`names._LOOKALIKES`: l'OCR perde la coda della Q).
-  "Grenades thrown" è il nome inglese supposto di "Granate lanciate".
+  pulsanti, Dati ufficiali, finestra di correzione e squadre li ricavano da lì, nello stesso ordine (anche questo
+  controllato dal test). Il titolo si riconosce a parole intere, anche al plurale (`_battle_royale`: in inglese è
+  "BATTLE ROYALE QUADS", e "SQUAD DEATHMATCH" contiene QUAD). Nei nick la Q vale O (`names._LOOKALIKES`: l'OCR perde
+  la coda della Q). "Grenades thrown" è il nome inglese supposto di "Granate lanciate".
+- **Partite senza l'utente** (quella Trio era di un compagno, giocata senza l'utente): l'importazione la scarta
+  (`importer._import_file`) se nessun nick somiglia a quello delle Impostazioni (`names.includes`, stessa soglia di
+  `NameBook`), e il file compare in Controlli → "File non usati" con il motivo. Un nick solo un po' storpiato entra e
+  resta l'avviso "Il primo giocatore è …" (`checks._not_me`), da correggere. Il nickname fa parte dello stamp dei file
+  scartati: cambiandolo nelle Impostazioni vengono riletti. Le partite senza l'utente importate prima del 15/12 non si
+  tolgono da sole: restano con l'avviso di `_not_me`.
 - La somma delle kill dei giocatori è sempre uguale alle kill di squadra: è il controllo principale.
   Serve anche per le squadre incomplete (un compagno crashato, visto il 15/12: 3 schede in una Quad): se i presenti
   fanno già il totale, i posti vuoti non sono un errore (`checks._squad_complete`).

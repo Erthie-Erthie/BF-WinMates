@@ -6,7 +6,7 @@ aggiungere qui la colonna (e leggerla in reading/reader.py).
 """
 from dataclasses import dataclass
 
-SQUAD_SIZE = {"Quad": 4, "Trio": 3, "Duo": 2}      # le battle royale con lo screenshot, come in stats.js
+SQUAD_SIZE = {"Quad": 4, "Duo": 2, "Trio": 3}      # le battle royale con lo screenshot, come in stats.js
 MAX_PLAYERS = 4
 CONFIRMED = "Sì"
 # Le modalità multiplayer, scritte come in recorder.mode_label: così screenshot e totali ufficiali si uniscono

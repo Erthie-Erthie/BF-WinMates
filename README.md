@@ -1,10 +1,10 @@
 # Battlefield Stats
 
-Legge gli screenshot di fine partita di Battlefield REDSEC (Quad, Trio e Duo), salva i
+Legge gli screenshot di fine partita di Battlefield REDSEC (Quad, Duo e Trio), salva i
 dati in un foglio Google e mostra le statistiche in una pagina web locale.
 
 - Legge gli screenshot 21:9 e 16:9 sul tuo PC, senza servizi a pagamento
-- Separa Quad, Trio e Duo
+- Separa Quad, Duo e Trio
 - Confronta i compagni: chi gioca meglio e con chi giochi meglio anche tu. A richiesta, vittorie insieme e team
 - Segnala dati mancanti e totali che non tornano
 - Non conta mai due volte la stessa partita: le copie vengono riconosciute e unite
@@ -76,8 +76,8 @@ punteggio. Compagni, mappa e posizione esatta si conoscono solo dagli screenshot
 
 - Lascia aperta la pagina mentre giochi, anche in secondo piano. Le partite finite fra due letture restano
   sommate in una riga sola.
-- Le Quad, le Trio e le Duo contano sempre nelle tue statistiche. La spunta **Conta anche le altre modalità**, in
-  Panoramica e Partite, aggiunge Conquest, Breakthrough, Solo, Trio e tutte le altre.
+- Le Quad, le Duo e le Trio contano sempre nelle tue statistiche. La spunta **Conta anche le altre modalità**, in
+  Panoramica e Partite, aggiunge Conquest, Breakthrough, Solo e tutte le altre.
 - Se importi lo screenshot di una partita già registrata, vale lo screenshot.
 - Le partite Portal non si possono registrare: il servizio non dice quante ne sono state giocate.
 

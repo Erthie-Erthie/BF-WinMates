@@ -21,7 +21,7 @@ export function checks({ allMatches, issues, rejected, renames, aliases, account
           folderButton(match.id),
           el('button', { onclick: () => editMatch(match, { issues, columns, refresh }) }, t('Controlla'))))
         : el('p', {}, t('✓ Tutte le partite sono complete.'))),
-    card(t('File non riconosciuti'), t('Immagini nella cartella che non sembrano la schermata "Your squad".'),
+    card(t('File non usati'), t('Immagini nella cartella che non vengono usate: non sembrano la schermata "Your squad", oppure sono di partite in cui non c’eri.'),
       rejected.length
         ? rejected.map(({ file, error }) => el('div', { class: 'issue' },
           el('div', { class: 'grow' }, file, el('div', { class: 'note' }, translated(error))), folderButton(file)))

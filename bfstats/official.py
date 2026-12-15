@@ -20,7 +20,7 @@ COMPRESSED = {**HEADERS, "Accept-Encoding": "gzip"}     # 0,3 MB invece di 5
 TIMEOUT = 60
 MIN_INTERVAL = timedelta(minutes=4)
 
-MODES = {"GraniteSquad0": "Quad", "GraniteRapidTrio0": "Trio", "GraniteDuo0": "Duo"}     # quelle con lo screenshot
+MODES = {"GraniteSquad0": "Quad", "GraniteDuo0": "Duo", "GraniteRapidTrio0": "Trio"}     # quelle con lo screenshot
 # Qui la fonte conta meno partite del vero (es. più top 3 che partite giocate)
 UNRELIABLE_SEASONS = {"Season1", "Season2"}
 FIELDS = {

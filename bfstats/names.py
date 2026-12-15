@@ -36,6 +36,11 @@ class NameBook:
         _put_first(match, self._my_name)
 
 
+def includes(match, my_name):
+    """L'utente è fra i giocatori, anche con il nick letto un po' male (poi lo si corregge in Controlli)."""
+    return any(_similarity(match[key], my_name) >= MIN_SIMILARITY for key in NAME_KEYS if match.get(key))
+
+
 def _put_first(match, my_name):
     """Negli screenshot fatti dai compagni il giocatore 1 è un altro: li scambia."""
     slot = next((s for s in range(2, MAX_PLAYERS + 1)
