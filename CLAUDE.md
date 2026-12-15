@@ -226,6 +226,9 @@ Tema chiaro/scuro: colori in `docs/style.css` con `light-dark()`, scelta in `doc
     modalità" dai totali ufficiali di tutte le stagioni (`recorder.mode_totals`, dalla `baseline`; solo nel programma, non
     nella pagina per gli amici), "Le tue specialità" della modalità scelta, elenco delle partite. Niente teammates: in
     multiplayer la squadra è quasi sempre casuale.
+  - In "Le tue modalità" l'utente può **nascondere** le modalità che non gli interessano (chiesto il 15/12): pulsanti
+    come quelli dei grafici, scelta salvata nel browser (`hidden-modes`). Spariscono anche dalla scelta in alto; la riga
+    "Tutte" e i numeri di "Tutte" le contano comunque.
   - **Specialità separate** (chiesto dall'utente): la scheda Specialità conta solo le battle royale (Quad o Duo, come nel
     filtro) e lo dice; quelle del multiplayer stanno solo nella scheda Multiplayer.
   - Uno screenshot multiplayer ora sostituisce la sua partita registrata (`_subtract_screenshots` vale per ogni modalità),

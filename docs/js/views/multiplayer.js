@@ -13,6 +13,10 @@ import { COLUMNS as HIGHLIGHT_COLUMNS } from './specialties.js';
 const ALL = 'Tutte';
 let chosen = ALL;       // resta la stessa quando la pagina si ridisegna
 
+// Le modalità che l'utente non vuole vedere: la scelta resta salvata nel browser
+const HIDDEN_KEY = 'hidden-modes';
+const hidden = new Set(JSON.parse(localStorage.getItem(HIDDEN_KEY) ?? '[]'));
+
 export function multiplayer(context) {
   const { allMatches, others = [], filters, config, official } = context;
   const me = config.nickname;
@@ -31,18 +35,24 @@ export function multiplayer(context) {
 
   const root = el('div', { class: 'stack' });
   const choose = (mode) => { chosen = mode; draw(); };
+  const toggle = (mode) => {
+    if (!hidden.delete(mode)) hidden.add(mode);
+    localStorage.setItem(HIDDEN_KEY, JSON.stringify([...hidden]));
+    draw();
+  };
   function draw() {
-    if (chosen !== ALL && !modes.includes(chosen)) chosen = ALL;
+    const shown = modes.filter((mode) => !hidden.has(mode));
+    if (chosen !== ALL && !shown.includes(chosen)) chosen = ALL;
     const inMode = (list) => (chosen === ALL ? list : list.filter(({ mode }) => mode === chosen));
     const games = [...gamesOf(me, inMode(screenshots)), ...officialGames(inMode(records), me)];
     const usual = officialSummary(chosen === ALL ? Object.values(allTotals) : [allTotals[chosen]].filter(Boolean));
     root.replaceChildren(
       el('div', { class: 'segmented compact', role: 'group', 'aria-label': 'Modalità' },
-        [ALL, ...modes].map((mode) => el('button', {
+        [ALL, ...shown].map((mode) => el('button', {
           type: 'button', 'aria-pressed': String(mode === chosen), onclick: () => choose(mode),
         }, mode))),
       results(summarize(games), usual),
-      Object.keys(lifetime).length ? modeTable(lifetime, allTotals, choose) : null,
+      Object.keys(lifetime).length ? modeTable(lifetime, allTotals, choose, toggle) : null,
       specialtyTable(games),
       matchList({
         ...context, matches: inMode(screenshots), others: inMode(records),
@@ -105,14 +115,21 @@ function specialtyTable(games) {
   table(HIGHLIGHT_COLUMNS, rows, { id: 'specialita-multiplayer' }));
 }
 
-// lifetime: le modalità da mostrare; allTotals: tutte, per la riga "Tutte"
-function modeTable(lifetime, allTotals, choose) {
-  const rows = Object.entries(lifetime).map(([mode, totals]) => ({ mode, ...officialSummary([totals]) }))
+// lifetime: le modalità con abbastanza partite; allTotals: tutte, per la riga "Tutte"; toggle: mostra o nasconde
+function modeTable(lifetime, allTotals, choose, toggle) {
+  const all = Object.entries(lifetime).map(([mode, totals]) => ({ mode, ...officialSummary([totals]) }))
     .sort((a, b) => b.matches - a.matches);
+  const rows = all.filter(({ mode }) => !hidden.has(mode));
   const selected = rows.find(({ mode }) => mode === chosen);
   return card('Le tue modalità', 'Dai totali ufficiali del tuo account, da quando giochi: tutte le partite, anche quelle '
     + `senza screenshot. Kill, morti e punteggio sono medie a partita. Compaiono le modalità con almeno ${FREQUENT_MATCHES} `
-    + 'partite, ma la riga "Tutte" le comprende tutte. Clicca una riga per vedere quella modalità.',
+    + 'partite. Con i pulsanti sopra la tabella nascondi quelle che non ti interessano: spariscono anche dalla scelta in '
+    + 'alto, ma la riga "Tutte" le comprende sempre tutte. Clicca una riga per vedere quella modalità.',
+  el('div', { class: 'toggles', role: 'group', 'aria-label': 'Modalità da mostrare' },
+    el('span', {}, 'Mostra'),
+    all.map(({ mode }) => el('button', {
+      type: 'button', 'aria-pressed': String(!hidden.has(mode)), onclick: () => toggle(mode),
+    }, mode))),
   table([
     { label: 'Modalità', text: true, get: (row) => row.mode },
     { label: 'Partite', get: (row) => row.matches, show: format.whole },

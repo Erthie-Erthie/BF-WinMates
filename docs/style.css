@@ -198,6 +198,7 @@ h2.explained { width: fit-content; }
 .toggles button[aria-pressed="true"] { color: var(--text); border-color: var(--brand); background: color-mix(in srgb, var(--brand) 14%, var(--surface)); }
 .toggles button[aria-pressed="true"]::before { content: "✓ "; }
 .toggles button:disabled::before { content: ""; }
+.card > .toggles { margin-bottom: 12px; }
 .chart { width: 100%; display: block; overflow: visible; }
 .chart text { fill: var(--text-2); font-size: 12px; font-variant-numeric: tabular-nums; }
 .chart text.inside { fill: #ffffff; font-weight: 600; }
