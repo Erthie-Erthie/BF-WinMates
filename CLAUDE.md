@@ -54,6 +54,7 @@ dove cancellerebbero il lavoro non pubblicato: non toglierlo. I dati (`data/`) d
 | `bfstats/importer.py` | Cartella → nuove partite |
 | `bfstats/capture.py` | Screenshot dal programma: nome e sottocartella, controllo immediato, suono |
 | `bfstats/hotkey.py`, `screen.py` | Tasto rapido di Windows; cattura dello schermo del gioco |
+| `bfstats/toast.py` | Avviso di qualche secondo sullo schermo del gioco (finestra Win32 che non prende il focus) |
 | `bfstats/checks.py` | Dati mancanti, totali errati |
 | `bfstats/duplicates.py` | Riconosce la stessa partita dai dati, non dal file |
 | `bfstats/storage.py` | SQLite in `data/bfstats.db` |
@@ -285,7 +286,12 @@ dall'utente).
   Capture con i pacchetti `winrt-...Capture.Interop` e `Direct3D11.Interop` (niente COM a mano). Entrambi provati sulla
   macchina virtuale, non con il gioco a schermo intero. Lo screenshot si legge subito (`capture.judge`): due note acute =
   a posto, una bassa = da controllare (si tiene), due basse = non è la schermata di fine partita (si cancella). Se mancano
-  i totali di squadra (animazione) riprova fino a 3 volte. Poi parte l'importazione normale. Con la funzione attiva il
+  i totali di squadra (animazione) riprova fino a 3 volte. Poi parte l'importazione normale. Insieme al suono compare
+  per 3,5 secondi un avviso in alto (`toast.py`, chiesto dall'utente): finestra sempre in primo piano, trasparente ai
+  clic e che non diventa mai attiva (provato sopra una finestra a schermo intero: il focus resta lì), disegnata con
+  Pillow. Testi in `capture.MESSAGES`, nella lingua della pagina, che la pagina comunica al programma (`config.language`,
+  `/api/language`). Prima di ogni cattura l'avviso precedente si chiude, per non finire nello screenshot. I font di
+  Windows non hanno ✓ in grassetto: niente simboli nei titoli. Con la funzione attiva il
   programma non si chiude senza pagina (`program._stop_when_needed`). Nomi con `{year} {month} {day} {week} {hour}
   {minute} {second} {number}` (`{week}` = settimana ISO con il suo anno, `{number}` = screenshot già nella cartella + 1);
   predefiniti: sottocartella settimanale, nome come quello di ShareX dell'utente, che `importer.played_at` sa leggere.

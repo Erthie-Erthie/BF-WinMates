@@ -2,7 +2,7 @@
 import { keepProgramOpen, loadState, readOnly, send } from './data.js';
 import { attachTooltip, el } from './dom.js';
 import { hero } from './hero.js';
-import { t, translated } from './i18n.js';
+import { language, t, translated } from './i18n.js';
 import { languagePicker, themeButton } from './preferences.js';
 import { filterMatches, filterOthers, isMultiplayer, playerNames, withAliases } from './stats.js';
 import { checks } from './views/checks.js';
@@ -73,6 +73,8 @@ async function refresh() {
   }
   draw();
   if (state.job?.running) pollJob();
+  // Gli avvisi sullo schermo del gioco li scrive il programma: gli serve la lingua scelta qui
+  if (!readOnly && state.config.language !== language) send('language', { language }).catch(() => {});
 }
 
 // Durante un aggiornamento cambia solo la riga di stato; alla fine si ridisegna.

@@ -286,6 +286,7 @@ export default {
   "Partite senza screenshot": "Partidas sin captura",
   "Per correggere chi ha giocato con te meno spesso, apri la partita dalla scheda Partite.": "Para corregir a quien ha jugado contigo con menos frecuencia, abre la partida desde la pestaña Partidas.",
   "Per giocatore": "Por jugador",
+  "Per qualche secondo compare anche un piccolo avviso in alto sullo schermo del gioco, con il risultato. Non toglie il controllo al gioco.": "Durante unos segundos también aparece un pequeño aviso con el resultado en la parte de arriba de la pantalla del juego. No le quita el control al juego.",
   "Percentuale reale di partite vinte con ogni teammate, con accanto le vittorie sulle partite giocate. La tua media con chiunque: {rate}": "Porcentaje real de partidas ganadas con cada compañero, con las victorias sobre las partidas jugadas al lado. Tu media con cualquiera: {rate}",
   "Periodo": "Periodo",
   "Persa": "Perdida",

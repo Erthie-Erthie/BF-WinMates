@@ -125,6 +125,12 @@ class App:
         self.capturer.apply()
         self.updater.start()
 
+    def set_language(self, language):
+        """La lingua scelta nella pagina, per gli avvisi che compaiono sullo schermo del gioco."""
+        if language in ("it", "en", "es") and language != self.config.language:
+            self.config.language = language
+            config_module.save(self.config)
+
     def restore_from_sheet(self):
         """Recupera le partite che sono solo nel foglio. Restituisce quante ne ha aggiunte."""
         if not self.config.sheet_script_url:

@@ -1,7 +1,8 @@
 """Screenshot fatti dal programma con un tasto rapido.
 
 Lo screenshot va nella cartella degli screenshot, con la sottocartella e il nome scelti nelle impostazioni, e si legge
-subito: mentre si gioca la pagina non si vede, quindi il risultato si sente. Se i numeri stanno ancora salendo
+subito: mentre si gioca la pagina non si vede, quindi il risultato si sente e compare per qualche secondo in alto sullo
+schermo (toast.py). Se i numeri stanno ancora salendo
 (mancano i totali di squadra) si riprova da solo.
 """
 import re
@@ -12,6 +13,7 @@ from datetime import datetime
 from pathlib import Path
 
 from . import checks, screen
+from .toast import Toasts
 from .hotkey import Hotkey, HotkeyError
 from .importer import IMAGE_TYPES
 from .reading.reader import NotAMatchScreenshot, read_match
@@ -23,6 +25,31 @@ _TOKEN = re.compile(r"\{(\w+)\}")
 _NOT_ALLOWED = re.compile(r'[<>:"|?*\x00-\x1f]')        # caratteri che Windows non accetta nei nomi
 # Due note acute: a posto. Una nota bassa: da controllare. Due note basse: non è la schermata giusta
 _SOUNDS = {"ok": [(880, 90), (1320, 150)], "problem": [(440, 500)], "wrong": [(330, 250), (247, 450)]}
+_KINDS = {"ok": "ok", "incomplete": "problem", "problem": "problem", "weapons": "problem", "wrong": "wrong", "error": "wrong"}
+# Il testo dell'avviso sullo schermo, nella lingua scelta nella pagina: (titolo, dettaglio)
+MESSAGES = {
+    "it": {
+        "ok": ("Screenshot salvato", "Letto senza problemi"),
+        "problem": ("Screenshot salvato, da controllare", "Alcuni dati mancano o non tornano: guarda in Controlli"),
+        "weapons": ("Screenshot salvato, ma senza numeri", "È la schermata con le armi: premi F e rifallo"),
+        "wrong": ("Screenshot non salvato", "Non è la schermata di fine partita"),
+        "error": ("Screenshot non riuscito", "{error}"),
+    },
+    "en": {
+        "ok": ("Screenshot saved", "Read without problems"),
+        "problem": ("Screenshot saved, needs checking", "Some data is missing or doesn't add up: see Checks"),
+        "weapons": ("Screenshot saved, but without numbers", "It's the screen with the weapons: press F and take it again"),
+        "wrong": ("Screenshot not saved", "It isn't the end-of-match screen"),
+        "error": ("Screenshot failed", "{error}"),
+    },
+    "es": {
+        "ok": ("Captura guardada", "Leída sin problemas"),
+        "problem": ("Captura guardada, hay que revisarla", "Faltan datos o no cuadran: mira en Revisión"),
+        "weapons": ("Captura guardada, pero sin números", "Es la pantalla con las armas: pulsa F y repítela"),
+        "wrong": ("Captura no guardada", "No es la pantalla de final de partida"),
+        "error": ("Captura fallida", "{error}"),
+    },
+}
 
 
 def tokens(now, number):
@@ -49,13 +76,13 @@ def target_path(root, folder_pattern, name_pattern, now):
 
 
 def judge(path, nickname=""):
-    """("ok" | "incomplete" | "problem" | "wrong", messaggio). incomplete: i numeri stavano ancora salendo."""
+    """("ok" | "incomplete" | "problem" | "weapons" | "wrong", messaggio). incomplete: i numeri stavano ancora salendo."""
     try:
         match = read_match(path)
     except NotAMatchScreenshot as error:
         return "wrong", str(error)
     if checks.weapons_view_slots(match):
-        return "problem", checks.WEAPONS_VIEW
+        return "weapons", checks.WEAPONS_VIEW
     found = checks.find_issues([{**match, "id": "", "date": "-"}], nickname).get("", [])
     if any(issue["field"] in _SQUAD_TOTALS for issue in found):
         return "incomplete", found[0]["message"]
@@ -69,6 +96,7 @@ class Capturer:
         self._config, self._on_saved = config, on_saved
         self._hotkey = None
         self._busy = threading.Lock()       # una pressione durante uno screenshot non ne fa un altro
+        self._toasts = Toasts()
         self.status = {"active": False, "error": "", "last": None}
 
     def apply(self):
@@ -93,19 +121,26 @@ class Capturer:
         try:
             verdict, message, path = self.take()
         except Exception as error:      # mentre si gioca nessuno vede un errore: si sente e resta nello stato
-            verdict, message, path = "wrong", str(error), None
+            verdict, message, path = "error", str(error), None
         finally:
             self._busy.release()
         self.status["last"] = {"time": datetime.now().strftime("%H:%M:%S"), "verdict": verdict, "message": message,
                                "file": path.name if path else ""}
-        for frequency, milliseconds in _SOUNDS["problem" if verdict == "incomplete" else verdict]:
-            winsound.Beep(frequency, milliseconds)
+        kind = _KINDS[verdict]
+        texts = MESSAGES.get(self._config.language, MESSAGES["en"])
+        title, detail = texts["problem" if verdict == "incomplete" else verdict]
+        try:
+            self._toasts.show(title, detail.format(error=message), kind)
+        finally:       # il suono anche se l'avviso non si può mostrare
+            for frequency, milliseconds in _SOUNDS[kind]:
+                winsound.Beep(frequency, milliseconds)
 
     def take(self):
         """Scatta, salva e controlla. Uno screenshot che non è la schermata di fine partita non si tiene."""
         config = self._config
         path = target_path(config.screenshots_dir, config.capture_folder, config.capture_file_name, datetime.now())
         path.parent.mkdir(parents=True, exist_ok=True)
+        self._toasts.hide()         # l'avviso di prima non deve finire nello screenshot
         for attempt in range(ATTEMPTS):
             if attempt:
                 time.sleep(RETRY_SECONDS)

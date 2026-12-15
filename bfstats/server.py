@@ -65,6 +65,7 @@ class _Handler(BaseHTTPRequestHandler):
             "/api/nickname/alias": lambda data: self.app.set_alias(data["name"], data["alias"]),
             "/api/nickname/account": lambda data: self.app.set_account(data["name"], data["ea_id"]),
             "/api/config": self.app.save_config,
+            "/api/language": lambda data: self.app.set_language(data["language"]),
             "/api/restore": lambda data: {"restored": self.app.restore_from_sheet()},
             "/api/update": lambda data: {"installed": self.app.update_program()},
             "/api/find-ea-user": lambda data: {"user_id": official.find_user_id(data["ea_id"])},

@@ -286,6 +286,7 @@ export default {
   "Partite senza screenshot": "Matches without screenshot",
   "Per correggere chi ha giocato con te meno spesso, apri la partita dalla scheda Partite.": "To correct someone who played with you less often, open the match from the Matches tab.",
   "Per giocatore": "By player",
+  "Per qualche secondo compare anche un piccolo avviso in alto sullo schermo del gioco, con il risultato. Non toglie il controllo al gioco.": "A small message with the result also appears for a few seconds at the top of the game screen. It doesn't take control away from the game.",
   "Percentuale reale di partite vinte con ogni teammate, con accanto le vittorie sulle partite giocate. La tua media con chiunque: {rate}": "Actual share of matches won with each teammate, with wins out of matches played next to it. Your average with anyone: {rate}",
   "Periodo": "Period",
   "Persa": "Lost",

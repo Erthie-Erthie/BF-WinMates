@@ -33,7 +33,7 @@ class _MonitorInfo(ctypes.Structure):
 
 def grab():
     """L'immagine dello schermo della finestra in primo piano."""
-    monitor, box = _foreground_monitor()
+    monitor, box = foreground_monitor()
     image = ImageGrab.grab(bbox=box, all_screens=True)
     if is_black(image):
         image = _graphics_capture(monitor)
@@ -44,7 +44,7 @@ def is_black(image):
     return image.convert("L").resize((48, 27)).getextrema()[1] < 24
 
 
-def _foreground_monitor():
+def foreground_monitor():
     _user32.SetThreadDpiAwarenessContext(_PER_MONITOR_AWARE)
     monitor = _user32.MonitorFromWindow(_user32.GetForegroundWindow(), _NEAREST)
     info = _MonitorInfo(cbSize=ctypes.sizeof(_MonitorInfo))
