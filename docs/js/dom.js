@@ -40,14 +40,14 @@ const compare = (a, b) => (typeof a === 'string' ? a.localeCompare(b, 'it', { nu
 const chosenSorts = new Map();
 
 // columns: [{ label, get: (riga) => valore usato per ordinare, show?: (valore, riga) => cosa mostrare,
-//   text?: true, bar?: true o massimo (barra nella cella), best?: 'max' | 'min' (evidenzia il migliore),
+//   text?: true, best?: 'max' | 'min' (evidenzia il migliore),
 //   cellClass?: (riga) => classe }]
 // options: { id, onRowClick, pinned: riga che resta sempre in vista sotto le intestazioni,
 //   selected: riga evidenziata, poi lo diventa quella cliccata, canClick: (riga) => se si può cliccare }
 export function table(columns, rows, {
   id = '', onRowClick, pinned, selected, canClick = () => true,
 } = {}) {
-  const scales = new Map(columns.map((column) => [column, scaleOf(column, rows, pinned)]));
+  const bests = new Map(columns.map((column) => [column, bestOf(column, rows)]));
   const body = el('tbody');
   const headings = columns.map((column) => el('th', { class: column.text ? 'text' : '', scope: 'col' },
     el('button', { type: 'button', onclick: () => sortBy(column) }, column.label)));
@@ -72,7 +72,7 @@ export function table(columns, rows, {
     const sorted = column ? sortRows(rows, column, sort.descending) : rows;
     body.replaceChildren(...sorted.map((row) => {
       const line = el('tr', onRowClick && canClick(row) ? clickable(() => choose(row, line)) : {},
-        columns.map((each) => cell(each, row, scales.get(each))));
+        columns.map((each) => cell(each, row, bests.get(each))));
       if (row === selected) line.setAttribute('aria-current', 'true');
       return line;
     }));
@@ -90,7 +90,7 @@ export function table(columns, rows, {
   draw();
   return el('div', { class: 'scroll' }, el('table', {},
     el('thead', {}, el('tr', {}, headings),
-      pinned ? el('tr', { class: 'pinned' }, columns.map((column) => cell(column, pinned, scales.get(column)))) : null),
+      pinned ? el('tr', { class: 'pinned' }, columns.map((column) => cell(column, pinned, bests.get(column)))) : null),
     body));
 }
 
@@ -100,26 +100,16 @@ function sortRows(rows, { get }, descending) {
   return [...known, ...rows.filter((row) => !hasValue(get(row)))];     // i dati mancanti sempre in fondo
 }
 
-function scaleOf({ get, bar, best }, rows, pinned) {
+// Il valore migliore della colonna, da evidenziare; nessuno se sono tutti uguali
+function bestOf({ get, best }, rows) {
   const values = rows.map(get).filter(Number.isFinite);
-  const different = new Set(values).size > 1;
-  return {
-    top: typeof bar === 'number' ? bar : Math.max(...values, pinned && bar ? get(pinned) || 0 : 0),
-    best: best && different ? Math[best](...values) : NaN,
-  };
+  return best && new Set(values).size > 1 ? Math[best](...values) : NaN;
 }
 
-function cell({ get, show = (value) => value, text, bar, cellClass }, row, { top, best }) {
+function cell({ get, show = (value) => value, text, cellClass }, row, best) {
   const value = get(row);
   return el('td', { class: `${text ? 'text' : ''} ${cellClass?.(row) ?? ''}` },
-    el('span', { class: value === best ? 'best' : '' }, show(value, row) ?? '–'),
-    bar && value > 0 ? databar(value / top) : null);
-}
-
-function databar(share) {
-  const node = el('span', { class: 'databar', style: `--fill: ${share * 100}%` });
-  attachTooltip(node, null, ['La barra serve a confrontare le righe a colpo d’occhio: più è lunga, più il valore è alto.']);
-  return node;
+    el('span', { class: value === best ? 'best' : '' }, show(value, row) ?? '–'));
 }
 
 const clickable = (action) => ({

@@ -34,10 +34,10 @@ export function officialView({ allMatches, official, config }) {
 const OFFICIAL_COLUMNS = [
   { label: 'Partite', get: (row) => row.matches, show: format.whole },
   {
-    label: 'Vittorie', get: (row) => row.winRate, bar: 1,
+    label: 'Vittorie', get: (row) => row.winRate,
     show: (value, row) => withDetail(format.percent(value), ` ${format.whole(row.wins)}`),
   },
-  { label: 'Top 3', get: (row) => row.top3Rate, show: format.percent, bar: 1 },
+  { label: 'Top 3', get: (row) => row.top3Rate, show: format.percent },
   { label: 'Kill', get: (row) => row.kills, show: format.decimal },
   { label: 'Morti', get: (row) => row.deaths, show: format.decimal },
   { label: 'Assist', get: (row) => row.assists, show: format.decimal },

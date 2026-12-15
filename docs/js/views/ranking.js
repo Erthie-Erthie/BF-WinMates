@@ -52,8 +52,6 @@ function answers(rows, { show, unit, his, yours }) {
 
 function rankingTable(me, rows, usual, { label, field, show }) {
   const mean = usual[field];
-  // La stessa scala nelle due colonne, così le barre si possono confrontare
-  const top = Math.max(...rows.flatMap(({ theirs, mine }) => [theirs, mine]).filter(Number.isFinite), mean || 0);
   const difference = (value, row) => (row.matches
     ? comparison(value, mean, { show }) : el('small', {}, 'la tua media con chiunque'));
   return card(`${label}: chi gioca meglio e con chi giochi meglio`,
@@ -66,8 +64,8 @@ function rankingTable(me, rows, usual, { label, field, show }) {
         label: 'Teammate', text: true, get: (row) => row.name,
         show: (name, { matches }) => [name, matches ? el('small', {}, `${matches} partite`) : null],
       },
-      { label: 'Quanto fa', get: (row) => row.theirs, show, bar: top },
-      { label: 'Quanto fai tu insieme', get: (row) => row.mine, show: (value, row) => [show(value), difference(value, row)], bar: top },
+      { label: 'Quanto fa', get: (row) => row.theirs, show },
+      { label: 'Quanto fai tu insieme', get: (row) => row.mine, show: (value, row) => [show(value), difference(value, row)] },
     ], rows, { id: 'classifica-teammates', pinned: { name: me, mine: mean } })),
     el('p', { class: 'note' }, '▲ e ▼ dicono quanto fai in più o in meno rispetto alla tua media con chiunque.'));
 }

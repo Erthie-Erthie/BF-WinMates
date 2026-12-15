@@ -103,7 +103,8 @@ Tema chiaro/scuro: colori in `docs/style.css` con `light-dark()`, scelta in `doc
     schede dei giocatori e otto grafici: non rimetterli.
 - **Confronti ▲/▼** (`comparison` in `tiles.js`): si fanno sui valori come appaiono (`round` dei formati in `format.js`),
   così 8% e 8% danno "=" e la differenza scritta torna con i numeri mostrati.
-- Le barrette nelle celle delle tabelle hanno un tooltip che le spiega (`databar` in `dom.js`): l'utente non capiva a cosa servissero.
+- **Niente barrette nelle celle delle tabelle** (tolte il 15/12 su richiesta dell'utente): distraevano e, con le
+  percentuali, la lunghezza non corrispondeva al valore. Non rimetterle; per confrontare bastano ★ e ▲/▼.
 - **K/D e KDA** = kill, oppure kill + assist, diviso le morti. Zero morti contano come una (12 kill e 0 morti = 12), ma a
   parità la partita con zero morti vale di più (deciso dall'utente).
 - **Soprannomi** (chiesti dall'utente, si scrivono in Controlli): tabella `aliases`, separata da `renames` perché cambiano
@@ -118,7 +119,7 @@ Tema chiaro/scuro: colori in `docs/style.css` con `light-dark()`, scelta in `doc
 - **Controlli**: l'icona della cartella apre Esplora file con lo screenshot selezionato (`App.show_file`, solo file già
   noti). Un file non riconosciuto che viene cancellato sparisce dall'elenco.
 - **Aspetto** (l'utente trovava la pagina "base e noiosa" e i numeri poco leggibili): tabelle ordinabili con
-  barre e ★ (il terzo clic su un'intestazione riporta l'ordine iniziale), numero di partite dentro le barre dei grafici giornalieri, grafici da mostrare o nascondere.
+  ★ (il terzo clic su un'intestazione riporta l'ordine iniziale), numero di partite dentro le barre dei grafici giornalieri, grafici da mostrare o nascondere.
   Arancione = comandi, blu = dati. In Panoramica c'è la copertina del gioco (`library_hero.jpg`, chiesta dall'utente:
   "qualcosa di più iconico"), nelle altre schede gli screenshot. Le immagini di BF6 arrivano dai server di Steam e **non** vanno copiate
   nel repository: EA ammette i siti amatoriali non commerciali con la dicitura che è in fondo alla pagina, senza loghi.

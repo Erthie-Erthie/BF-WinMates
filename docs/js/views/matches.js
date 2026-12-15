@@ -34,8 +34,8 @@ export function matchList({ matches, savedMatches, others, filters, config, issu
       show: (value, { official }) => (official ? resultBadge(official) : placeBadge(value)),
     },
     column('duration', 'Durata', (value) => value),
-    column('squad_kills', 'Kill squadra', format.whole, { bar: true, best: 'max' }),
-    column('squad_damage', 'Danni squadra', format.whole, { bar: true, best: 'max' }),
+    column('squad_kills', 'Kill squadra', format.whole, { best: 'max' }),
+    column('squad_damage', 'Danni squadra', format.whole, { best: 'max' }),
     {
       label: 'Giocatori (kill)', text: true,
       get: (match) => players(match).map(({ name }) => name).join(', '),

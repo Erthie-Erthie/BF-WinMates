@@ -135,7 +135,7 @@ function squadTable(rows, mine, onRowClick) {
       show: (label, row) => [label, el('small', {}, matchCount(row.matches))],
     },
     ...KEY_RESULTS.map((result) => ({
-      label: result.label, get: (row) => row[result.field], bar: true,
+      label: result.label, get: (row) => row[result.field],
       show: (value, row) => [...withCount(result, row),
         row.isUsual ? null : comparison(value, mine[result.field], { show: result.show })],
     })),

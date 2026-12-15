@@ -13,10 +13,10 @@ const CHART_ROWS = 12;
 
 const rate = (count) => (value, row) => withDetail(format.percent(value), ` ${row[count]}/${row.matches}`);
 const RESULTS = [
-  { label: 'Partite', get: (row) => row.matches, show: format.whole, bar: true },
-  { label: 'Vittorie', get: (row) => row.winRate, show: rate('wins'), bar: 1 },
-  { label: 'Vittorie pesate', get: (row) => row.weightedWinRate, show: format.percent, bar: 1, best: 'max' },
-  { label: 'Top 3', get: (row) => row.top3Rate, show: rate('top3'), bar: 1, best: 'max' },
+  { label: 'Partite', get: (row) => row.matches, show: format.whole },
+  { label: 'Vittorie', get: (row) => row.winRate, show: rate('wins') },
+  { label: 'Vittorie pesate', get: (row) => row.weightedWinRate, show: format.percent, best: 'max' },
+  { label: 'Top 3', get: (row) => row.top3Rate, show: rate('top3'), best: 'max' },
   { label: 'Pos. media', get: (row) => row.placement, show: format.decimal, best: 'min' },
 ];
 
@@ -69,10 +69,10 @@ function statistics(me, others, mine) {
   return el('div', {}, table([
     { label: 'Giocatore', text: true, get: (row) => row.name },
     ...RESULTS,
-    { label: 'Punteggio', get: (row) => row.score, show: format.whole, bar: true, best: 'max' },
-    { label: 'Kill', get: (row) => row.kills, show: format.decimal, bar: true, best: 'max' },
+    { label: 'Punteggio', get: (row) => row.score, show: format.whole, best: 'max' },
+    { label: 'Kill', get: (row) => row.kills, show: format.decimal, best: 'max' },
     { label: 'Morti', get: (row) => row.deaths, show: format.decimal, best: 'min' },
-    { label: 'Assist', get: (row) => row.assists, show: format.decimal, bar: true, best: 'max' },
+    { label: 'Assist', get: (row) => row.assists, show: format.decimal, best: 'max' },
     { label: 'K/D', get: (row) => row.killDeath, show: format.ratio, best: 'max' },
     { label: 'KDA', get: (row) => row.kda, show: format.ratio, best: 'max' },
   ], others, { id: 'teammates', pinned: { name: me, ...mine } }),

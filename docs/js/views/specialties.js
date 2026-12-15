@@ -9,7 +9,7 @@ import {
 
 const COLUMNS = [
   { label: 'Specialità', text: true, get: (row) => row.label },
-  { label: 'Volte', get: (row) => row.times, show: format.whole, bar: true },
+  { label: 'Volte', get: (row) => row.times, show: format.whole },
   { label: 'Totale', get: (row) => row.total, show: format.whole },
   { label: 'Media', get: (row) => row.average, show: format.decimal },
   { label: 'Migliore', get: (row) => row.best, show: format.whole },
@@ -17,12 +17,12 @@ const COLUMNS = [
 
 const COMPARISON = [
   { label: 'Giocatore', text: true, get: (row) => row.name },
-  { label: 'Media', get: (row) => row.average, show: format.decimal, bar: true, best: 'max' },
-  { label: 'Migliore', get: (row) => row.best, show: format.whole, bar: true, best: 'max' },
-  { label: 'Totale', get: (row) => row.total, show: format.whole, bar: true, best: 'max' },
-  { label: 'Volte', get: (row) => row.times, show: format.whole, bar: true, best: 'max' },
+  { label: 'Media', get: (row) => row.average, show: format.decimal, best: 'max' },
+  { label: 'Migliore', get: (row) => row.best, show: format.whole, best: 'max' },
+  { label: 'Totale', get: (row) => row.total, show: format.whole, best: 'max' },
+  { label: 'Volte', get: (row) => row.times, show: format.whole, best: 'max' },
   { label: 'Partite', get: (row) => row.matches, show: format.whole },
-  { label: 'Frequenza', get: (row) => row.share, show: format.percent, bar: 1, best: 'max' },
+  { label: 'Frequenza', get: (row) => row.share, show: format.percent, best: 'max' },
 ];
 
 const MODES = [
