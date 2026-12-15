@@ -1,6 +1,7 @@
 import { send, sheetCsvUrl, sheetUrl, waitForRestart } from '../data.js';
 import { card, el, externalLink } from '../dom.js';
 import { locale, t, tParts, translated } from '../i18n.js';
+import { captureCard } from './capture.js';
 import { backupNotice, restoreFromSheet, sheetGuide } from './sheet.js';
 
 const FRIENDS_PAGE = 'https://erthie-erthie.github.io/Battlefield-Stats/';
@@ -8,7 +9,7 @@ const FRIENDS_PAGE = 'https://erthie-erthie.github.io/Battlefield-Stats/';
 // Si salva solo l'ID, ma nella pagina si mostra sempre il link completo
 const sheetIdFrom = (text) => text.match(/\/d\/([\w-]+)/)?.[1] ?? text.trim();
 
-export function settings({ config, version, refresh }) {
+export function settings({ config, version, capture, refresh }) {
   const input = (name, attributes = {}) => el('input', { name, value: config[name] ?? '', ...attributes });
   const folder = input('screenshots_dir');
   const message = el('span', { role: 'status', class: 'note' });
@@ -33,11 +34,15 @@ export function settings({ config, version, refresh }) {
   }, eaMessage);
   const choose = guard(async () => {
     const chosen = await send('choose-folder');
-    if (chosen.folder) folder.value = chosen.folder;
+    if (chosen.folder) {
+      folder.value = chosen.folder;
+      folder.dispatchEvent(new Event('input'));     // aggiorna l'esempio degli screenshot
+    }
   });
   const save = guard(async (event) => {
     const values = Object.fromEntries(new FormData(event.target));
     values.sheet_id = sheetIdFrom(values.sheet_id);
+    values.capture_enabled = event.target.elements.capture_enabled.checked;      // spenta non è nel modulo
     await send('config', values);
     await refresh();
   });
@@ -47,6 +52,7 @@ export function settings({ config, version, refresh }) {
       el('label', {}, t('Cartella'), el('div', { class: 'row' }, folder,
         el('button', { type: 'button', onclick: choose }, t('Sfoglia…')))),
       el('label', {}, t('Il tuo nickname nel gioco'), input('nickname')))),
+    captureCard(config, capture, folder),
     card(t('Foglio Google'), null, backupNotice(config), sheetGuide(config), el('div', { class: 'form' },
       el('label', {}, t('Link del foglio'), el('div', { class: 'row' },
         input('sheet_id', { value: config.sheet_id ? sheetUrl(config.sheet_id) : '' }),

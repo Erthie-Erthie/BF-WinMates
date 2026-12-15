@@ -1,0 +1,63 @@
+"""Nomi degli screenshot fatti dal programma e tasto rapido."""
+import tempfile
+import unittest
+from datetime import datetime
+from pathlib import Path
+
+from bfstats import hotkey
+from bfstats.capture import target_path
+from bfstats.importer import played_at
+
+NIGHT = datetime(2026, 12, 31, 21, 5, 9)
+
+
+class Names(unittest.TestCase):
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.root = Path(folder.name)
+
+    def relative(self, folder, name):
+        return target_path(self.root, folder, name, NIGHT).relative_to(self.root).as_posix()
+
+    def test_tokens(self):
+        self.assertEqual("2026-W53/1 - 2026-12-31 - 21h.jpg",
+                         self.relative("{week}", "{number} - {year}-{month}-{day} - {hour}h"))
+        self.assertEqual("2026/12/BF6 21-05-09.jpg", self.relative("{year}/{month}", "BF6 {hour}-{minute}-{second}"))
+        self.assertEqual("{nope}.jpg", self.relative("", "{nope}"))
+
+    def test_number_counts_the_screenshots_already_there(self):
+        (self.root / "old").mkdir()
+        (self.root / "old" / "1.png").write_bytes(b"")
+        (self.root / "notes.txt").write_bytes(b"")
+        self.assertEqual("2.jpg", self.relative("", "{number}"))
+
+    def test_never_overwrites(self):
+        (self.root / "shot.jpg").write_bytes(b"")
+        self.assertEqual("shot (2).jpg", self.relative("", "shot"))
+
+    def test_stays_inside_the_folder(self):
+        self.assertEqual("2026/abc.jpg", self.relative("../{year}", "a:b*c"))
+        self.assertEqual("x-y.jpg", self.relative("", "x/y"))
+        self.assertEqual("2026-12-31 21-05-09.jpg", self.relative("", " . "))
+
+    def test_default_name_keeps_date_and_hour(self):
+        path = target_path(self.root, "", "{number} - {year}-{month}-{day} - {hour}h", NIGHT)
+        path.write_bytes(b"")
+        self.assertEqual(("2026-12-31", "21"), (played_at(path)[0], played_at(path)[1][:2]))
+
+
+class Hotkeys(unittest.TestCase):
+    def test_parse(self):
+        self.assertEqual((0x2 | 0x4, 0x7B), hotkey.parse("Ctrl+Shift+F12"))
+        self.assertEqual((0, 0x2C), hotkey.parse("PrintScreen"))
+        self.assertEqual((0x1, ord("S")), hotkey.parse("Alt+S"))
+
+    def test_invalid(self):
+        for text in ("", "Ctrl+", "Ctrl+Shift", "Hyper+F1", "F25"):
+            with self.subTest(text=text), self.assertRaises(hotkey.HotkeyError):
+                hotkey.parse(text)
+
+
+if __name__ == "__main__":
+    unittest.main()

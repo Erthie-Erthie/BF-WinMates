@@ -22,6 +22,7 @@ def run(open_browser, stay_open):
             webbrowser.open(address)
         return False
     app.updater.start()
+    app.capturer.apply()
     threading.Thread(target=app.updater.watch, args=(app.restart_requested,), daemon=True).start()
     print(f"Battlefield Stats è attivo su {address}")
     if open_browser:
@@ -37,6 +38,8 @@ def run(open_browser, stay_open):
 
 def _stop_when_needed(server, app, presence, stay_open):
     while not app.restart_requested.wait(CHECK_SECONDS):
-        if not stay_open and presence.is_over() and not app.updater.status["running"]:
+        # Con gli screenshot dal programma resta attivo anche senza la pagina: serve il tasto rapido
+        if (not stay_open and presence.is_over() and not app.updater.status["running"]
+                and not app.config.capture_enabled):
             break
     server.shutdown()

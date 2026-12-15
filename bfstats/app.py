@@ -5,6 +5,7 @@ import threading
 
 from . import config as config_module
 from . import damage, official, recorder, sheet_client, sheets, updates
+from .capture import Capturer
 from .checks import find_issues
 from .columns import COLUMNS, EDITABLE, NAME_KEYS, parse_value
 from .duplicates import merge_duplicates
@@ -27,6 +28,7 @@ class App:
         self.config = config
         self.storage = storage
         self.updater = Updater(config, storage)
+        self.capturer = Capturer(config, on_saved=self.updater.start)
         self.restart_requested = threading.Event()
 
     def state(self):
@@ -54,6 +56,7 @@ class App:
             },
             "config": settings,
             "job": self.updater.status,
+            "capture": self.capturer.status,
             "script_outdated": self.updater.script_outdated,
             "version": updates.status(),
         }
@@ -119,6 +122,7 @@ class App:
     def save_config(self, values):
         self.config.update(values)
         config_module.save(self.config)
+        self.capturer.apply()
         self.updater.start()
 
     def restore_from_sheet(self):

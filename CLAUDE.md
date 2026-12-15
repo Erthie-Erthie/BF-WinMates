@@ -52,6 +52,8 @@ dove cancellerebbero il lavoro non pubblicato: non toglierlo. I dati (`data/`) d
 | `bfstats/reading/reader.py` | Immagine → partita |
 | `bfstats/names.py` | Nick ambigui e ordine dei giocatori (slot 1 = utente) |
 | `bfstats/importer.py` | Cartella → nuove partite |
+| `bfstats/capture.py` | Screenshot dal programma: nome e sottocartella, controllo immediato, suono |
+| `bfstats/hotkey.py`, `screen.py` | Tasto rapido di Windows; cattura dello schermo del gioco |
 | `bfstats/checks.py` | Dati mancanti, totali errati |
 | `bfstats/duplicates.py` | Riconosce la stessa partita dai dati, non dal file |
 | `bfstats/storage.py` | SQLite in `data/bfstats.db` |
@@ -276,6 +278,20 @@ dall'utente).
     vengono riletti anche loro: la prima versione di questo controllo li saltava, segnalato dall'utente).
   - Anche i danni (`damage.py`) valgono per le modalità multiplayer.
 
+- **Screenshot dal programma** (chiesti dall'utente il 15/12, facoltativi: spenti finché non si attivano nelle Impostazioni,
+  sezione in `views/capture.js`). Tasto rapido con `RegisterHotKey` come ShareX (`hotkey.py`): Windows avvisa solo per quella
+  combinazione. Un tasto da solo è permesso ma con un avviso. Cattura dello schermo della finestra in primo piano
+  (`screen.py`): prima `ImageGrab` (GDI, come ShareX, che all'utente funziona), se l'immagine è nera Windows Graphics
+  Capture con i pacchetti `winrt-...Capture.Interop` e `Direct3D11.Interop` (niente COM a mano). Entrambi provati sulla
+  macchina virtuale, non con il gioco a schermo intero. Lo screenshot si legge subito (`capture.judge`): due note acute =
+  a posto, una bassa = da controllare (si tiene), due basse = non è la schermata di fine partita (si cancella). Se mancano
+  i totali di squadra (animazione) riprova fino a 3 volte. Poi parte l'importazione normale. Con la funzione attiva il
+  programma non si chiude senza pagina (`program._stop_when_needed`). Nomi con `{year} {month} {day} {week} {hour}
+  {minute} {second} {number}` (`{week}` = settimana ISO con il suo anno, `{number}` = screenshot già nella cartella + 1);
+  predefiniti: sottocartella settimanale, nome come quello di ShareX dell'utente, che `importer.played_at` sa leggere.
+  L'esempio nella pagina rifà gli stessi calcoli in JS. Cartella predefinita: Documenti\Battlefield6_Stats
+  (`config.default_screenshots_dir`, creata alla prima importazione).
+
 ## Stato (14/12/2026)
 
 Funzionano lettura, controlli, interfaccia, correzioni e confronto ufficiale.
@@ -289,5 +305,7 @@ Da fare:
 - [ ] La Quad delle 22:52 del 13/12 ha 21 kill di squadra, ma i giocatori ne sommano 46 (confermata a mano con
       il totale letto durante l'animazione): detto all'utente, può correggerla dalla scheda Partite.
 - [ ] Chiedere all'utente com'è andata la prima serata con la registrazione delle partite senza screenshot.
+- [ ] Screenshot dal programma: chiedere all'utente se tasto, cattura e suoni funzionano durante il gioco, anche a
+      schermo intero e con l'HDR (con l'HDR le immagini potrebbero uscire sbiadite).
 - [ ] Danni dei giocatori: provati solo con letture simulate. Dopo una serata di gioco controllare che arrivino e che
       corrispondano ai danni di squadra dello screenshot.

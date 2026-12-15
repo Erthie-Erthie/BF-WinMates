@@ -4,6 +4,7 @@ import re
 from datetime import datetime
 from pathlib import Path
 
+from .config import default_screenshots_dir
 from .duplicates import fill_missing, find_same
 from .names import NameBook
 from .reading.reader import NotAMatchScreenshot, read_match
@@ -16,6 +17,8 @@ READER_VERSION = 4      # 2: multiplayer; 3: durata su sfondo chiaro; 4: scherma
 def import_folder(folder, storage, nickname="", on_progress=lambda done, total: None):
     """Legge solo i file nuovi o modificati. Restituisce quante partite ha aggiunto."""
     root = Path(folder)
+    if folder and folder == default_screenshots_dir():     # quella predefinita si crea alla prima importazione
+        root.mkdir(parents=True, exist_ok=True)
     if not folder or not root.is_dir():
         raise FileNotFoundError(f"Cartella degli screenshot non trovata: {folder or '(non impostata)'}")
 

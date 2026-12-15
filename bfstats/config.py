@@ -1,4 +1,5 @@
 """Impostazioni dell'utente, salvate in data/config.json (mai pubblicate)."""
+import ctypes
 import json
 import secrets
 from dataclasses import asdict, dataclass, field, fields
@@ -8,23 +9,40 @@ PROJECT_DIR = Path(__file__).resolve().parent.parent
 DATA_DIR = PROJECT_DIR / "data"
 CONFIG_PATH = DATA_DIR / "config.json"
 PORT = 8626
+SCREENSHOTS_FOLDER_NAME = "Battlefield6_Stats"
+
+
+def default_screenshots_dir():
+    """Documenti\\Battlefield6_Stats. Documenti si chiede a Windows: può essere spostata, per esempio in OneDrive."""
+    buffer = ctypes.create_unicode_buffer(260)
+    found = ctypes.windll.shell32.SHGetFolderPathW(None, 5, None, 0, buffer) == 0      # 5: Documenti
+    documents = Path(buffer.value) if found and buffer.value else Path.home() / "Documents"
+    return str(documents / SCREENSHOTS_FOLDER_NAME)
 
 
 @dataclass
 class Config:
     nickname: str = ""
-    screenshots_dir: str = ""
+    screenshots_dir: str = field(default_factory=default_screenshots_dir)
     sheet_id: str = ""              # dal link del foglio Google
     sheet_script_url: str = ""      # indirizzo dell'app web Apps Script
     sheet_token: str = field(default_factory=lambda: secrets.token_urlsafe(24))
     persona_id: str = ""            # numero nel link di tracker.gg: serve solo per il link
     nucleus_id: str = ""            # numero utente EA: vedi official.find_user_id
+    # Screenshot fatti dal programma con un tasto rapido (capture.py)
+    capture_enabled: bool = False
+    capture_hotkey: str = "Ctrl+F12"
+    capture_folder: str = "{week}"                                      # sottocartella; vuota: nessuna
+    capture_file_name: str = "{number} - {year}-{month}-{day} - {hour}h"     # come lo legge importer.played_at
 
     def update(self, values):
         known = {f.name for f in fields(self)} - {"sheet_token"}
         for name, value in values.items():
-            if name in known:
-                # "Copia come percorso" di Windows aggiunge le virgolette
+            if name not in known:
+                continue
+            if isinstance(getattr(self, name), bool):
+                setattr(self, name, value is True or str(value).lower() in ("true", "on"))
+            else:       # "Copia come percorso" di Windows aggiunge le virgolette
                 setattr(self, name, str(value).strip().strip('"'))
 
 
@@ -35,7 +53,10 @@ def load(path=CONFIG_PATH):
         return config
     stored = json.loads(path.read_text(encoding="utf-8"))
     known = {f.name for f in fields(Config)}
-    return Config(**{name: value for name, value in stored.items() if name in known})
+    config = Config(**{name: value for name, value in stored.items() if name in known})
+    if not config.screenshots_dir:
+        config.screenshots_dir = default_screenshots_dir()
+    return config
 
 
 def save(config, path=CONFIG_PATH):
