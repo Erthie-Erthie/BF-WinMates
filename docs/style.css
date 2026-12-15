@@ -299,14 +299,9 @@ details > .scroll { margin-top: 8px; }
 .issue ul { margin: 2px 0 0; padding-left: 18px; }
 .issue .open-folder { display: inline-flex; align-items: center; gap: 6px; min-height: 36px; }
 .issue .grow { flex: 1 1 300px; overflow-wrap: anywhere; }
-.nickname {
-  display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-top: 8px; padding: 8px 12px;
-  border: 1px solid var(--border); border-radius: 6px; background: var(--raised);
-}
-.nickname input { flex: 1 1 140px; min-width: 0; }
 /* Teammates in Controlli: una riga ciascuno, con le colonne allineate */
 .mate-row {
-  display: grid; grid-template-columns: minmax(150px, 1.2fr) 56px 110px 104px minmax(220px, 2fr);
+  display: grid; grid-template-columns: minmax(140px, 1.2fr) 72px 110px minmax(170px, 1fr) 100px minmax(200px, 1.3fr);
   align-items: center; gap: 8px 12px; padding: 6px 0; border-bottom: 1px solid var(--border);
 }
 .mate-row > form, .mate-row > .cells { display: contents; }
@@ -318,11 +313,9 @@ details > .scroll { margin-top: 8px; }
 .mate-head { padding-top: 0; font-size: 12px; color: var(--text-2); }
 @media (max-width: 760px) {
   .mate-row { grid-template-columns: 1fr auto auto; }
-  .mate-row .field { grid-column: span 2; }
+  .mate-row .field { grid-column: 1 / -1; }
   .mate-head { display: none; }
 }
-.nickname strong { flex: 1; overflow-wrap: anywhere; }
-.aliases { gap: 0 16px; }
 .form { display: grid; gap: 12px; }
 .form label { display: grid; gap: 4px; font-size: 13px; color: var(--text-2); }
 .form input { color: var(--text); font-size: 15px; width: 100%; }

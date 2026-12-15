@@ -220,9 +220,9 @@ Tema chiaro/scuro: colori in `docs/style.css` con `light-dark()`, scelta in `doc
   e almeno 2 fra kill/morti/assist uguali. Solo partite future, giocate con il programma aperto.
   - Il numero EA dei compagni si cerca dal nickname (`find_user_id`, tabella `accounts`, si riprova dopo 7 giorni se non
     c'è). Il 15/12 sui dati della macchina virtuale si trovava 1 compagno su 3: uno non esiste su EA, l'altro è un account
-    senza statistiche BF6 (`MISSING_STATS`, probabilmente un'altra persona). Per questo in Controlli, nella sezione
-    "Nickname e account EA dei teammates" (unite su richiesta dell'utente, poi una riga per teammate perché i riquadri
-    occupavano troppo spazio), si scrive il nome EA giusto. Verificato il 15/12 che non ci sono altre strade: la ricerca
+    senza statistiche BF6 (`MISSING_STATS`, probabilmente un'altra persona). Per questo in Controlli, nella tabella "I tuoi
+    teammates" (una riga per teammate con nickname, partite, soprannome e account EA, unite su richiesta dell'utente; una
+    "i" su ogni colonna spiega a cosa serve, il tooltip generale è di una riga), si scrive il nome EA giusto. Verificato il 15/12 che non ci sono altre strade: la ricerca
     per nome di gametools (`/bf6/player/?name=`) non trova nessuno, nemmeno gli account trovati, e il numero di tracker.gg
     (`persona_id`) non funziona né con gametools né con ea.com. Il nome nel gioco può non essere l'account EA:
     un teammate che gioca da Steam aveva l'account con un altro nome, e quello con il nome del gioco era di un altro.

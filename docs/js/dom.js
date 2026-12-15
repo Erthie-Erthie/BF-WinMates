@@ -15,11 +15,16 @@ export function el(tag, attributes = {}, ...children) {
 
 // La spiegazione compare passando sul titolo o premendo la "i" accanto
 export function heading(title, explanation, className = '') {
-  if (!explanation) return el('h2', { class: className }, title);
+  return explained('h2', title, explanation, className);
+}
+
+// Un testo qualsiasi con la "i" accanto, es. l'intestazione di una colonna: explained('span', 'Partite', '…')
+export function explained(tag, text, explanation, className = '') {
+  if (!explanation) return el(tag, { class: className }, text);
   const button = el('button', {
     type: 'button', class: 'explain', 'aria-label': explanation, onclick: () => button.focus(),
   }, 'i');
-  const node = el('h2', { class: `${className} explained` }, title, button);
+  const node = el(tag, { class: `${className} explained` }, text, button);
   [node, button].forEach((target) => attachTooltip(target, null, [explanation]));
   return node;
 }
