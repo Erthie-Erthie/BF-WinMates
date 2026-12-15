@@ -226,10 +226,11 @@ def _read_card(screen, offset, drop, with_numbers=True):
     def number(region):
         return screen.number(region.shifted(offset, drop))
 
+    name = _read_name(screen, layout.CARD_NAME.shifted(offset, drop))
     if not with_numbers:
-        return {"name": text(layout.CARD_NAME), "level": number(layout.CARD_LEVEL)}
+        return {"name": name, "level": number(layout.CARD_LEVEL)}
     return {
-        "name": text(layout.CARD_NAME),
+        "name": name,
         "level": number(layout.CARD_LEVEL),
         "score": number(layout.CARD_SCORE),
         "kills": number(layout.CARD_KILLS),
@@ -238,6 +239,16 @@ def _read_card(screen, offset, drop, with_numbers=True):
         "highlight": _known_highlight(text(layout.CARD_HIGHLIGHT_LABEL)),
         "highlight_value": number(layout.CARD_HIGHLIGHT_VALUE),
     }
+
+
+def _read_name(screen, region):
+    """Il nome è una riga sola. Sullo sfondo chiaro di alcuni stemmi l'OCR lo spezza ("ius" "29" per Giuspy_29):
+    allora si riprova tenendo solo il bianco del testo, come per la testata."""
+    lines = screen.lines(region)
+    if len(lines) != 1:
+        lines = next((read for white_above in WHITE_LEVELS[1:]
+                      if len(read := screen.lines(region, white_above)) == 1), lines)
+    return " ".join(lines) or None
 
 
 def _known_highlight(text):

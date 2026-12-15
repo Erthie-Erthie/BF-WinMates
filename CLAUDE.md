@@ -166,6 +166,10 @@ dall'utente).
   il nome inglese supposto di "Veicoli distrutti". Nel font del gioco `I`, `l` e `1` sono uguali, quindi i nick nuovi
   possono richiedere una correzione, che poi vale anche per le partite future.
 - La somma delle kill dei giocatori è sempre uguale alle kill di squadra: è il controllo principale.
+  Serve anche per le squadre incomplete (un compagno crashato, visto il 15/12: 3 schede in una Quad): se i presenti
+  fanno già il totale, i posti vuoti non sono un errore (`checks._squad_complete`).
+- I nomi su uno stemma chiaro l'OCR li spezzava ("ius" "29" per un nick con il trattino basso): se la lettura non è
+  una riga sola si riprova con `WHITE_LEVELS` (`reader._read_name`).
 - Uno screenshot fatto troppo presto non contiene kill e danni di squadra, o contiene un totale ancora in
   crescita (animazione in corso). Per le medie `stats.js` usa il più alto fra totale letto e somma dei giocatori.
 - **Doppioni**: mai fidarsi del nome del file. Prima si confronta il contenuto del file (`id` = hash),

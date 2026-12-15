@@ -47,6 +47,14 @@ def weapons_view_slots(match):
     return slots if len(slots) >= 2 else []
 
 
+def _squad_complete(match):
+    """La squadra può avere meno giocatori del solito (uno è uscito o il gioco è crashato): se le kill dei presenti
+    fanno già le kill di squadra, nella schermata non c'erano altre schede."""
+    kills = [match.get(player_key(slot, "kills")) for slot in range(1, slots_used(match) + 1)]
+    known = [value for value in kills if value not in (None, "")]
+    return bool(known) and match.get("squad_kills") not in (None, "") and sum(known) == match["squad_kills"]
+
+
 def _missing_values(match):
     required = ["date", *(MULTIPLAYER_FIELDS if is_multiplayer(match) else BATTLE_ROYALE_FIELDS)]
     for key in required:
@@ -61,7 +69,8 @@ def _missing_values(match):
         keys = [player_key(slot, field) for field in fields]
         missing = [key for key in keys if _is_missing(match, key)]
         if len(missing) == len(keys):
-            yield _issue(keys[0], f"Manca il giocatore {slot} su {slots_used(match)}")
+            if not _squad_complete(match):
+                yield _issue(keys[0], f"Manca il giocatore {slot} su {slots_used(match)}")
             continue
         for key in missing:
             yield _issue(key, f"Manca: {BY_KEY[key].label}")

@@ -65,7 +65,14 @@ class ChecksTest(unittest.TestCase):
         self.assertIn("non Altro", messages(make_match(), my_name="Altro")["p-1"][0])
 
     def test_quad_with_two_players_is_incomplete(self):
-        self.assertEqual(len(messages(make_match(mode="Quad"))["p-1"]), 2)
+        """Se le kill dei presenti non fanno il totale di squadra, mancano davvero dei giocatori."""
+        found = messages(make_match(mode="Quad", squad_kills=9))["p-1"]
+        self.assertIn("Manca il giocatore 3 su 4", found)
+        self.assertIn("Manca il giocatore 4 su 4", found)
+
+    def test_smaller_squad_is_fine_when_the_kills_add_up(self):
+        """Un compagno uscito o crashato: nella schermata ci sono solo tre schede, e i totali tornano."""
+        self.assertEqual(messages(make_match(mode="Quad")), {})
 
     def test_confirmed_match_has_no_issues(self):
         self.assertEqual(messages(make_match(squad_kills=9, confirmed="Sì")), {})
