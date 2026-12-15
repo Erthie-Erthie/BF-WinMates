@@ -8,7 +8,7 @@ import json
 from functools import lru_cache
 from pathlib import Path
 
-from PIL import Image
+from PIL import Image, ImageChops
 
 TEMPLATES_PATH = Path(__file__).with_name("digit_templates.json")
 
@@ -37,7 +37,7 @@ def classify(glyph):
 
 def extract_glyphs(image):
     """Isola le cifre, da sinistra a destra, scartando virgole e cornici."""
-    gray = image.convert("L")
+    gray = _whiteness(image)
     gray = gray.resize(
         (round(gray.width * WORK_HEIGHT / gray.height), WORK_HEIGHT), Image.BICUBIC)
     darkest, brightest = _brightness_range(gray)
@@ -56,6 +56,13 @@ def extract_glyphs(image):
         if box[3] - box[1] >= height * 0.85 and box[2] - box[0] <= height
     ]
     return [_normalize(mask.crop(box)) for box in sorted(boxes)]
+
+
+def _whiteness(image):
+    """Quanto ogni pixel è bianco: il canale più scuro. Le cifre sono bianche, mentre la cornice arancione
+    di un record personale ("migliore di sempre") diventa scura e non si attacca più alle cifre."""
+    red, green, blue = image.convert("RGB").split()
+    return ImageChops.darker(ImageChops.darker(red, green), blue)
 
 
 def _brightness_range(gray):

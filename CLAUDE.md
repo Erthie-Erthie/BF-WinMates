@@ -217,8 +217,10 @@ Tema chiaro/scuro: colori in `docs/style.css` con `light-dark()`, scelta in `doc
   su un cielo chiaro non si legge), nessun piazzamento né totale di squadra, e in alto a destra VICTORY/DEFEAT con la durata
   (colonna `outcome`, "Vittoria"/"Sconfitta", in fondo a `COLUMNS`). Le modalità sono in `MULTIPLAYER_MODES` (Python e
   `stats.js`, un test controlla che coincidano), scritte come `recorder.mode_label`, così screenshot e partite registrate si
-  uniscono. Verificati il 15/12 un King of the Hill (letto tutto) e un Breakthrough (nomi in simboli e il punteggio nel
-  riquadro arancione evidenziato non si leggono: finiscono in Controlli).
+  uniscono. Verificati il 15/12 un King of the Hill e un Breakthrough, letti tutti tranne un nome scritto con simboli.
+- **Record personali**: il gioco evidenzia con una cornice arancione un valore che è il migliore di sempre del giocatore.
+  La cornice si attaccava alle cifre e il numero veniva scartato; ora `digits._whiteness` usa il canale più scuro, così
+  l'arancione diventa scuro e restano solo le cifre bianche. Le cornici bianche erano già separate dalle cifre.
   - La scheda: scelta della modalità (Tutte o una, quelle con almeno 5 partite o con partite nel periodo), riquadri con i
     dati dell'utente nel periodo (screenshot + partite registrate) confrontati con la sua media di sempre, tabella "Le tue
     modalità" dai totali ufficiali di tutte le stagioni (`recorder.mode_totals`, dalla `baseline`; solo nel programma, non
