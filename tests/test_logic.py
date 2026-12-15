@@ -126,6 +126,11 @@ class PlayedAtTest(unittest.TestCase):
         self.assertEqual(self.played(name, "2026-12-20T10:30"), ("2026-12-13", "16:00"))
         self.assertEqual(self.played("altro.png", "2026-12-20T10:30"), ("2026-12-20", "10:30"))
 
+    def test_full_time_in_the_name_wins(self):
+        """Gli screenshot salvati dal gioco hanno data e ora complete nel nome."""
+        name = "Battlefield_6_Screenshot_2026.12.15_-_18.41.16.76.webp"
+        self.assertEqual(self.played(name, "2026-12-20T10:30"), ("2026-12-15", "18:41"))
+
 
 class ImportTest(unittest.TestCase):
     """Due screenshot della stessa partita: il mio, incompleto, e quello di un amico."""

@@ -157,8 +157,13 @@ dall'utente).
   dall'utente): modalità, mappa, durata, risultato, nomi e livelli; in Controlli un solo avviso (`checks.WEAPONS_VIEW`,
   riconosciuta da almeno due giocatori presenti senza numeri) finché l'utente non conferma. I numeri dell'utente
   arrivano dalla partita registrata nello stesso periodo, se è una sola (`recorder.complete_screenshots`): così non
-  si conta due volte. **Lingua**: il lettore conosce solo le scritte inglesi (modalità, YOU, VICTORY/DEFEAT, PLACE,
-  specialità); con il gioco in italiano servirebbe uno screenshot per impararle. Nel font del gioco `I`, `l` e `1` sono uguali, quindi i nick nuovi
+  si conta due volte. **Lingua**: inglese e italiano. L'italiano è stato visto il 15/12 in un solo screenshot battle royale
+  Quad (16:9, 2048×1152, .webp salvato dal gioco, preso durante l'animazione quindi senza totali di squadra): "TU" al
+  posto di YOU, "2° POSTO" (l'OCR legge il ° come 0), "BATTLE ROYALE QUAD", quattro specialità, che si salvano con il
+  nome inglese (`_ITALIAN_HIGHLIGHTS` in `reader.py`). Ancora da vedere in italiano: multiplayer (VITTORIA/SCONFITTA e i
+  nomi delle modalità sono ipotesi), schermata con le armi, altre specialità. Se l'OCR non legge YOU/TU, la scheda di chi
+  ha fatto lo screenshot si riconosce dal riquadro chiaro della scritta (`_brightest_badge`). "Vehicles destroyed" è
+  il nome inglese supposto di "Veicoli distrutti". Nel font del gioco `I`, `l` e `1` sono uguali, quindi i nick nuovi
   possono richiedere una correzione, che poi vale anche per le partite future.
 - La somma delle kill dei giocatori è sempre uguale alle kill di squadra: è il controllo principale.
 - Uno screenshot fatto troppo presto non contiene kill e danni di squadra, o contiene un totale ancora in

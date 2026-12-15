@@ -9,9 +9,9 @@ from .duplicates import fill_missing, find_same
 from .names import NameBook
 from .reading.reader import NotAMatchScreenshot, read_match
 
-IMAGE_TYPES = {".png", ".jpg", ".jpeg", ".bmp"}
+IMAGE_TYPES = {".png", ".jpg", ".jpeg", ".bmp", ".webp"}
 # Da aumentare quando il lettore impara schermate nuove: i file scartati prima vengono riletti una volta
-READER_VERSION = 4      # 2: multiplayer; 3: durata su sfondo chiaro; 4: schermata con le armi
+READER_VERSION = 5      # 2: multiplayer; 3: durata su sfondo chiaro; 4: schermata con le armi; 5: gioco in italiano
 
 
 def folder_usage(folder):
@@ -84,8 +84,12 @@ def played_at(path):
     """Data e ora dal nome "N - AAAA-MM-GG - HHh"; i minuti dalla data del file.
 
     I minuti servono solo a ordinare le partite della stessa ora, e si usano
-    solo se la data del file è coerente con il nome.
+    solo se la data del file è coerente con il nome. Con data e ora complete nel nome, come negli screenshot
+    salvati dal gioco ("Battlefield_6_Screenshot_2026.12.15_-_18.41.16.76"), vale il nome.
     """
+    full = re.search(r"(\d{4})[-._](\d{2})[-._](\d{2})\D+(\d{1,2})[-.:_](\d{2})[-.:_]\d{2}", path.stem)
+    if full:
+        return f"{full[1]}-{full[2]}-{full[3]}", f"{int(full[4]):02d}:{full[5]}"
     modified = datetime.fromtimestamp(path.stat().st_mtime)
     found = re.search(r"(\d{4}-\d{2}-\d{2})\D+(\d{1,2})h", path.stem)
     if not found:

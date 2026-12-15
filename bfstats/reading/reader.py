@@ -2,7 +2,7 @@
 import re
 from difflib import SequenceMatcher, get_close_matches
 
-from PIL import Image
+from PIL import Image, ImageStat
 
 from ..columns import DEFEAT, MAX_PLAYERS, MULTIPLAYER_MODES, VICTORY, player_key
 from . import layout
@@ -18,10 +18,20 @@ _HIGHLIGHTS = [
     "Kills with assault rifles", "Kills with carbines", "Kills with smgs",
     "Kills with machine guns", "Kills with sniper rifles", "Headshot kills",
     "Teammates revived", "Dog tags taken", "Spot assists", "Missions completed",
-    "Safes cracked",
+    "Safes cracked", "Vehicles destroyed",
     # Multiplayer
     "Kills with pistols", "Kills with marksman rifles", "Melee kills", "Objectives captured & neutralized",
 ]
+# Le stesse con il gioco in italiano: si salvano con il nome inglese, così le statistiche restano unite.
+# Solo quelle viste in uno screenshot; le altre restano in italiano finché non se ne vede una.
+_ITALIAN_HIGHLIGHTS = {
+    "Uccisioni con fucili d'assalto": "Kills with assault rifles",
+    "Uccisioni con carabine": "Kills with carbines",
+    "Uccisioni con fucili da cecchino": "Kills with sniper rifles",
+    "Veicoli distrutti": "Vehicles destroyed",
+}
+# La scritta sopra la scheda di chi ha fatto lo screenshot, in inglese e in italiano
+_YOU = re.compile(r"\b(YOU|TU)\b")
 
 
 # Le letture da provare per i testi della testata: com'è, poi tenendo solo i pixel più bianchi di così
@@ -80,6 +90,10 @@ class _Screen:
     def number(self, region):
         return read_number(self._crop(region))
 
+    def brightness(self, region):
+        """Luminosità media, da 0 a 255."""
+        return ImageStat.Stat(self._crop(region).convert("L")).mean[0]
+
     def _crop(self, region):
         return self._image.crop(region.to_pixels(*self._image.size))
 
@@ -134,9 +148,9 @@ def _mode_likeness(title):
 def _read_outcome(screen):
     def parse(lines):
         text = " ".join(lines).upper()
-        if "VICTORY" in text:
+        if "VICTORY" in text or "VITTORIA" in text:     # l'italiano non è ancora stato visto in uno screenshot
             return VICTORY
-        return DEFEAT if "DEFEAT" in text else None
+        return DEFEAT if "DEFEAT" in text or "SCONFITTA" in text else None
 
     return _first_read(screen, layout.MATCH_TIME, parse)
 
@@ -152,6 +166,9 @@ def _read_duration(screen):
 def _read_placement(screen):
     text = " ".join(screen.lines(layout.PLACEMENT)).upper()
     found = re.search(r"([\dILOSBZ]+?)\s*(?:ST|ND|RD|TH)\s*PLACE", text)
+    if not found:
+        # In italiano "2° POSTO": l'OCR legge il ° come uno 0 ("20 POSTO"), quindi l'ultimo carattere si toglie
+        found = re.search(r"([\dILOSBZ]+?)\s*[0O°º]\s*POSTO", text)
     if not found:
         return None
     digits = found[1].translate(_LETTERS_TO_DIGITS)
@@ -170,7 +187,10 @@ def _read_players(screen, drop=0, with_numbers=True):
             break
     else:
         return []
-    cards = [(_is_you(screen, offset, drop), _read_card(screen, offset, drop, with_numbers)) for offset in offsets]
+    yours = [_is_you(screen, offset, drop) for offset in offsets]
+    if not any(yours):
+        yours = _brightest_badge(screen, offsets, drop)
+    cards = [(you, _read_card(screen, offset, drop, with_numbers)) for you, offset in zip(yours, offsets)]
     cards.sort(key=lambda card: not card[0])
     return [player for _, player in cards]
 
@@ -186,7 +206,17 @@ def _has_name(screen, offset, drop):
 
 
 def _is_you(screen, offset, drop):
-    return "YOU" in " ".join(screen.lines(layout.CARD_YOU.shifted(offset, drop))).upper()
+    return bool(_YOU.search(" ".join(screen.lines(layout.CARD_YOU.shifted(offset, drop))).upper()))
+
+
+def _brightest_badge(screen, offsets, drop):
+    """Quando l'OCR non legge YOU o TU (due lettere sfocate si perdono): la scritta sta in un riquadro chiaro, quindi
+    è sopra la scheda in cui quel punto è molto più chiaro che nelle altre (sugli screenshot provati 126-157 contro
+    al massimo 52)."""
+    light = [screen.brightness(layout.CARD_YOU.shifted(offset, drop)) for offset in offsets]
+    ranked = sorted(light, reverse=True)
+    found = len(ranked) > 1 and ranked[0] >= 90 and ranked[0] >= 2 * ranked[1]
+    return [found and value == ranked[0] for value in light]
 
 
 def _read_card(screen, offset, drop, with_numbers=True):
@@ -214,4 +244,7 @@ def _known_highlight(text):
     if not text:
         return None
     label = text.capitalize()
+    italian = get_close_matches(label, _ITALIAN_HIGHLIGHTS, n=1, cutoff=0.9)
+    if italian:
+        return _ITALIAN_HIGHLIGHTS[italian[0]]
     return next(iter(get_close_matches(label, _HIGHLIGHTS, n=1, cutoff=0.9)), label)
