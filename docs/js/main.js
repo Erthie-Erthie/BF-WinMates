@@ -4,7 +4,7 @@ import { attachTooltip, el } from './dom.js';
 import { hero } from './hero.js';
 import { language, t, translated } from './i18n.js';
 import { languagePicker, themeButton } from './preferences.js';
-import { filterMatches, filterOthers, isMultiplayer, playerNames, withAliases } from './stats.js';
+import { FREQUENT_MATCHES, filterMatches, filterOthers, isMultiplayer, playerNames, withAliases } from './stats.js';
 import { checks } from './views/checks.js';
 import { matchList } from './views/matches.js';
 import { mates } from './views/mates.js';
@@ -21,13 +21,14 @@ const PERIODS = [[0, t('Sempre')], [1, t('Oggi')], [7, t('Ultimi 7 giorni')], [3
 
 // filtered: la sezione usa i filtri; player: anche la scelta del giocatore;
 // others: anche le partite senza screenshot; local: solo nel programma
+// group: 'main' le sezioni principali, più in evidenza; 'tools' quelle di servizio, più piccole e a destra
 const VIEWS = [
   {
-    id: 'panoramica', label: t('Panoramica'), draw: overview, filtered: true, player: true, others: true,
+    id: 'panoramica', label: t('Panoramica'), group: 'main', draw: overview, filtered: true, player: true, others: true,
     hero: { image: 'cover', title: t('Panoramica'), text: t('Risultati, partite migliori e andamento') },
   },
   {
-    id: 'teammates', label: t('Teammates'), draw: mates, filtered: true,
+    id: 'teammates', label: t('Teammates'), group: 'main', draw: mates, filtered: true,
     hero: { image: 'rescue', title: t('Teammates'), text: t('Chi gioca meglio e con chi giochi meglio anche tu') },
   },
   {
@@ -44,15 +45,15 @@ const VIEWS = [
     hero: { image: 'advance', title: t('Multiplayer'), text: t('Breakthrough, Conquest, King of the Hill e le altre modalità') },
   },
   {
-    id: 'controlli', label: t('Controlli'), draw: checks, local: true,
+    id: 'controlli', label: t('Controlli'), group: 'tools', draw: checks, local: true,
     hero: { image: 'trench', title: t('Controlli'), text: t('Dati da verificare e nickname') },
   },
   {
-    id: 'ufficiali', label: t('Dati ufficiali'), draw: officialView, local: true,
+    id: 'ufficiali', label: t('Dati ufficiali'), group: 'tools', draw: officialView, local: true,
     hero: { image: 'helicopter', title: t('Dati ufficiali'), text: t('Confronto con i totali registrati dal gioco') },
   },
   {
-    id: 'impostazioni', label: t('Impostazioni'), draw: settings, local: true,
+    id: 'impostazioni', label: t('Impostazioni'), group: 'tools', draw: settings, local: true,
     hero: { image: 'tank', title: t('Impostazioni'), text: t('Screenshot, foglio Google e pagina per gli amici') },
   },
 ].filter((view) => !view.local || !readOnly);
@@ -154,10 +155,13 @@ function notices() {
 
 function drawTabs(current) {
   const problems = Object.keys(state.issues).length + (state.rejected?.length ?? 0);
-  find('tabs').replaceChildren(...VIEWS.map((view) => el('button', {
-    'aria-current': view === current ? 'page' : null,
+  const tab = (view) => el('button', {
+    class: view.group === 'main' ? 'main' : null, 'aria-current': view === current ? 'page' : null,
     onclick: () => { location.hash = view.id; },
-  }, view.label, view.id === 'controlli' && problems ? el('span', { class: 'badge' }, ` ${problems}`) : null)));
+  }, view.label, view.id === 'controlli' && problems ? el('span', { class: 'badge' }, ` ${problems}`) : null);
+  const tools = VIEWS.filter(({ group }) => group === 'tools');
+  find('tabs').replaceChildren(...VIEWS.filter((view) => !tools.includes(view)).map(tab),
+    tools.length ? el('div', { class: 'tools' }, tools.map(tab)) : '');
 }
 
 function drawStatus() {
@@ -176,7 +180,9 @@ function drawStatus() {
 
 function filterControls(view, allMatches) {
   const change = (name, value) => { filters[name] = value; draw(); };
-  const names = playerNames(allMatches.filter(({ mode }) => mode === filters.mode));
+  // Si sceglie solo fra chi ha abbastanza partite in questa modalità: con meno i numeri non dicono nulla
+  const names = playerNames(allMatches.filter(({ mode }) => mode === filters.mode))
+    .filter(({ name, matches }) => matches >= FREQUENT_MATCHES || name === state.config.nickname);
   if (!names.some(({ name }) => name === filters.player)) names.unshift({ name: filters.player, matches: 0 });
   const select = (label, name, options) => el('label', {}, label, el('select', {
     onchange: (event) => change(name, name === 'days' ? Number(event.target.value) : event.target.value),

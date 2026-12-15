@@ -40,7 +40,13 @@ export function themeButton() {
   const system = matchMedia('(prefers-color-scheme: dark)');
   const current = () => root.dataset.theme ?? (system.matches ? 'dark' : 'light');
   const button = el('button', { type: 'button', class: 'theme' });
-  const label = () => { button.textContent = current() === 'dark' ? `☀ ${t('Tema chiaro')}` : `☾ ${t('Tema scuro')}`; };
+  // Solo il simbolo, come la bandiera della lingua: il nome compare passandoci sopra
+  const label = () => {
+    const dark = current() === 'dark';
+    button.textContent = dark ? '☀' : '☾';
+    button.title = dark ? t('Tema chiaro') : t('Tema scuro');
+    button.setAttribute('aria-label', button.title);
+  };
   button.addEventListener('click', () => {
     root.dataset.theme = current() === 'dark' ? 'light' : 'dark';
     localStorage.setItem('theme', root.dataset.theme);

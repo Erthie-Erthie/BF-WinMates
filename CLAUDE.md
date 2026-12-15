@@ -135,6 +135,12 @@ dall'utente).
   e Duo insieme, unica eccezione alla separazione: il livello è del giocatore, non della modalità.
 - **Controlli**: l'icona della cartella apre Esplora file con lo screenshot selezionato (`App.show_file`, solo file già
   noti). Un file non riconosciuto che viene cancellato sparisce dall'elenco.
+- **Barra in alto** (15/12, chiesto dall'utente): Panoramica e Teammates sono il cuore del programma e sono più grandi
+  (`group: 'main'` in `main.js`); Controlli, Dati ufficiali e Impostazioni sono di servizio, piccole e a destra
+  (`group: 'tools'`). Lingua e tema sono solo simboli (bandiera con la V, ☾/☀), così tutto sta su una riga a 1280 px.
+  Icona della scheda del browser: `docs/icon.svg`, uguale a quella del desktop. Nei riquadri confronto e andamento
+  stanno in fondo (`.foot` in `tiles.js`), alla stessa altezza in tutta la riga. La scelta del giocatore (Panoramica,
+  Specialità) mostra solo chi ha almeno 5 partite nella modalità, più l'utente.
 - **Aspetto** (l'utente trovava la pagina "base e noiosa" e i numeri poco leggibili): tabelle ordinabili con
   ★ (il terzo clic su un'intestazione riporta l'ordine iniziale), numero di partite dentro le barre dei grafici giornalieri, grafici da mostrare o nascondere.
   Arancione = comandi, blu = dati. In Panoramica c'è la copertina del gioco (`library_hero.jpg`, chiesta dall'utente:

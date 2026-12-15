@@ -29,14 +29,16 @@ export function icon(name) {
 }
 
 // { icon, label, value, detail?, rate?: da 0 a 1, disegna una barra, comparison?, trend?: valori nel tempo, lead?: più grande }
+// Confronto e andamento stanno in fondo, così nei riquadri della stessa riga sono alla stessa altezza
 export function tile({ icon: name, label, value, detail, rate, comparison, trend, lead }) {
+  const foot = [comparison, trend ? sparkline(trend) : null].filter(Boolean);
   return el('div', { class: `tile ${lead ? 'lead' : ''}` },
-    el('div', { class: 'label' }, name ? icon(name) : null, label),
-    el('div', { class: 'value' }, value),
-    Number.isFinite(rate) ? el('div', { class: 'meter' }, el('span', { style: `width: ${rate * 100}%` })) : null,
-    detail ? el('div', { class: 'detail' }, detail) : null,
-    comparison ?? null,
-    trend ? sparkline(trend) : null);
+    el('div', { class: 'body' },
+      el('div', { class: 'label' }, name ? icon(name) : null, label),
+      el('div', { class: 'value' }, value),
+      Number.isFinite(rate) ? el('div', { class: 'meter' }, el('span', { style: `width: ${rate * 100}%` })) : null,
+      detail ? el('div', { class: 'detail' }, detail) : null),
+    foot.length ? el('div', { class: 'foot' }, foot) : null);
 }
 
 // "▲ testo", verde se "value" è migliore di "usual" e rosso se è peggiore. show: come si scrivono i valori
