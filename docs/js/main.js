@@ -2,6 +2,8 @@
 import { keepProgramOpen, loadState, readOnly, send } from './data.js';
 import { attachTooltip, el } from './dom.js';
 import { hero } from './hero.js';
+import { t, translated } from './i18n.js';
+import { languagePicker, themeButton } from './preferences.js';
 import { filterMatches, filterOthers, isMultiplayer, playerNames, withAliases } from './stats.js';
 import { checks } from './views/checks.js';
 import { matchList } from './views/matches.js';
@@ -15,43 +17,43 @@ import { specialties } from './views/specialties.js';
 
 const POLL_MS = 700;
 const MODES = ['Quad', 'Duo'];
-const PERIODS = [[0, 'Sempre'], [1, 'Oggi'], [7, 'Ultimi 7 giorni'], [30, 'Ultimi 30 giorni'], [90, 'Ultimi 90 giorni']];
+const PERIODS = [[0, t('Sempre')], [1, t('Oggi')], [7, t('Ultimi 7 giorni')], [30, t('Ultimi 30 giorni')], [90, t('Ultimi 90 giorni')]];
 
 // filtered: la sezione usa i filtri; player: anche la scelta del giocatore;
 // others: anche le partite senza screenshot; local: solo nel programma
 const VIEWS = [
   {
-    id: 'panoramica', label: 'Panoramica', draw: overview, filtered: true, player: true, others: true,
-    hero: { image: 'cover', title: 'Panoramica', text: 'Risultati, partite migliori e andamento' },
+    id: 'panoramica', label: t('Panoramica'), draw: overview, filtered: true, player: true, others: true,
+    hero: { image: 'cover', title: t('Panoramica'), text: t('Risultati, partite migliori e andamento') },
   },
   {
-    id: 'teammates', label: 'Teammates', draw: mates, filtered: true,
-    hero: { image: 'rescue', title: 'Teammates', text: 'Chi gioca meglio e con chi giochi meglio anche tu' },
+    id: 'teammates', label: t('Teammates'), draw: mates, filtered: true,
+    hero: { image: 'rescue', title: t('Teammates'), text: t('Chi gioca meglio e con chi giochi meglio anche tu') },
   },
   {
-    id: 'specialita', label: 'Specialità', draw: specialties, filtered: true, player: true,
-    hero: { image: 'sniper', title: 'Specialità', text: 'Le statistiche che il gioco mette in evidenza a fine partita, nelle battle royale' },
+    id: 'specialita', label: t('Specialità'), draw: specialties, filtered: true, player: true,
+    hero: { image: 'sniper', title: t('Specialità'), text: t('Le statistiche che il gioco mette in evidenza a fine partita, nelle battle royale') },
   },
   {
-    id: 'partite', label: 'Partite', draw: matchList, filtered: true, others: true,
-    hero: { image: 'assault', title: 'Partite', text: 'Le partite importate e quelle registrate senza screenshot' },
+    id: 'partite', label: t('Partite'), draw: matchList, filtered: true, others: true,
+    hero: { image: 'assault', title: t('Partite'), text: t('Le partite importate e quelle registrate senza screenshot') },
   },
   {
     // Ha la sua scelta della modalità: Quad e Duo non c'entrano
-    id: 'multiplayer', label: 'Multiplayer', draw: multiplayer, filtered: true, multiplayer: true,
-    hero: { image: 'advance', title: 'Multiplayer', text: 'Breakthrough, Conquest, King of the Hill e le altre modalità' },
+    id: 'multiplayer', label: t('Multiplayer'), draw: multiplayer, filtered: true, multiplayer: true,
+    hero: { image: 'advance', title: t('Multiplayer'), text: t('Breakthrough, Conquest, King of the Hill e le altre modalità') },
   },
   {
-    id: 'controlli', label: 'Controlli', draw: checks, local: true,
-    hero: { image: 'trench', title: 'Controlli', text: 'Dati da verificare e nickname' },
+    id: 'controlli', label: t('Controlli'), draw: checks, local: true,
+    hero: { image: 'trench', title: t('Controlli'), text: t('Dati da verificare e nickname') },
   },
   {
-    id: 'ufficiali', label: 'Dati ufficiali', draw: officialView, local: true,
-    hero: { image: 'helicopter', title: 'Dati ufficiali', text: 'Confronto con i totali registrati dal gioco' },
+    id: 'ufficiali', label: t('Dati ufficiali'), draw: officialView, local: true,
+    hero: { image: 'helicopter', title: t('Dati ufficiali'), text: t('Confronto con i totali registrati dal gioco') },
   },
   {
-    id: 'impostazioni', label: 'Impostazioni', draw: settings, local: true,
-    hero: { image: 'tank', title: 'Impostazioni', text: 'Screenshot, foglio Google e pagina per gli amici' },
+    id: 'impostazioni', label: t('Impostazioni'), draw: settings, local: true,
+    hero: { image: 'tank', title: t('Impostazioni'), text: t('Screenshot, foglio Google e pagina per gli amici') },
   },
 ].filter((view) => !view.local || !readOnly);
 
@@ -66,7 +68,7 @@ async function refresh() {
   try {
     state = await loadState();
   } catch (problem) {
-    find('status').replaceChildren(`⚠ ${problem.message}`);
+    find('status').replaceChildren(`⚠ ${translated(problem.message)}`);
     return;
   }
   draw();
@@ -84,7 +86,7 @@ async function pollJob() {
     try {
       state = await loadState();
     } catch (problem) {
-      find('status').replaceChildren(`⚠ ${problem.message}`);
+      find('status').replaceChildren(`⚠ ${translated(problem.message)}`);
       polling = false;
       return;
     }
@@ -136,16 +138,16 @@ function draw() {
 
 function emptyText(player) {
   if (!state.matches.length) {
-    return readOnly ? 'Il foglio non contiene ancora partite.'
-      : 'Nessuna partita importata. Scegli la cartella degli screenshot nelle impostazioni.';
+    return readOnly ? t('Il foglio non contiene ancora partite.')
+      : t('Nessuna partita importata. Scegli la cartella degli screenshot nelle impostazioni.');
   }
-  return `Nessuna partita ${filters.mode} di ${player} in questo periodo.`;
+  return t('Nessuna partita {mode} di {player} in questo periodo.', { mode: filters.mode, player });
 }
 
 function notices() {
   return el('div', { class: 'messages' },
     state.script_outdated ? scriptNotice(state.config) : null,
-    (state.job?.errors ?? []).map((text) => el('p', { class: 'message', role: 'alert' }, `⚠ ${text}`)));
+    (state.job?.errors ?? []).map((text) => el('p', { class: 'message', role: 'alert' }, `⚠ ${translated(text)}`)));
 }
 
 function drawTabs(current) {
@@ -158,16 +160,16 @@ function drawTabs(current) {
 
 function drawStatus() {
   if (readOnly) {
-    find('status').replaceChildren('Sola lettura');
+    find('status').replaceChildren(t('Sola lettura'));
     return;
   }
   find('status').replaceChildren(
-    el('span', {}, state.job.text),
+    el('span', {}, translated(state.job.text)),
     el('button', {
       class: 'primary', disabled: state.job.running,
       // Se il programma è chiuso, è refresh() a mostrare l'errore
       onclick: async () => { await send('refresh').catch(() => {}); refresh(); },
-    }, state.job.running ? 'Aggiornamento…' : 'Aggiorna'));
+    }, state.job.running ? t('Aggiornamento…') : t('Aggiorna')));
 }
 
 function filterControls(view, allMatches) {
@@ -178,13 +180,13 @@ function filterControls(view, allMatches) {
     onchange: (event) => change(name, name === 'days' ? Number(event.target.value) : event.target.value),
   }, options.map(([value, text]) => el('option', { value: String(value), selected: value === filters[name] }, text))));
 
-  if (view.multiplayer) return [select('Periodo', 'days', PERIODS)];
+  if (view.multiplayer) return [select(t('Periodo'), 'days', PERIODS)];
   return [
-    select('Periodo', 'days', PERIODS),
-    el('div', { class: 'segmented', role: 'group', 'aria-label': 'Modalità' }, MODES.map((mode) => el('button', {
+    select(t('Periodo'), 'days', PERIODS),
+    el('div', { class: 'segmented', role: 'group', 'aria-label': t('Modalità') }, MODES.map((mode) => el('button', {
       'aria-pressed': String(mode === filters.mode), onclick: () => change('mode', mode),
     }, mode))),
-    ...(view.player ? [select('Giocatore', 'player', names.map(({ name, matches }) => [name, `${name} (${matches})`]))] : []),
+    ...(view.player ? [select(t('Giocatore'), 'player', names.map(({ name, matches }) => [name, `${name} (${matches})`]))] : []),
     // Dei compagni si conoscono solo le partite con lo screenshot
     ...(view.others && (!view.player || filters.player === state.config.nickname) ? [otherModesControl((checked) => {
       localStorage.setItem(OTHER_MODES_KEY, String(checked));
@@ -196,12 +198,14 @@ function filterControls(view, allMatches) {
 function otherModesControl(onChange) {
   const control = el('label', { class: 'check' },
     el('input', { type: 'checkbox', checked: filters.otherModes, onchange: ({ target }) => onChange(target.checked) }),
-    'Conta anche le altre modalità');
-  attachTooltip(control, null, ['Aggiunge alle tue statistiche Conquest, Breakthrough, Solo, Trio e tutte le altre, '
-    + 'ricavate dai totali ufficiali. Quad e Duo restano separate fra loro.']);
+    t('Conta anche le altre modalità'));
+  attachTooltip(control, null, [t('Aggiunge alle tue statistiche Conquest, Breakthrough, Solo, Trio e tutte le altre, ricavate dai totali ufficiali. Quad e Duo restano separate fra loro.')]);
   return control;
 }
 
+find('preferences').replaceChildren(languagePicker(), themeButton());
+find('tabs').setAttribute('aria-label', t('Sezioni'));
+find('footer').replaceChildren(t('Progetto amatoriale, non affiliato a Electronic Arts né approvato da EA. Immagini di Battlefield 6 © Electronic Arts, dalla pagina Steam del gioco.'));
 document.addEventListener('visibilitychange', showNewMatches);
 window.addEventListener('hashchange', () => { if (state) draw(); });
 keepProgramOpen();

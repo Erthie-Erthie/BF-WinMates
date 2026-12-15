@@ -74,8 +74,17 @@ parti di Teammates: la classifica e la squadra), `js/dom.js` tabelle ordinabili,
 Le statistiche si calcolano solo in `docs/js/stats.js`, così valgono sia in locale sia
 nella pagina per gli amici (`?sheet=ID`, legge il CSV del foglio).
 
-Tema chiaro/scuro: colori in `docs/style.css` con `light-dark()`, scelta in `docs/js/theme.js`
-(segue il sistema finché l'utente non preme il pulsante, poi resta salvata nel browser).
+Tema chiaro/scuro: colori in `docs/style.css` con `light-dark()`, pulsante in `docs/js/preferences.js`, applicato prima
+del disegno da `theme.js` (segue il sistema finché l'utente non preme il pulsante, poi resta salvato nel browser).
+
+**Lingue** (chieste dall'utente il 15/12): italiano, inglese e spagnolo, scelte con le bandierine accanto al tema
+(`preferences.js`; senza scelta vale la lingua del browser, altrimenti l'inglese). Il codice resta scritto in italiano:
+`t('testo italiano', { valori })` in `docs/js/i18n.js` cerca la traduzione in `docs/js/locales/en.js` ed `es.js`, che hanno
+per chiave il testo italiano esatto. Le chiavi sono un solo testo fra apici (niente `${}` né `+`) e il test
+`tests/test_i18n.py` controlla che ognuna abbia entrambe le traduzioni: **ogni testo nuovo dell'interfaccia va aggiunto ai
+due file**. Il Python resta in italiano (anche il foglio): i suoi messaggi, errori e nomi delle colonne si mostrano con
+`translated()`, che usa le chiavi con le graffe come modelli. Un testo senza traduzione resta in italiano. Le scritte del
+gioco (modalità, specialità) restano in inglese.
 
 ## Decisioni e fatti verificati
 

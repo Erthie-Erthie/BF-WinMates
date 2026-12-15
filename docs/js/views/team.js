@@ -3,6 +3,7 @@
 import { donut } from '../charts.js';
 import { card, el, table } from '../dom.js';
 import * as format from '../format.js';
+import { t } from '../i18n.js';
 import { contributions, FREQUENT_MATCHES, players, squad, teams } from '../stats.js';
 import { comparison, tile } from '../tiles.js';
 
@@ -12,9 +13,9 @@ const COLORS = ['s1', 's2', 's3', 's4'];
 // Le voci che contano per una squadra: danni e posizione media dicono quasi le stesse cose.
 // count: il numero effettivo, scritto fra parentesi dopo la percentuale
 const KEY_RESULTS = [
-  { label: 'Vittorie', field: 'winRate', count: 'wins', show: format.percent, icon: 'trophy' },
+  { label: t('Vittorie'), field: 'winRate', count: 'wins', show: format.percent, icon: 'trophy' },
   { label: 'Top 3', field: 'top3Rate', count: 'top3', show: format.percent, icon: 'podium' },
-  { label: 'Media kill di squadra', field: 'squadKills', show: format.decimal, icon: 'kills' },
+  { label: t('Media kill di squadra'), field: 'squadKills', show: format.decimal, icon: 'kills' },
 ];
 const withCount = ({ field, count, show }, row) => [show(row[field]), count ? el('small', { class: 'count' }, `(${row[count]})`) : null];
 
@@ -23,9 +24,10 @@ let picked = [];
 
 const byName = (a, b) => a.localeCompare(b);
 const keyOf = (names) => [...names].sort(byName).join('\n');
-const matchCount = (count) => `${count} ${count === 1 ? 'partita' : 'partite'}`;
+const matchCount = (count) => (count === 1 ? t('{n} partita', { n: count }) : t('{n} partite', { n: count }));
 // "A", "A e B", "A, B e C"
-const together = (names) => names.join(', ').replace(/, ([^,]*)$/, ' e $1');
+const together = (names) => (names.length > 1
+  ? t('{list} e {last}', { list: names.slice(0, -1).join(', '), last: names.at(-1) }) : names.join(''));
 
 // mates: i teammates abituali; mine: le medie dell'utente con chiunque
 export function squads(me, mates, matches, mine) {
@@ -33,23 +35,21 @@ export function squads(me, mates, matches, mine) {
   const names = [...mates].sort((a, b) => b.matches - a.matches).map(({ name }) => name);
   const frequent = teams(me, matches, new Set(names))
     .filter((team) => team.matches >= FREQUENT_MATCHES).slice(0, TOP_SQUADS);
-  const picker = el('div', { class: 'toggles', role: 'group', 'aria-label': 'Chi c’era in squadra' });
+  const picker = el('div', { class: 'toggles', role: 'group', 'aria-label': t('Chi c’era in squadra') });
   const head = el('div', { class: 'squad-head' });
   const result = el('div', { class: 'stack' });
   const list = el('div');
-  const chosen = card('La tua squadra', 'Scegli chi c’era insieme a te: contano tutte le partite in cui c’erano '
-    + 'tutti quelli scelti, chiunque fosse negli altri posti. Il numero accanto a ogni nome dice quante partite '
-    + 'restano aggiungendolo. ▲ e ▼ confrontano la squadra con la tua media con chiunque.', head, result);
+  const chosen = card(t('La tua squadra'), t('Scegli chi c’era insieme a te: contano tutte le partite in cui c’erano tutti quelli scelti, chiunque fosse negli altri posti. Il numero accanto a ogni nome dice quante partite restano aggiungendolo. ▲ e ▼ confrontano la squadra con la tua media con chiunque.'), head, result);
   chosen.classList.add('squad');
 
   function pick(choice) {
     picked = [...choice].sort(byName);
     const current = squad(me, matches, picked);
-    picker.replaceChildren(el('span', {}, 'Tu +'), ...names.map((name) => chip(name, current)));
+    picker.replaceChildren(el('span', {}, t('Tu +')), ...names.map((name) => chip(name, current)));
     head.replaceChildren(el('div', { class: 'stack' }, picker,
-      picked.length ? el('h3', {}, together(['Tu', ...picked])) : null), picked.length ? totals(current) : null);
+      picked.length ? el('h3', {}, together([t('Tu'), ...picked])) : null), picked.length ? totals(current) : null);
     result.replaceChildren(...(picked.length ? squadResult(me, current, mine)
-      : [el('p', { class: 'note' }, 'Scegli almeno un teammate.')]));
+      : [el('p', { class: 'note' }, t('Scegli almeno un teammate.'))]));
     list.replaceChildren(squadTable(frequent, mine, (row) => {
       pick(row.others);
       chosen.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -66,7 +66,7 @@ export function squads(me, mates, matches, mine) {
       type: 'button', 'aria-pressed': String(isPicked), disabled: !isPicked && (isFull || !count),
       onclick: () => pick(isPicked ? picked.filter((other) => other !== name) : [...kept, name]),
     }, name, isFull ? null : el('small', {}, ` ${count}`));
-    if (button.disabled) button.title = isFull ? 'La squadra è completa' : 'Mai in squadra con quelli scelti';
+    if (button.disabled) button.title = isFull ? t('La squadra è completa') : t('Mai in squadra con quelli scelti');
     return button;
   }
 
@@ -74,18 +74,16 @@ export function squads(me, mates, matches, mine) {
   const isValid = picked.length && picked.every((name) => names.includes(name)) && squad(me, matches, picked).matches;
   pick(isValid ? picked : (frequent[0]?.others ?? names.slice(0, 1)));
   return el('div', { class: 'stack' }, chosen,
-    card('Le squadre più giocate', `Quelle con almeno ${FREQUENT_MATCHES} partite. Ogni riga conta tutte le partite in `
-      + 'cui c’erano quei teammates, quindi le righe possono condividere delle partite. La riga in alto è la tua media '
-      + 'con chiunque. Clicca una riga per sceglierla come squadra.', list));
+    card(t('Le squadre più giocate'), t('Quelle con almeno {n} partite. Ogni riga conta tutte le partite in cui c’erano quei teammates, quindi le righe possono condividere delle partite. La riga in alto è la tua media con chiunque. Clicca una riga per sceglierla come squadra.', { n: FREQUENT_MATCHES }), list));
 }
 
 // I totali di tutta la squadra nelle partite scelte
 function totals({ matches, squadKillsTotal, squadDeathsTotal }) {
   const figure = (value, label) => el('div', {}, el('strong', {}, format.whole(value)), el('span', {}, label));
   return el('div', { class: 'figures squad-totals' },
-    figure(matches, matches === 1 ? 'partita giocata' : 'partite giocate'),
-    figure(squadKillsTotal, 'kill della squadra'),
-    figure(squadDeathsTotal, 'morti della squadra'));
+    figure(matches, matches === 1 ? t('partita giocata') : t('partite giocate')),
+    figure(squadKillsTotal, t('kill della squadra')),
+    figure(squadDeathsTotal, t('morti della squadra')));
 }
 
 function squadResult(me, current, mine) {
@@ -93,7 +91,7 @@ function squadResult(me, current, mine) {
   // Il colore segue il giocatore, uguale nei due grafici; l'ordine va dal valore più alto, con "Altri" in fondo
   const share = (title, field, total) => el('div', {}, el('h3', {}, title),
     donut(contributions(current.games, members, field)
-      .map(({ name, value }, i) => ({ label: name ?? 'Altri', value, color: name ? COLORS[i] : 'others' }))
+      .map(({ name, value }, i) => ({ label: name ?? t('Altri'), value, color: name ? COLORS[i] : 'others' }))
       .filter(({ color, value }) => color !== 'others' || value > 0)     // "Altri" solo se qualcuno ha riempito la squadra
       .sort((a, b) => (a.color === 'others') - (b.color === 'others') || (b.value || 0) - (a.value || 0)),
     { format: format.decimal, total }));
@@ -104,16 +102,16 @@ function squadResult(me, current, mine) {
       comparison: versusUsual(current[result.field], mine[result.field], result.show),
     }))),
     el('div', { class: 'grid' },
-      share('Chi fa le kill', 'kills', 'kill a partita'),
-      share('Chi fa gli assist', 'assists', 'assist a partita')),
-    el('details', {}, el('summary', {}, 'Tutti i numeri dei giocatori'), table([
-      { label: 'Giocatore', text: true, get: (row) => row.name },
-      { label: 'Kill', get: (row) => row.kills, show: format.decimal, best: 'max' },
-      { label: 'Assist', get: (row) => row.assists, show: format.decimal, best: 'max' },
-      { label: 'Morti', get: (row) => row.deaths, show: format.decimal, best: 'min' },
+      share(t('Chi fa le kill'), 'kills', t('kill a partita')),
+      share(t('Chi fa gli assist'), 'assists', t('assist a partita'))),
+    el('details', {}, el('summary', {}, t('Tutti i numeri dei giocatori')), table([
+      { label: t('Giocatore'), text: true, get: (row) => row.name },
+      { label: t('Kill'), get: (row) => row.kills, show: format.decimal, best: 'max' },
+      { label: t('Assist'), get: (row) => row.assists, show: format.decimal, best: 'max' },
+      { label: t('Morti'), get: (row) => row.deaths, show: format.decimal, best: 'min' },
       { label: 'K/D', get: (row) => row.killDeath, show: format.ratio, best: 'max' },
       { label: 'KDA', get: (row) => row.kda, show: format.ratio, best: 'max' },
-      { label: 'Punteggio', get: (row) => row.score, show: format.whole, best: 'max' },
+      { label: t('Punteggio'), get: (row) => row.score, show: format.whole, best: 'max' },
       damageColumn,
     ], people, { id: 'squadra-giocatori' }), damageNote(people)),
   ];
@@ -121,28 +119,31 @@ function squadResult(me, current, mine) {
 
 // I danni dei singoli giocatori si conoscono solo in alcune partite: vedi bfstats/damage.py
 export const damageColumn = {
-  label: 'Danni', get: (row) => row.damage, best: 'max',
+  label: t('Danni'), get: (row) => row.damage, best: 'max',
   show: (value, row) => (row.damageMatches ? [format.whole(value), el('small', { class: 'count' }, ` (${row.damageMatches})`)] : '–'),
 };
 export const damageNote = (rows) => el('p', { class: 'note' }, rows.some((row) => row.damageMatches)
-  ? 'Danni: media a partita, fra parentesi in quante partite sono noti. Arrivano dai totali ufficiali, solo per le '
-    + 'partite giocate con il programma aperto e solo per chi ha un profilo EA pubblico.'
-  : 'Danni: arriveranno dalle prossime partite giocate con il programma aperto, per chi ha un profilo EA pubblico.');
+  ? t('Danni: media a partita, fra parentesi in quante partite sono noti. Arrivano dai totali ufficiali, solo per le partite giocate con il programma aperto e solo per chi ha un profilo EA pubblico.')
+  : t('Danni: arriveranno dalle prossime partite giocate con il programma aperto, per chi ha un profilo EA pubblico.'));
 
 function versusUsual(value, usual, show) {
-  const side = show(value) === show(usual) ? 'uguale alla' : `${value > usual ? 'sopra' : 'sotto'} la`;
-  return comparison(value, usual, { show, text: `${side} tua media (${show(usual)})` });
+  const shownUsual = show(usual);
+  let text;
+  if (show(value) === shownUsual) text = t('uguale alla tua media ({value})', { value: shownUsual });
+  else if (value > usual) text = t('sopra la tua media ({value})', { value: shownUsual });
+  else text = t('sotto la tua media ({value})', { value: shownUsual });
+  return comparison(value, usual, { show, text });
 }
 
 function squadTable(rows, mine, onRowClick) {
   if (!rows.length) {
-    return el('p', { class: 'note' }, `In questo periodo nessuna squadra ha almeno ${FREQUENT_MATCHES} partite.`);
+    return el('p', { class: 'note' }, t('In questo periodo nessuna squadra ha almeno {n} partite.', { n: FREQUENT_MATCHES }));
   }
-  const usual = { ...mine, others: ['chiunque'], isUsual: true };
+  const usual = { ...mine, others: [t('chiunque')], isUsual: true };
   const selected = rows.find(({ others }) => keyOf(others) === keyOf(picked));
   return el('div', { class: 'ranking teams' }, table([
     {
-      label: 'Tu con', text: true, get: (row) => together(row.others),
+      label: t('Tu con'), text: true, get: (row) => together(row.others),
       show: (label, row) => [label, el('small', {}, matchCount(row.matches))],
     },
     ...KEY_RESULTS.map((result) => ({

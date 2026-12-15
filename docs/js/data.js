@@ -1,5 +1,6 @@
 // Da dove arrivano i dati: dal programma in locale oppure, per gli amici,
 // direttamente dal foglio Google (pagina aperta con ?sheet=ID_DEL_FOGLIO).
+import { t } from './i18n.js';
 
 const sheetId = new URLSearchParams(location.search).get('sheet');
 export const readOnly = Boolean(sheetId);
@@ -29,15 +30,15 @@ export async function waitForRestart(started) {
     const state = await loadState().catch(() => null);
     if (state && state.version.started !== started) return;
   }
-  throw new Error('Il programma non è ripartito: riaprilo dall’icona sul desktop');
+  throw new Error(t('Il programma non è ripartito: riaprilo dall’icona sul desktop'));
 }
 
 async function request(path, options) {
   const response = await fetch(path, options).catch(() => {
-    throw new Error('Il programma è chiuso: riaprilo dall’icona sul desktop');
+    throw new Error(t('Il programma è chiuso: riaprilo dall’icona sul desktop'));
   });
   const data = await response.json();
-  if (!response.ok) throw new Error(data.error ?? 'Errore imprevisto');
+  if (!response.ok) throw new Error(data.error ?? t('Errore imprevisto'));
   return data;
 }
 
@@ -48,7 +49,7 @@ export const sheetCsvUrl = (id) => sheetAddress(id, 'export?format=csv');
 async function loadFromSheet() {
   const [response, aliases, others] = await Promise.all([
     fetch(sheetCsvUrl(sheetId)), sheetRows('Soprannomi', 'Nickname'), sheetRows('Altre partite', 'Riferimento')]);
-  if (!response.ok) throw new Error('Foglio Google non accessibile: deve essere visibile a chiunque abbia il link');
+  if (!response.ok) throw new Error(t('Foglio Google non accessibile: deve essere visibile a chiunque abbia il link'));
   // Riga 1: chiavi, riga 2: intestazioni, dalla 3: partite
   const [keys = [], , ...rows] = parseCsv(await response.text());
   const matches = rows

@@ -4,32 +4,33 @@
 import { chartGrid, horizontalBars } from '../charts.js';
 import { card, el, table } from '../dom.js';
 import * as format from '../format.js';
+import { t } from '../i18n.js';
 import {
   compareHighlight, FREQUENT_MATCHES, frequentTeammates, gamesOf, highlights,
 } from '../stats.js';
 
 // Usate anche dalla scheda Multiplayer, che ha le sue specialità
 export const COLUMNS = [
-  { label: 'Specialità', text: true, get: (row) => row.label },
-  { label: 'Volte', get: (row) => row.times, show: format.whole },
-  { label: 'Totale', get: (row) => row.total, show: format.whole },
-  { label: 'Media', get: (row) => row.average, show: format.decimal },
-  { label: 'Migliore', get: (row) => row.best, show: format.whole },
+  { label: t('Specialità'), text: true, get: (row) => row.label },
+  { label: t('Volte'), get: (row) => row.times, show: format.whole },
+  { label: t('Totale'), get: (row) => row.total, show: format.whole },
+  { label: t('Media'), get: (row) => row.average, show: format.decimal },
+  { label: t('Migliore'), get: (row) => row.best, show: format.whole },
 ];
 
 const COMPARISON = [
-  { label: 'Giocatore', text: true, get: (row) => row.name },
-  { label: 'Media', get: (row) => row.average, show: format.decimal, best: 'max' },
-  { label: 'Migliore', get: (row) => row.best, show: format.whole, best: 'max' },
-  { label: 'Totale', get: (row) => row.total, show: format.whole, best: 'max' },
-  { label: 'Volte', get: (row) => row.times, show: format.whole, best: 'max' },
-  { label: 'Partite', get: (row) => row.matches, show: format.whole },
-  { label: 'Frequenza', get: (row) => row.share, show: format.percent, best: 'max' },
+  { label: t('Giocatore'), text: true, get: (row) => row.name },
+  { label: t('Media'), get: (row) => row.average, show: format.decimal, best: 'max' },
+  { label: t('Migliore'), get: (row) => row.best, show: format.whole, best: 'max' },
+  { label: t('Totale'), get: (row) => row.total, show: format.whole, best: 'max' },
+  { label: t('Volte'), get: (row) => row.times, show: format.whole, best: 'max' },
+  { label: t('Partite'), get: (row) => row.matches, show: format.whole },
+  { label: t('Frequenza'), get: (row) => row.share, show: format.percent, best: 'max' },
 ];
 
 const MODES = [
-  { key: 'giocatori', label: 'Per giocatore', draw: byPlayer },
-  { key: 'confronto', label: 'Confronta una specialità', draw: comparison },
+  { key: 'giocatori', label: t('Per giocatore'), draw: byPlayer },
+  { key: 'confronto', label: t('Confronta una specialità'), draw: comparison },
 ];
 
 // Le scelte restano le stesse quando la pagina si ridisegna
@@ -53,27 +54,32 @@ export function specialties({ matches, allMatches, filters }) {
   choose(chosenMode);
 
   return el('div', { class: 'stack' },
-    el('div', {}, el('div', { class: 'segmented', role: 'group', 'aria-label': 'Come mostrare le specialità' }, buttons)),
+    el('div', {}, el('div', { class: 'segmented', role: 'group', 'aria-label': t('Come mostrare le specialità') }, buttons)),
     content,
-    el('p', { class: 'note' }, `Solo le partite ${filters.mode}: le specialità del multiplayer sono nella scheda Multiplayer. `
-      + 'Totale, media e migliore contano solo le partite in cui il gioco ha assegnato la specialità: '
-      + `nelle altre il valore non si conosce. Compaiono i compagni con almeno ${FREQUENT_MATCHES} partite insieme a ${name} in totale.`));
+    el('p', { class: 'note' }, t('Solo le partite {mode}: le specialità del multiplayer sono nella scheda Multiplayer. Totale, media e migliore contano solo le partite in cui il gioco ha assegnato la specialità: nelle altre il valore non si conosce. Compaiono i compagni con almeno {n} partite insieme a {name} in totale.', { mode: filters.mode, n: FREQUENT_MATCHES, name })));
 }
 
 function byPlayer(people) {
   return el('div', { class: 'grid' }, people.map(({ name, games }, i) => card(
-    name, null, el('p', { class: 'note' }, `${games.length} ${i ? 'partite insieme' : 'partite'}`),
+    name, null, el('p', { class: 'note' }, gameCount(games.length, i > 0)),
     table(COLUMNS, highlights(games), { id: `specialita-${name}` }),
   )));
 }
 
+// "3 partite" per il giocatore, "3 partite insieme" per i compagni
+function gameCount(n, isTogether) {
+  if (isTogether) return n === 1 ? t('{n} partita insieme', { n }) : t('{n} partite insieme', { n });
+  return n === 1 ? t('{n} partita', { n }) : t('{n} partite', { n });
+}
+
 function comparison(people) {
   const available = highlights(people.flatMap(({ games }) => games));
-  if (!available.length) return el('p', { class: 'empty' }, 'Nessuna specialità in questo periodo.');
+  if (!available.length) return el('p', { class: 'empty' }, t('Nessuna specialità in questo periodo.'));
 
   const detail = el('div');
-  const select = el('select', { 'aria-label': 'Specialità', onchange: () => choose(select.value) },
-    available.map(({ label, times }) => el('option', { value: label }, `${label} · ${times} ${times === 1 ? 'volta' : 'volte'}`)));
+  const select = el('select', { 'aria-label': t('Specialità'), onchange: () => choose(select.value) },
+    available.map(({ label, times }) => el('option', { value: label },
+      `${label} · ${times === 1 ? t('{n} volta', { n: times }) : t('{n} volte', { n: times })}`)));
   function choose(label) {
     chosenHighlight = available.some((each) => each.label === label) ? label : available[0].label;
     select.value = chosenHighlight;
@@ -81,17 +87,17 @@ function comparison(people) {
   }
   choose(chosenHighlight);
   return el('div', { class: 'stack' },
-    el('div', { class: 'team-choice' }, el('h2', { class: 'section' }, 'Specialità'), select), detail);
+    el('div', { class: 'team-choice' }, el('h2', { class: 'section' }, t('Specialità')), select), detail);
 }
 
 function highlightDetail(label, rows) {
   return el('div', { class: 'stack' },
-    card(label, 'Dalla media più alta. Clicca un’intestazione per ordinare; ★ indica il valore migliore.',
+    card(label, t('Dalla media più alta. Clicca un’intestazione per ordinare; ★ indica il valore migliore.'),
       table(COMPARISON, rows, { id: 'specialita-confronto' })),
     chartGrid('specialita', [
-      ranking('media', 'Valore medio', 'Nelle partite in cui è stata assegnata', rows, 'average', format.decimal),
-      ranking('migliore', 'Valore migliore', 'In una sola partita', rows, 'best', format.whole),
-      ranking('frequenza', 'Frequenza', 'In quante partite è stata assegnata', rows, 'share', format.percent, 1),
+      ranking('media', t('Valore medio'), t('Nelle partite in cui è stata assegnata'), rows, 'average', format.decimal),
+      ranking('migliore', t('Valore migliore'), t('In una sola partita'), rows, 'best', format.whole),
+      ranking('frequenza', t('Frequenza'), t('In quante partite è stata assegnata'), rows, 'share', format.percent, 1),
     ]));
 }
 
@@ -103,7 +109,9 @@ function ranking(key, title, note, rows, field, show, max) {
       label: row.name,
       value: row[field],
       title: show(row[field]),
-      lines: [row.name, `Assegnata ${row.times} ${row.times === 1 ? 'volta' : 'volte'} su ${row.matches} partite`],
+      lines: [row.name, row.times === 1
+        ? t('Assegnata {times} volta su {matches} partite', { times: row.times, matches: row.matches })
+        : t('Assegnata {times} volte su {matches} partite', { times: row.times, matches: row.matches })],
     })), { format: show, max }),
   };
 }

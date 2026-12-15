@@ -1,5 +1,6 @@
 // Piccoli aiuti per costruire la pagina. I testi sono sempre inseriti come testo,
 // mai come HTML: i nickname arrivano dall'esterno.
+import { locale } from './i18n.js';
 
 export function el(tag, attributes = {}, ...children) {
   const node = document.createElement(tag);
@@ -39,7 +40,7 @@ export const externalLink = (href, text) => el('a', { href, target: '_blank', re
 export const withDetail = (value, detail) => [value, el('small', {}, detail)];
 
 const hasValue = (value) => value !== null && value !== undefined && !Number.isNaN(value);
-const compare = (a, b) => (typeof a === 'string' ? a.localeCompare(b, 'it', { numeric: true }) : a - b);
+const compare = (a, b) => (typeof a === 'string' ? a.localeCompare(b, locale, { numeric: true }) : a - b);
 
 // L'ordinamento scelto resta anche quando la pagina si ridisegna: { id tabella: { label, descending } }
 const chosenSorts = new Map();

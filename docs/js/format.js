@@ -1,8 +1,10 @@
+import { language, locale } from './i18n.js';
+
 const orDash = (format) => (value) => (Number.isFinite(value) ? format(value) : '–');
 
 // Un numero scritto con "decimals" decimali. round dà il valore come appare, per confrontare quello che si vede
 function number(decimals, scale = 1, suffix = '') {
-  const formatter = new Intl.NumberFormat('it-IT', {
+  const formatter = new Intl.NumberFormat(locale, {
     minimumFractionDigits: decimals, maximumFractionDigits: decimals, useGrouping: 'always',
   });
   const show = orDash((value) => `${formatter.format(value * scale)}${suffix}`);
@@ -15,7 +17,11 @@ export const whole = number(0);
 export const decimal = number(1);
 export const ratio = number(2);
 export const percent = number(0, 100, '%');
-export const place = orDash((value) => `${value}°`);
+
+// 1° in italiano e spagnolo, 1st in inglese
+const ORDINALS = new Intl.PluralRules('en', { type: 'ordinal' });
+const SUFFIXES = { one: 'st', two: 'nd', few: 'rd', other: 'th' };
+export const place = orDash((value) => (language === 'en' ? `${value}${SUFFIXES[ORDINALS.select(value)]}` : `${value}°`));
 
 // "2026-12-13" -> "13/12/2026"
 export const date = (text) => (text ? text.split('-').reverse().join('/') : '–');

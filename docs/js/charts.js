@@ -1,5 +1,6 @@
 // Grafici in SVG, senza librerie. Ogni grafico mostra anche i suoi dati come testo o tabella.
 import { attachTooltip, card, el, table } from './dom.js';
+import { t } from './i18n.js';
 
 const HEIGHT = 230;
 const MARGIN = { top: 22, right: 8, bottom: 28, left: 48 };
@@ -27,7 +28,7 @@ export function columnChart(data, options) {
 // Linea nel tempo. L'asse verticale non parte da zero: conta la crescita, non la quantità.
 // data: [{ at: istante in millisecondi, label, tableLabel?, value, title, lines }], in ordine di tempo
 export function lineChart(data, options) {
-  if (data.length < 2) return el('p', { class: 'empty' }, 'Servono almeno due partite.');
+  if (data.length < 2) return el('p', { class: 'empty' }, t('Servono almeno due partite.'));
   return el('div', {}, responsive((width) => drawLine(data, options, width)), dataTable(data, options));
 }
 
@@ -173,8 +174,8 @@ function legend([strong, muted]) {
 }
 
 function dataTable(data, { format, valueLabel, countLabel }) {
-  return el('details', {}, el('summary', {}, 'Mostra i dati in tabella'), table([
-    { label: 'Voce', text: true, get: (item) => item.tableLabel ?? item.label },
+  return el('details', {}, el('summary', {}, t('Mostra i dati in tabella')), table([
+    { label: t('Voce'), text: true, get: (item) => item.tableLabel ?? item.label },
     { label: valueLabel, get: (item) => item.value, show: format },
     ...(countLabel ? [{ label: countLabel, get: (item) => item.count }] : []),
   ], data, { id: `dati-${valueLabel}` }));
@@ -196,7 +197,7 @@ export function horizontalBars(data, { format, max }) {
 export function donut(data, { format, total }) {
   const parts = data.filter(({ value }) => value > 0);
   const sum = parts.reduce((all, { value }) => all + value, 0);
-  if (!sum) return el('p', { class: 'empty' }, 'Nessun dato.');
+  if (!sum) return el('p', { class: 'empty' }, t('Nessun dato.'));
   const share = (value) => `${Math.round((value / sum) * 100)}%`;
   let start = 0;
   const slices = parts.map(({ label, value, color }) => {
@@ -205,7 +206,7 @@ export function donut(data, { format, total }) {
       class: `slice ${color}`, d: ring(start, Math.min(end, start + 0.9999)),
       tabindex: 0, role: 'img', 'aria-label': `${label}: ${format(value)}, ${share(value)}`,
     });
-    attachTooltip(slice, format(value), [label, `${share(value)} del totale`]);
+    attachTooltip(slice, format(value), [label, t('{share} del totale', { share: share(value) })]);
     start = end;
     return slice;
   });
@@ -244,7 +245,7 @@ export function sparkline(values) {
 // Grafici, o altri contenuti, che si possono mostrare o nascondere; la scelta resta salvata nel browser.
 // charts: [{ key, title, note?, wide?: occupa tutta la riga, plain?: ha già le sue schede, draw: () => grafico }]
 // options: { label, closed: la prima volta sono tutti nascosti }
-export function chartGrid(id, charts, { label = 'Grafici', closed = false } = {}) {
+export function chartGrid(id, charts, { label = t('Grafici'), closed = false } = {}) {
   const storageKey = `hidden-charts-${id}`;
   const saved = localStorage.getItem(storageKey);
   const hidden = new Set(saved ? JSON.parse(saved) : charts.filter(() => closed).map(({ key }) => key));
@@ -267,5 +268,5 @@ export function chartGrid(id, charts, { label = 'Grafici', closed = false } = {}
   }, title));
   draw();
   return el('div', { class: 'charts' },
-    el('div', { class: 'toggles', role: 'group', 'aria-label': `${label}: cosa mostrare` }, el('span', {}, label), toggles), grid);
+    el('div', { class: 'toggles', role: 'group', 'aria-label': t('{label}: cosa mostrare', { label }) }, el('span', {}, label), toggles), grid);
 }
