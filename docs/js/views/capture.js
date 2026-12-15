@@ -36,7 +36,7 @@ export function captureCard(config, status, folderInput) {
         el('li', {}, t('Lo salva nella cartella degli screenshot qui sopra e lo legge subito. Due note acute: tutto a posto. Una nota bassa: c’è qualcosa da controllare, per esempio la schermata con le armi (premi F e rifallo). Due note basse: non era la schermata di fine partita e non viene tenuto.')),
         el('li', {}, t('Per qualche secondo compare anche un piccolo avviso in alto sullo schermo del gioco, con il risultato. Non toglie il controllo al gioco.')),
         el('li', {}, t('Se i numeri stanno ancora salendo, riprova da solo per qualche secondo.')),
-        el('li', {}, t('Finché è attiva, il programma resta aperto anche chiudendo la pagina: aprilo dall’icona prima di giocare.')),
+        el('li', {}, t('Funziona finché la pagina del programma è aperta, anche in secondo piano. Chiudendo la pagina il programma si chiude, come sempre.')),
         el('li', {}, t('Non tocca il gioco: cattura lo schermo come Discord, OBS o ShareX. Funziona anche a schermo intero.')))),
     el('div', { class: 'form' },
       el('label', { class: 'check' }, enabled, t('Fai gli screenshot con il programma')),

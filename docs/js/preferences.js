@@ -19,11 +19,20 @@ function flag(code) {
   return box;
 }
 
+// La bandiera della lingua in uso; premendola si apre l'elenco delle altre
 export function languagePicker() {
-  return el('div', { class: 'languages', role: 'group', 'aria-label': t('Lingua') }, LANGUAGES.map(({ code, name }) => el('button', {
-    type: 'button', title: name, 'aria-label': name, 'aria-pressed': String(code === language),
-    onclick: () => { if (code !== language) setLanguage(code); },
-  }, flag(code))));
+  const current = LANGUAGES.find(({ code }) => code === language);
+  const menu = el('div', { class: 'menu', role: 'menu', hidden: true }, LANGUAGES.filter(({ code }) => code !== language)
+    .map(({ code, name }) => el('button', { type: 'button', role: 'menuitem', onclick: () => setLanguage(code) }, [flag(code), name])));
+  const button = el('button', {
+    type: 'button', class: 'current', title: `${t('Lingua')}: ${current.name}`, 'aria-haspopup': 'menu', 'aria-expanded': 'false',
+  }, [flag(language), el('span', { class: 'chevron', 'aria-hidden': 'true' })]);
+  const show = (open) => { menu.hidden = !open; button.setAttribute('aria-expanded', String(open)); };
+  button.addEventListener('click', () => show(menu.hidden));
+  document.addEventListener('click', (event) => { if (!picker.contains(event.target)) show(false); });
+  document.addEventListener('keydown', (event) => { if (event.key === 'Escape') show(false); });
+  const picker = el('div', { class: 'languages' }, [button, menu]);
+  return picker;
 }
 
 export function themeButton() {

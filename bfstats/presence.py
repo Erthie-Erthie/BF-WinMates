@@ -6,7 +6,7 @@ la pagina, si chiude anche la connessione.
 import threading
 import time
 
-GRACE_SECONDS = 60      # tempo per ricaricare o riaprire la pagina
+GRACE_SECONDS = 30      # tempo per ricaricare o riaprire la pagina
 
 
 class Presence:

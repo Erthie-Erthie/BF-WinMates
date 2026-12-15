@@ -67,7 +67,7 @@ dove cancellerebbero il lavoro non pubblicato: non toglierlo. I dati (`data/`) d
 | `bfstats/app.py`, `server.py` | Operazioni disponibili; server HTTP locale |
 | `bfstats/__main__.py`, `program.py` | Avvio: prima l'aggiornamento, poi il programma vero e proprio |
 | `bfstats/updates.py` | Installa la versione pubblicata su GitHub. Dipende solo da `config` |
-| `bfstats/presence.py` | Chiude il programma un minuto dopo che l'ultima pagina è stata chiusa |
+| `bfstats/presence.py` | Chiude il programma 30 secondi dopo che l'ultima pagina è stata chiusa. Una connessione per browser, non per scheda (`keepProgramOpen` in `data.js`, con `navigator.locks`): Chrome ed Edge ne permettono 6 per indirizzo e dalla settima scheda la pagina restava bianca (provato il 15/12) |
 | `bfstats/shortcut.py` | Icona e collegamento sul desktop |
 | `docs/` | Interfaccia (JS senza librerie). È in `docs` per poterla pubblicare con GitHub Pages |
 
@@ -80,8 +80,8 @@ nella pagina per gli amici (`?sheet=ID`, legge il CSV del foglio).
 Tema chiaro/scuro: colori in `docs/style.css` con `light-dark()`, pulsante in `docs/js/preferences.js`, applicato prima
 del disegno da `theme.js` (segue il sistema finché l'utente non preme il pulsante, poi resta salvato nel browser).
 
-**Lingue** (chieste dall'utente il 15/12): italiano, inglese e spagnolo, scelte con le bandierine accanto al tema
-(`preferences.js`; senza scelta vale la lingua del browser, altrimenti l'inglese). Il codice resta scritto in italiano:
+**Lingue** (chieste dall'utente il 15/12): italiano, inglese e spagnolo, scelte con la bandiera accanto al tema, che apre un
+menu con le altre (`preferences.js`; senza scelta vale la lingua del browser, altrimenti l'inglese). Il codice resta scritto in italiano:
 `t('testo italiano', { valori })` in `docs/js/i18n.js` cerca la traduzione in `docs/js/locales/en.js` ed `es.js`, che hanno
 per chiave il testo italiano esatto. Le chiavi sono un solo testo fra apici (niente `${}` né `+`) e il test
 `tests/test_i18n.py` controlla che ognuna abbia entrambe le traduzioni: **ogni testo nuovo dell'interfaccia va aggiunto ai
@@ -291,8 +291,9 @@ dall'utente).
   clic e che non diventa mai attiva (provato sopra una finestra a schermo intero: il focus resta lì), disegnata con
   Pillow. Testi in `capture.MESSAGES`, nella lingua della pagina, che la pagina comunica al programma (`config.language`,
   `/api/language`). Prima di ogni cattura l'avviso precedente si chiude, per non finire nello screenshot. I font di
-  Windows non hanno ✓ in grassetto: niente simboli nei titoli. Con la funzione attiva il
-  programma non si chiude senza pagina (`program._stop_when_needed`). Nomi con `{year} {month} {day} {week} {hour}
+  Windows non hanno ✓ in grassetto: niente simboli nei titoli. Il tasto funziona solo finché la pagina è aperta
+  (anche in secondo piano): prima il programma restava attivo senza pagina, ma l'utente non vuole programmi attivi
+  a sua insaputa. Nomi con `{year} {month} {day} {week} {hour}
   {minute} {second} {number}` (`{week}` = settimana ISO con il suo anno, `{number}` = screenshot già nella cartella + 1);
   predefiniti: sottocartella settimanale, nome come quello di ShareX dell'utente, che `importer.played_at` sa leggere.
   L'esempio nella pagina rifà gli stessi calcoli in JS. Cartella predefinita: Documenti\Battlefield6_Stats

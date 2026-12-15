@@ -22,7 +22,7 @@ Windows 10 o 11. Serve anche Python 3.10 o successivo: se manca, lo installa `in
    **Battlefield Stats** sul desktop e apre il programma.
 3. Nella pagina che si apre vai in **Impostazioni**, scegli la cartella degli screenshot e scrivi il tuo nickname.
 
-Da lì in poi basta l'icona. Il programma si chiude da solo un minuto dopo aver chiuso la pagina.
+Da lì in poi basta l'icona. Il programma si chiude da solo 30 secondi dopo aver chiuso la pagina.
 Se sposti la cartella, esegui di nuovo `installa.bat`.
 
 Gli screenshot nuovi vengono importati a ogni avvio e con il pulsante **Aggiorna**.

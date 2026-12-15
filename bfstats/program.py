@@ -38,8 +38,6 @@ def run(open_browser, stay_open):
 
 def _stop_when_needed(server, app, presence, stay_open):
     while not app.restart_requested.wait(CHECK_SECONDS):
-        # Con gli screenshot dal programma resta attivo anche senza la pagina: serve il tasto rapido
-        if (not stay_open and presence.is_over() and not app.updater.status["running"]
-                and not app.config.capture_enabled):
+        if not stay_open and presence.is_over() and not app.updater.status["running"]:
             break
     server.shutdown()

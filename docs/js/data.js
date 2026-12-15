@@ -6,8 +6,14 @@ const sheetId = new URLSearchParams(location.search).get('sheet');
 export const readOnly = Boolean(sheetId);
 
 // Finché la pagina è aperta il programma resta attivo, poi si chiude da solo.
+// Una sola connessione per browser: Chrome ed Edge ne permettono 6 per indirizzo, quindi con una per
+// scheda dalla sesta in poi la pagina restava bianca. Il lucchetto lo tiene una scheda; quando quella
+// si chiude passa subito a un'altra ancora aperta.
 export function keepProgramOpen() {
-  if (!readOnly) new EventSource('/api/presence');
+  if (readOnly) return;
+  const follow = () => new EventSource('/api/presence');
+  if (navigator.locks) navigator.locks.request('bfstats-presence', () => new Promise(follow));
+  else follow();
 }
 
 export async function loadState() {
