@@ -32,13 +32,33 @@ def _is_missing(match, key):
     return match.get(key) in (None, "")
 
 
+NUMBERS = ("score", "kills", "deaths", "assists")
+WEAPONS_VIEW = ('Screenshot fatto con le armi al posto dei numeri: mancano punteggio, kill, morti, assist e specialità. '
+                'I tuoi arrivano dai totali ufficiali, se il programma era aperto mentre giocavi. La prossima volta premi '
+                'F ("View stats") prima dello screenshot; se ti va bene così, conferma la partita.')
+
+
+def weapons_view_slots(match):
+    """I giocatori presenti (con nome o livello) ma senza nessun numero. Se sono almeno due lo screenshot mostrava
+    le armi: una scheda vuota ha comunque i suoi numeri (100, 0, 2, 0)."""
+    slots = [slot for slot in range(1, slots_used(match) + 1)
+             if not all(_is_missing(match, player_key(slot, field)) for field in ("name", "level"))
+             and all(_is_missing(match, player_key(slot, field)) for field in NUMBERS)]
+    return slots if len(slots) >= 2 else []
+
+
 def _missing_values(match):
     required = ["date", *(MULTIPLAYER_FIELDS if is_multiplayer(match) else BATTLE_ROYALE_FIELDS)]
     for key in required:
         if _is_missing(match, key):
             yield _issue(key, f"Manca: {BY_KEY[key].label}")
+    weapons = weapons_view_slots(match)
+    if weapons:
+        yield _issue(player_key(weapons[0], "score"), WEAPONS_VIEW)
     for slot in range(1, slots_used(match) + 1):
-        keys = [player_key(slot, field.key) for field in PLAYER_FIELDS]
+        fields = [field.key for field in PLAYER_FIELDS
+                  if slot not in weapons or field.key in ("name", "level")]
+        keys = [player_key(slot, field) for field in fields]
         missing = [key for key in keys if _is_missing(match, key)]
         if len(missing) == len(keys):
             yield _issue(keys[0], f"Manca il giocatore {slot} su {slots_used(match)}")

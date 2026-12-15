@@ -252,5 +252,6 @@ class Updater:
         if answers:
             added += recorder.record(answers[me], self._config.nucleus_id, self._storage)
             damage.record(answers, players, self._storage)
-        # Anche senza una lettura nuova: lo screenshot di una partita può arrivare dopo i suoi danni
+        # Anche senza una lettura nuova: lo screenshot di una partita può arrivare dopo i suoi totali
+        added += recorder.complete_screenshots(self._storage, self._config.nickname)
         return added + damage.fill(self._storage)

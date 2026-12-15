@@ -53,6 +53,12 @@ class ChecksTest(unittest.TestCase):
     def test_complete_match_has_no_issues(self):
         self.assertEqual(messages(make_match()), {})
 
+    def test_a_screenshot_with_the_weapons_gives_one_message(self):
+        blank = {f"p{slot}_{field}": None for slot in (1, 2, 3, 4)
+                 for field in ("score", "kills", "deaths", "assists", "highlight", "highlight_value")}
+        [message] = messages(multiplayer_match(**blank))["m-1"]
+        self.assertIn('premi F ("View stats")', message)
+
     def test_missing_value_wrong_total_and_wrong_player(self):
         self.assertEqual(messages(make_match(p2_deaths=None)), {"p-1": ["Manca: Morti compagno 1"]})
         self.assertIn("fanno 5, il totale è 9", messages(make_match(squad_kills=9))["p-1"][0])
@@ -561,8 +567,20 @@ class RecorderTest(unittest.TestCase):
         self.assertEqual([row["date"] for row in self.storage.other_matches()], ["2026-01-03", None])
 
     def test_names_of_the_modes(self):
-        self.assertEqual([recorder.mode_label(name) for name in ("GraniteSolo0", "MP_CarrierStrike0", "Conquest0")],
-                         ["Solo", "Carrier Strike", "Conquest"])
+        self.assertEqual([recorder.mode_label(name) for name in ("GraniteSolo0", "MP_CarrierStrike0", "Conquest0", None)],
+                         ["Solo", "Carrier Strike", "Conquest", None])     # None: totali che non sono di una modalità
+
+    def test_a_screenshot_with_the_weapons_takes_my_numbers_from_the_recorded_match(self):
+        self.read("2026-01-02T14:30:00", Rush0={"matches": 10})
+        self.read("2026-01-02T15:05:00", Rush0={"matches": 11, "wins": 1, "kills": 3, "deaths": 2, "assists": 1,
+                                                "score": 999})
+        blank = {f"p{slot}_{field}": None for slot in (1, 2, 3, 4) for field in recorder.MY_NUMBERS}
+        self.storage.save_match(multiplayer_match(time="15:00", **blank))
+        self.assertEqual(recorder.complete_screenshots(self.storage, "Io"), 1)
+        [match] = self.storage.matches()
+        self.assertEqual([match[f"p1_{field}"] for field in recorder.MY_NUMBERS], [999, 3, 2, 1])
+        self.assertEqual(self.without_screenshot(match), [])     # ora la partita si conta una volta sola
+        self.assertEqual(recorder.complete_screenshots(self.storage, "Io"), 0)
 
     def play_two_duos(self):
         """Due partite fra una lettura e l'altra: 3+4 kill."""

@@ -129,8 +129,13 @@ Tema chiaro/scuro: colori in `docs/style.css` con `light-dark()`, scelta in `doc
   esiste `digits.py`. La durata resta all'OCR (i modelli delle cifre non riconoscono l'1 di quel font): su uno sfondo
   chiaro perdeva cifre ("20: 9"), quindi se non trova un tempo valido riprova sul solo bianco del testo (`white_above`).
   Il valore della specialità può avere 4 cifre (danni 1340): il riquadro è largo abbastanza.
-  La schermata YOUR SQUAD con le armi ("F VIEW STATS" sotto le schede) non ha i numeri: viene scartata con un avviso
-  che dice di premere F. **Lingua**: il lettore conosce solo le scritte inglesi (modalità, YOU, VICTORY/DEFEAT, PLACE,
+  Su uno sfondo chiaro anche testata e VICTORY/DEFEAT si leggono male: `WHITE_LEVELS` in `reader.py` sono le letture da
+  provare; per la testata si tiene quella il cui titolo somiglia di più a una modalità.
+  La schermata YOUR SQUAD con le armi ("F VIEW STATS" sotto le schede) non ha i numeri. Si usa lo stesso (chiesto
+  dall'utente): modalità, mappa, durata, risultato, nomi e livelli; in Controlli un solo avviso (`checks.WEAPONS_VIEW`,
+  riconosciuta da almeno due giocatori presenti senza numeri) finché l'utente non conferma. I numeri dell'utente
+  arrivano dalla partita registrata nello stesso periodo, se è una sola (`recorder.complete_screenshots`): così non
+  si conta due volte. **Lingua**: il lettore conosce solo le scritte inglesi (modalità, YOU, VICTORY/DEFEAT, PLACE,
   specialità); con il gioco in italiano servirebbe uno screenshot per impararle. Nel font del gioco `I`, `l` e `1` sono uguali, quindi i nick nuovi
   possono richiedere una correzione, che poi vale anche per le partite future.
 - La somma delle kill dei giocatori è sempre uguale alle kill di squadra: è il controllo principale.

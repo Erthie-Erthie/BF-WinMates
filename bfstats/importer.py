@@ -10,7 +10,7 @@ from .reading.reader import NotAMatchScreenshot, read_match
 
 IMAGE_TYPES = {".png", ".jpg", ".jpeg", ".bmp"}
 # Da aumentare quando il lettore impara schermate nuove: i file scartati prima vengono riletti una volta
-READER_VERSION = 3      # 2: multiplayer; 3: durata su sfondo chiaro, avviso per la schermata delle armi
+READER_VERSION = 4      # 2: multiplayer; 3: durata su sfondo chiaro; 4: schermata con le armi
 
 
 def import_folder(folder, storage, nickname="", on_progress=lambda done, total: None):

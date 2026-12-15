@@ -36,7 +36,10 @@ EARLY, LATE = timedelta(minutes=60), timedelta(minutes=5)
 
 
 def mode_label(name):
-    """Il nome da mostrare, anche per le modalità future: "MP_CarrierStrike0" -> "Carrier Strike"."""
+    """Il nome da mostrare, anche per le modalità future: "MP_CarrierStrike0" -> "Carrier Strike".
+    Alcuni totali ufficiali non sono di una modalità: None."""
+    if not name:
+        return None
     known = BATTLE_ROYALE.get(name) or OTHER_MODES.get(name)
     return known or re.sub(r"(?<=[a-z])(?=[A-Z])", " ", re.sub(r"^MP_|0$", "", name))
 
@@ -106,6 +109,31 @@ def without_screenshot(records, matches, nickname):
             unknown.append(record_)
     remaining = [_subtract_screenshots(record_, free) for record_ in unknown]
     return [record_ for record_ in remaining if record_["matches"]]
+
+
+MY_NUMBERS = ("score", "kills", "deaths", "assists")
+
+
+def complete_screenshots(storage, nickname):
+    """Uno screenshot fatto con le armi non ha i numeri: i propri si prendono dalla partita registrata nello stesso
+    periodo, se è una sola. Così poi la partita registrata riconosce il suo screenshot e non si conta due volte.
+    Restituisce quante partite ha completato."""
+    free = without_screenshot(storage.other_matches(), storage.matches(), nickname)     # non quelle già abbinate
+    records = [record_ for record_ in free if record_["matches"] == 1]
+    used = set()
+    completed = 0
+    for match in storage.matches():
+        if match.get("p1_name") != nickname or any(match.get(f"p1_{field}") is not None for field in MY_NUMBERS):
+            continue
+        played_at = f"{match.get('date')}T{match.get('time')}"
+        same = [record_ for record_ in records if record_["id"] not in used and record_["mode"] == match.get("mode")
+                and (datetime.fromisoformat(record_["since"]) - EARLY).isoformat(timespec="minutes") <= played_at
+                <= (datetime.fromisoformat(record_["until"]) + LATE).isoformat(timespec="minutes")]
+        if len(same) == 1:          # con più candidate non si sa quale sia
+            used.add(same[0]["id"])
+            storage.save_match({**match, **{f"p1_{field}": same[0][field] for field in MY_NUMBERS}})
+            completed += 1
+    return completed
 
 
 def _is_same(record_, match):

@@ -61,7 +61,10 @@ class ReadingTest(unittest.TestCase):
                     numbers = {k: v for k, v in expected.items() if isinstance(v, int)}
                     self.assertEqual({k: got.get(k) for k in numbers}, numbers)
                     self.assertEqual(got["mode"], expected["mode"])
-                    self.assertEqual(got["duration"], expected["duration"])
+                    # Ridotta, la durata sopra un'esplosione può non leggersi (finisce fra i dati da controllare):
+                    # l'importante è che non sia letta sbagliata. Alla dimensione originale deve esserci sempre
+                    if got["duration"] is not None or height == 1440:
+                        self.assertEqual(got["duration"], expected["duration"])
 
     def test_simulated_duo(self):
         """Due schede centrate, come ci si aspetta nelle partite Duo."""
