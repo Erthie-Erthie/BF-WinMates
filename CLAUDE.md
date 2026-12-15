@@ -220,8 +220,11 @@ Tema chiaro/scuro: colori in `docs/style.css` con `light-dark()`, scelta in `doc
     "Nickname e account EA dei teammates" (unite su richiesta dell'utente, poi una riga per teammate perché i riquadri
     occupavano troppo spazio), si scrive il nome EA giusto. Verificato il 15/12 che non ci sono altre strade: la ricerca
     per nome di gametools (`/bf6/player/?name=`) non trova nessuno, nemmeno gli account trovati, e il numero di tracker.gg
-    (`persona_id`) non funziona né con gametools né con ea.com. Chi gioca su console mostra nel gioco il nome della
-    console, diverso dall'account EA: va chiesto a lui (lo dice il tooltip di "Non trovato"). Gli account restano solo sul PC (non nel foglio).
+    (`persona_id`) non funziona né con gametools né con ea.com. Il nome nel gioco può non essere l'account EA:
+    un teammate che gioca da Steam aveva l'account con un altro nome, e quello con il nome del gioco era di un altro.
+    MISSING_STATS = account esistente senza statistiche visibili: la pagina EA dà comunque lo `userId`, ma gametools
+    per quel numero non ha nessun valore (né "pc" né "steam"), quindi o è un'altra persona o le statistiche sono private.
+    Il nome EA giusto va chiesto al teammate (lo dice il tooltip di "Non trovato"). Gli account restano solo sul PC (non nel foglio).
   - Colonne `p{slot}_damage` in **fondo** a `COLUMNS` (`OFFICIAL_PLAYER_FIELDS`): il foglio scrive per posizione. Non sono
     fra i dati richiesti da `checks`. Nell'interfaccia: riquadro "Danni a partita" in Panoramica (solo se ce ne sono),
     colonna Danni con il numero di partite note in "Tutti i numeri dei giocatori" e "Tutte le statistiche". Non sono fra le

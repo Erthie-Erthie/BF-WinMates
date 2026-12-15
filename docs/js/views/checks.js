@@ -152,8 +152,9 @@ function accountForm(name, account, find) {
   if (account?.user_id) status = el('span', { class: 'ok' }, '✓ Trovato');
   else if (account) {
     status = el('span', { class: 'badge', tabindex: '0' }, '⚠ Non trovato');
-    attachTooltip(status, null, ['Scrivi il nome del suo account EA e premi Cerca. Chi gioca su PlayStation o Xbox '
-      + 'nel gioco mostra il nome della console, che di solito è diverso: chiediglielo (è nell’app EA o su ea.com).']);
+    attachTooltip(status, null, ['Scrivi il nome del suo account EA e premi Cerca. Il nome che si vede nel gioco può '
+      + 'essere diverso, o appartenere a un’altra persona: chiedigli quello del suo account EA (è nell’app EA, anche '
+      + 'per chi gioca da Steam, o su ea.com).']);
   }
   const input = el('input', { value: account?.ea_id ?? '', placeholder: name, 'aria-label': `Account EA di ${name}` });
   return el('form', { onsubmit: (event) => { event.preventDefault(); find(name, input.value.trim()); } },
