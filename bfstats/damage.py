@@ -11,9 +11,9 @@ gioco è il nome dell'account EA: chi ha il profilo privato o un nome diverso re
 from collections import Counter
 from datetime import datetime, timedelta
 
-from .columns import MAX_PLAYERS, player_key
+from .columns import MAX_PLAYERS, MULTIPLAYER_MODES, player_key
 from .official import MODES, NoAccount, OfficialError, find_user_id, season_stats
-from .recorder import EARLY, LATE
+from .recorder import EARLY, LATE, mode_label
 
 FIELDS = {
     "played_match_total": "matches", "Dmg_Dealt_Total": "damage", "human_kills_total": "kills",
@@ -65,7 +65,7 @@ def regular_teammates(matches, nickname):
 
 
 def record(answers, players_, storage, now=None):
-    """Salva i danni delle partite giocate dalla lettura precedente, una sola per modalità. Restituisce quante."""
+    """Salva i danni delle partite giocate dalla lettura precedente, se una sola nella modalità. Restituisce quante."""
     now = now or datetime.now()
     added = 0
     for user_id, name in players_.items():
@@ -86,11 +86,12 @@ def record(answers, players_, storage, now=None):
 
 
 def _read(answer):
-    """{"Season5 Quad": {"matches": 327, "damage": 813000, ...}}, solo Quad e Duo e solo se completi."""
+    """{"Season5 Quad": {"matches": 327, "damage": 813000, ...}}: le modalità che hanno gli screenshot, se complete."""
     counts = {}
     for name, mode, season, value in season_stats(answer):
-        if name in FIELDS and mode in MODES and value is not None:
-            counts.setdefault(f"{season} {MODES[mode]}", {})[FIELDS[name]] = round(value)
+        label = MODES.get(mode) or mode_label(mode)
+        if name in FIELDS and (mode in MODES or label in MULTIPLAYER_MODES) and value is not None:
+            counts.setdefault(f"{season} {label}", {})[FIELDS[name]] = round(value)
     return {key: values for key, values in counts.items() if len(values) == len(FIELDS)}
 
 

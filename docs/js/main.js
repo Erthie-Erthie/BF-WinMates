@@ -2,10 +2,11 @@
 import { keepProgramOpen, loadState, readOnly, send } from './data.js';
 import { attachTooltip, el } from './dom.js';
 import { hero } from './hero.js';
-import { filterMatches, filterOthers, playerNames, withAliases } from './stats.js';
+import { filterMatches, filterOthers, isMultiplayer, playerNames, withAliases } from './stats.js';
 import { checks } from './views/checks.js';
 import { matchList } from './views/matches.js';
 import { mates } from './views/mates.js';
+import { multiplayer } from './views/multiplayer.js';
 import { officialView } from './views/official.js';
 import { overview } from './views/overview.js';
 import { settings } from './views/settings.js';
@@ -34,6 +35,11 @@ const VIEWS = [
   {
     id: 'partite', label: 'Partite', draw: matchList, filtered: true, others: true,
     hero: { image: 'assault', title: 'Partite', text: 'Le partite importate e quelle registrate senza screenshot' },
+  },
+  {
+    // Ha la sua scelta della modalità: Quad e Duo non c'entrano
+    id: 'multiplayer', label: 'Multiplayer', draw: multiplayer, filtered: true, multiplayer: true,
+    hero: { image: 'advance', title: 'Multiplayer', text: 'Breakthrough, Conquest, King of the Hill e le altre modalità' },
   },
   {
     id: 'controlli', label: 'Controlli', draw: checks, local: true,
@@ -112,13 +118,16 @@ function draw() {
   if (view.filtered && !playerNames(allMatches).some(({ name }) => name === filters.player)) {
     filters.player = state.config.nickname;
   }
-  const matches = filterMatches(allMatches, filters);
+  const player = view.player ? filters.player : state.config.nickname;
+  // Con "Conta anche le altre modalità" servono anche gli screenshot multiplayer: hanno preso il posto delle partite registrate
+  const multiplayerToo = view.others && filters.otherModes && player === state.config.nickname;
+  const matches = [...filterMatches(allMatches, filters),
+    ...(multiplayerToo ? filterMatches(allMatches.filter(isMultiplayer), { days: filters.days }) : [])];
   find('hero').replaceChildren(...hero(view.hero));
   find('filters').replaceChildren(...(view.filtered ? filterControls(view, allMatches) : []));
   const context = { ...state, savedMatches: state.matches, allMatches, matches, filters, refresh };
-  const player = view.player ? filters.player : state.config.nickname;
   const hasOthers = view.others && player === state.config.nickname && filterOthers(state.others, filters).length;
-  const isEmpty = view.filtered && !hasOthers
+  const isEmpty = view.filtered && !view.multiplayer && !hasOthers
     && !(view.id === 'partite' ? matches.length : playerNames(matches).some(({ name }) => name === player));
   find('view').replaceChildren(
     notices(),
@@ -169,6 +178,7 @@ function filterControls(view, allMatches) {
     onchange: (event) => change(name, name === 'days' ? Number(event.target.value) : event.target.value),
   }, options.map(([value, text]) => el('option', { value: String(value), selected: value === filters[name] }, text))));
 
+  if (view.multiplayer) return [select('Periodo', 'days', PERIODS)];
   return [
     select('Periodo', 'days', PERIODS),
     el('div', { class: 'segmented', role: 'group', 'aria-label': 'Modalità' }, MODES.map((mode) => el('button', {

@@ -33,8 +33,17 @@ export function withAliases(matches, aliases = {}) {
   }));
 }
 
-export const isWin = (match) => match.placement === 1;
+// Nel multiplayer non c'è un piazzamento, solo il risultato
+export const VICTORY = 'Vittoria';
+export const isWin = (match) => match.placement === 1 || match.outcome === VICTORY;
 export const isTop3 = (match) => match.placement >= 1 && match.placement <= 3;
+
+// Le modalità multiplayer: come MULTIPLAYER_MODES in bfstats/columns.py
+export const MULTIPLAYER_MODES = [
+  'Breakthrough', 'Conquest', 'Domination', 'Escalation', 'King of the Hill', 'Rush', 'Squad Deathmatch',
+  'Team Deathmatch', 'Strikepoint', 'Sabotage', 'Obliteration', 'Operations', 'Carrier Strike',
+];
+export const isMultiplayer = ({ mode }) => MULTIPLAYER_MODES.includes(mode);
 
 // La data di "days" giorni prima, come AAAA-MM-GG nel fuso orario locale
 function daysBefore(today, days) {
@@ -79,9 +88,9 @@ export function gamesOf(name, matches) {
 const squadKills = (match) => Math.max(sum(players(match).map((player) => player.kills)), match.squad_kills ?? 0);
 
 export function summarize(games) {
-  const finished = games.filter(({ match }) => match.official || isNumber(match.placement));
+  const finished = games.filter(({ match }) => match.official || isNumber(match.placement) || match.outcome);
   // La top 3 esiste solo nelle battle royale
-  const ranked = finished.filter(({ match }) => !match.official || isNumber(match.official.top3));
+  const ranked = finished.filter(({ match }) => (match.official ? isNumber(match.official.top3) : isNumber(match.placement)));
   const of = (field) => games.map(({ player }) => player[field]);
   const mean = (field) => {
     const known = games.filter(({ player }) => isNumber(player[field]));

@@ -12,11 +12,12 @@ from urllib.error import HTTPError
 from bfstats import damage, official, recorder, sheet_client, sheets
 from bfstats.app import App
 from bfstats.checks import find_issues
-from bfstats.columns import COLUMNS, parse_value
+from bfstats.columns import COLUMNS, MULTIPLAYER_MODES, parse_value
 from bfstats.config import Config
 from bfstats.importer import import_folder, played_at
 from bfstats.names import NameBook, rename
 from bfstats.presence import Presence
+from bfstats.reading.reader import NotAMatchScreenshot
 from bfstats.sheet_backup import OTHER_MATCHES
 from bfstats.storage import Storage
 
@@ -32,6 +33,15 @@ def make_match(match_id="p-1", mode="Duo", **changes):
             f"p{slot}_kills": kills, f"p{slot}_deaths": 0, f"p{slot}_assists": 1,
             f"p{slot}_highlight": "Headshot kills", f"p{slot}_highlight_value": 2,
         })
+    return {**match, **changes}
+
+
+def multiplayer_match(match_id="m-1", **changes):
+    """Una partita di Rush: quattro giocatori, il risultato e nessun piazzamento né totale di squadra."""
+    match = make_match(match_id, mode="Rush", placement=None, squad_kills=None, squad_damage=None, outcome="Vittoria")
+    for slot in (3, 4):
+        match.update({key.replace("p2_", f"p{slot}_"): value for key, value in match.items() if key.startswith("p2_")})
+        match[f"p{slot}_name"] = f"Altro {slot}"
     return {**match, **changes}
 
 
@@ -53,6 +63,10 @@ class ChecksTest(unittest.TestCase):
 
     def test_confirmed_match_has_no_issues(self):
         self.assertEqual(messages(make_match(squad_kills=9, confirmed="Sì")), {})
+
+    def test_multiplayer_has_a_result_instead_of_placement_and_totals(self):
+        self.assertEqual(messages(multiplayer_match()), {})
+        self.assertEqual(messages(multiplayer_match(outcome=None)), {"m-1": ["Manca: Risultato"]})
 
 
 class NamesTest(unittest.TestCase):
@@ -131,6 +145,20 @@ class ImportTest(unittest.TestCase):
                 self.assertEqual(read.call_count, 2)
             [match] = storage.matches()
         self.assertEqual((match["squad_kills"], match["p1_name"], match["file"]), (5, "Io", "1.png"))
+
+    def test_rejected_files_are_read_again_by_a_new_reader(self):
+        with tempfile.TemporaryDirectory() as folder:
+            shots = Path(folder) / "screen"
+            shots.mkdir()
+            (shots / "1.png").write_bytes(b"altro")
+            storage = Storage(Path(folder) / "test.db")
+            with patch("bfstats.importer.read_match", side_effect=NotAMatchScreenshot("no")) as read:
+                import_folder(shots, storage, "Io")
+                import_folder(shots, storage, "Io")
+                self.assertEqual(read.call_count, 1)
+                with patch("bfstats.importer.READER_VERSION", 99):
+                    import_folder(shots, storage, "Io")
+                self.assertEqual(read.call_count, 2)
 
 
 class FakeSheet(sheet_client.SheetClient):
@@ -546,6 +574,25 @@ class RecorderTest(unittest.TestCase):
         self.assertEqual(self.without_screenshot(make_match(date="2025-01-01")), [])    # data del file sbagliata
         self.assertEqual(len(self.without_screenshot(make_match(p1_kills=9, p1_score=1))), 1)   # un'altra partita
         self.assertEqual(len(self.without_screenshot(make_match(p1_name="Altro"))), 1)
+
+    def test_a_multiplayer_screenshot_replaces_the_recorded_match(self):
+        self.read("2026-01-02T14:30:00", Rush0={"matches": 10})
+        self.read("2026-01-02T15:05:00", Rush0={"matches": 11, "wins": 1, "kills": 3, "assists": 1, "score": 999})
+        self.assertEqual(len(self.without_screenshot()), 1)
+        self.assertEqual(self.without_screenshot(multiplayer_match(time="15:00")), [])
+
+    def test_totals_of_every_multiplayer_mode(self):
+        self.read("2026-01-02T14:30:00", Rush0={"matches": 10, "wins": 6, "kills": 200},
+                  MP_KOTH0={"matches": 4}, GraniteSquad0={"matches": 50})
+        self.assertEqual(recorder.mode_totals(self.storage.baseline()), {
+            "Rush": {"matches": 10, "wins": 6, "kills": 200, "deaths": 0, "assists": 0, "score": 0},
+            "King of the Hill": {"matches": 4, "wins": 0, "kills": 0, "deaths": 0, "assists": 0, "score": 0}})
+
+    def test_the_interface_knows_the_same_multiplayer_modes(self):
+        script = (Path(__file__).parent.parent / "docs/js/stats.js").read_text(encoding="utf-8")
+        modes = re.findall(r"'([^']+)'", re.search(r"MULTIPLAYER_MODES = \[(.*?)\]", script, re.DOTALL)[1])
+        self.assertEqual(modes, MULTIPLAYER_MODES)
+        self.assertTrue(all(recorder.mode_label(name) in MULTIPLAYER_MODES for name in ("Breakthrough0", "MP_KOTH0", "MP_TeamDM0")))
 
     def test_a_screenshot_is_taken_out_of_the_sum(self):
         self.play_two_duos()

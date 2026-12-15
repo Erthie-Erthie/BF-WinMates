@@ -6,9 +6,15 @@ aggiungere qui la colonna (e leggerla in reading/reader.py).
 """
 from dataclasses import dataclass
 
-SQUAD_SIZE = {"Quad": 4, "Duo": 2}
+SQUAD_SIZE = {"Quad": 4, "Duo": 2}      # le battle royale con lo screenshot
 MAX_PLAYERS = 4
 CONFIRMED = "Sì"
+# Le modalità multiplayer, scritte come in recorder.mode_label: così screenshot e totali ufficiali si uniscono
+MULTIPLAYER_MODES = [
+    "Breakthrough", "Conquest", "Domination", "Escalation", "King of the Hill", "Rush", "Squad Deathmatch",
+    "Team Deathmatch", "Strikepoint", "Sabotage", "Obliteration", "Operations", "Carrier Strike",
+]
+VICTORY, DEFEAT = "Vittoria", "Sconfitta"       # il risultato delle partite multiplayer
 
 
 @dataclass(frozen=True)
@@ -74,9 +80,12 @@ def _player_columns(fields):
 
 
 # Le colonne nuove vanno sempre in fondo: il foglio scrive le celle per posizione
-COLUMNS = _MATCH_START + _player_columns(PLAYER_FIELDS) + _MATCH_END + _player_columns(OFFICIAL_PLAYER_FIELDS)
-# Dati della squadra che si leggono dallo screenshot
-MATCH_FIELDS = ["mode", "map", "duration", "placement", "squad_kills", "squad_damage"]
+COLUMNS = (_MATCH_START + _player_columns(PLAYER_FIELDS) + _MATCH_END + _player_columns(OFFICIAL_PLAYER_FIELDS)
+           + [Column("outcome", "Risultato", "text")])
+# Dati della squadra che si leggono dallo screenshot: nelle battle royale e nel multiplayer
+MATCH_FIELDS = ["mode", "map", "duration", "placement", "squad_kills", "squad_damage", "outcome"]
+BATTLE_ROYALE_FIELDS = ["mode", "map", "duration", "placement", "squad_kills", "squad_damage"]
+MULTIPLAYER_FIELDS = ["mode", "map", "duration", "outcome"]
 BY_KEY = {column.key: column for column in COLUMNS}
 EDITABLE = [column for column in COLUMNS if column.editable]
 NAME_KEYS = [player_key(slot, "name") for slot in range(1, MAX_PLAYERS + 1)]
@@ -95,3 +104,7 @@ def parse_value(key, value):
 def slots_used(match):
     """Quanti giocatori ci si aspetta: dipende dalla modalità."""
     return SQUAD_SIZE.get(match.get("mode"), MAX_PLAYERS)
+
+
+def is_multiplayer(match):
+    return match.get("mode") in MULTIPLAYER_MODES

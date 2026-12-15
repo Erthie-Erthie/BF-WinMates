@@ -20,8 +20,8 @@ class Region:
     bottom: int
     anchor: str = "center"   # "left", "center" o "right"
 
-    def shifted(self, dx):
-        return Region(self.left + dx, self.top, self.right + dx, self.bottom, self.anchor)
+    def shifted(self, dx, dy=0):
+        return Region(self.left + dx, self.top + dy, self.right + dx, self.bottom + dy, self.anchor)
 
     def to_pixels(self, width, height):
         scale = height / REF_HEIGHT
@@ -38,7 +38,7 @@ class Region:
 
 # Testata
 HEADER = Region(170, 40, 700, 125, "left")
-MATCH_TIME = Region(3000, 40, 3265, 125, "right")
+MATCH_TIME = Region(3000, 40, 3265, 125, "right")      # nel multiplayer c'è anche VICTORY o DEFEAT
 PLACEMENT = Region(1300, 180, 2140, 290)
 SQUAD_KILLS = Region(1330, 485, 1560, 575)
 SQUAD_DAMAGE = Region(1840, 485, 2150, 575)
@@ -53,6 +53,10 @@ CARD_SCORE = Region(1545, 1140, 1637, 1180)
 CARD_KILLS = Region(1645, 1140, 1710, 1180)
 CARD_DEATHS = Region(1730, 1140, 1795, 1180)
 CARD_ASSISTS = Region(1815, 1140, 1882, 1180)
+
+
+# Nel multiplayer mancano piazzamento e totali di squadra, e le schede sono più in basso
+MULTIPLAYER_CARD_DROP = 79       # con meno il nome prende anche il bordo dello sfondo, e su un cielo chiaro non si legge
 
 
 def card_offsets(count):

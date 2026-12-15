@@ -13,6 +13,7 @@ const IMAGES = {
   rescue: { file: screenshot('d95e4df6ce9fdb0466d03b2dcd5877f98220fa73'), focus: '12%' },
   tank: { file: screenshot('0ce4ca2fe278fa33a9b6da52386f877eefdd947d'), focus: '40%' },
   trench: { file: screenshot('c7d7e1f281dc290342cb08abb9e11fa58af5841c'), focus: '45%' },
+  advance: { file: screenshot('3fa43fc25c65c447ef3b50764c3aa047ba2b8ff0'), focus: '30%' },
 };
 
 export function hero({ image, title, text }) {

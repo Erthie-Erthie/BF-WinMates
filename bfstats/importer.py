@@ -9,6 +9,8 @@ from .names import NameBook
 from .reading.reader import NotAMatchScreenshot, read_match
 
 IMAGE_TYPES = {".png", ".jpg", ".jpeg", ".bmp"}
+# Da aumentare quando il lettore impara schermate nuove: i file scartati prima vengono riletti una volta
+READER_VERSION = 2      # 2: multiplayer
 
 
 def import_folder(folder, storage, nickname="", on_progress=lambda done, total: None):
@@ -20,7 +22,7 @@ def import_folder(folder, storage, nickname="", on_progress=lambda done, total: 
     known = storage.file_stamps()
     new_files = [
         path for path in sorted(root.rglob("*"))
-        if path.suffix.lower() in IMAGE_TYPES and known.get(str(path)) != _stamp(path)
+        if path.suffix.lower() in IMAGE_TYPES and known.get(str(path)) not in (_stamp(path), _rejected_stamp(path))
     ]
     matches = storage.matches()
     names = NameBook(matches, nickname, storage.renames())
@@ -41,7 +43,7 @@ def _import_file(path, storage, names, seen):
     try:
         match = read_match(path)
     except (NotAMatchScreenshot, OSError) as error:
-        storage.save_file(str(path), stamp, error=str(error))
+        storage.save_file(str(path), _rejected_stamp(path), error=str(error))
         return False
     names.apply(match)
     original = find_same(match, storage.matches())
@@ -75,6 +77,10 @@ def played_at(path):
 def _stamp(path):
     info = path.stat()
     return f"{info.st_size}-{int(info.st_mtime)}"
+
+
+def _rejected_stamp(path):
+    return f"{_stamp(path)} lettore {READER_VERSION}"
 
 
 def _content_id(path):

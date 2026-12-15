@@ -8,7 +8,8 @@ altri file pubblicati) ID, token, link del foglio o nickname dei compagni. Stann
 ## Cosa vuole l'utente
 
 - Programma **leggero e gratuito**: niente librerie pesanti, niente servizi a pagamento.
-- Screenshot REDSEC letti da una cartella a scelta, 21:9 e 16:9. Quad e Duo sempre separati.
+- Screenshot REDSEC e multiplayer letti da una cartella a scelta, 21:9 e 16:9. Quad e Duo sempre separati; il
+  multiplayer ha la sua scheda.
 - Un solo foglio Google, una riga per partita, con i giocatori e le loro statistiche nelle colonne.
 - Correzioni soprattutto nell'interfaccia, a volte nel foglio.
 - Avvio da un'icona: niente `.bat` da usare ogni volta né terminale aperto.
@@ -67,7 +68,7 @@ dove cancellerebbero il lavoro non pubblicato: non toglierlo. I dati (`data/`) d
 | `bfstats/shortcut.py` | Icona e collegamento sul desktop |
 | `docs/` | Interfaccia (JS senza librerie). È in `docs` per poterla pubblicare con GitHub Pages |
 
-Interfaccia: `js/main.js` navigazione e filtri, `js/views/` una scheda per file (`ranking.js` e `team.js` sono
+Interfaccia: `js/main.js` navigazione e filtri, `js/views/` una scheda per file (`multiplayer.js` la scheda Multiplayer; `ranking.js` e `team.js` sono
 parti di Teammates: la classifica e la squadra), `js/dom.js` tabelle ordinabili, `js/charts.js` grafici, `js/tiles.js` riquadri, `js/hero.js` immagini.
 
 Le statistiche si calcolano solo in `docs/js/stats.js`, così valgono sia in locale sia
@@ -210,6 +211,23 @@ Tema chiaro/scuro: colori in `docs/style.css` con `light-dark()`, scelta in `doc
     fra i dati richiesti da `checks`. Nell'interfaccia: riquadro "Danni a partita" in Panoramica (solo se ce ne sono),
     colonna Danni con il numero di partite note in "Tutti i numeri dei giocatori" e "Tutte le statistiche". Non sono fra le
     voci della classifica: con pochi dati sarebbe inaffidabile.
+
+- **Multiplayer** (scheda chiesta dall'utente il 15/12, "divisa tra le varie modalità"): la schermata "Your squad" del
+  multiplayer ha le stesse schede 79 px più in basso (`MULTIPLAYER_CARD_DROP`: con 75 il nome prende il bordo dello sfondo e
+  su un cielo chiaro non si legge), nessun piazzamento né totale di squadra, e in alto a destra VICTORY/DEFEAT con la durata
+  (colonna `outcome`, "Vittoria"/"Sconfitta", in fondo a `COLUMNS`). Le modalità sono in `MULTIPLAYER_MODES` (Python e
+  `stats.js`, un test controlla che coincidano), scritte come `recorder.mode_label`, così screenshot e partite registrate si
+  uniscono. Verificati il 15/12 un King of the Hill (letto tutto) e un Breakthrough (nomi in simboli e il punteggio nel
+  riquadro arancione evidenziato non si leggono: finiscono in Controlli).
+  - La scheda: scelta della modalità (Tutte o una, quelle con almeno 5 partite o con partite nel periodo), riquadri con i
+    dati dell'utente nel periodo (screenshot + partite registrate) confrontati con la sua media di sempre, tabella "Le tue
+    modalità" dai totali ufficiali di tutte le stagioni (`recorder.mode_totals`, dalla `baseline`; solo nel programma, non
+    nella pagina per gli amici), elenco delle partite. Niente teammates: in multiplayer la squadra è quasi sempre casuale.
+  - Uno screenshot multiplayer ora sostituisce la sua partita registrata (`_subtract_screenshots` vale per ogni modalità),
+    quindi con "Conta anche le altre modalità" Panoramica e Partite aggiungono anche gli screenshot multiplayer (`main.js`).
+  - `importer.READER_VERSION`: quando il lettore impara schermate nuove va aumentato, così i file scartati prima vengono
+    riletti una volta (lo stamp dei file scartati contiene la versione).
+  - Anche i danni (`damage.py`) valgono per le modalità multiplayer.
 
 ## Stato (14/12/2026)
 

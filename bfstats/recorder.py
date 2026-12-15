@@ -8,7 +8,7 @@ così il risultato resta giusto anche se lo screenshot viene importato o corrett
 import re
 from datetime import datetime, timedelta
 
-from .columns import SQUAD_SIZE
+from .columns import MULTIPLAYER_MODES, VICTORY
 from .official import season_stats
 
 COUNTS = {
@@ -111,8 +111,6 @@ def _is_same(record_, match):
 
 def _subtract_screenshots(record_, free):
     """Toglie gli screenshot della stessa modalità fatti in quel periodo, senza usarli due volte."""
-    if record_["mode"] not in SQUAD_SIZE:
-        return record_
     first = (datetime.fromisoformat(record_["since"]) - EARLY).isoformat(timespec="minutes")
     last = (datetime.fromisoformat(record_["until"]) + LATE).isoformat(timespec="minutes")
     nearby = sorted((match for match in free.values() if match.get("mode") == record_["mode"]
@@ -142,4 +140,17 @@ def _values(match):
         "matches": 1,
         **{field: match.get(f"p1_{field}") or 0 for field in ("kills", "deaths", "assists", "score")},
         **{field: int(bool(place) and place <= limit) for field, limit in PLACING_LIMITS.items()},
+        "wins": int(place == 1 or match.get("outcome") == VICTORY),     # nel multiplayer c'è solo il risultato
     }
+
+
+def mode_totals(baseline):
+    """I totali di ogni modalità multiplayer, sommando le stagioni: {"Breakthrough": {"matches": 403, ...}}."""
+    totals = {}
+    for key, counts in (baseline or {}).get("counts", {}).items():
+        season, mode = key.split(" ", 1)
+        if season.startswith("Season") and mode_label(mode) in MULTIPLAYER_MODES:
+            mode_total = totals.setdefault(mode_label(mode), dict.fromkeys(COUNTS, 0))
+            for field in COUNTS:
+                mode_total[field] += counts.get(field, 0)
+    return {mode: total for mode, total in totals.items() if total["matches"]}

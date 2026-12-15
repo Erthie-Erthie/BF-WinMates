@@ -4,7 +4,7 @@ from difflib import get_close_matches
 
 from PIL import Image
 
-from ..columns import MAX_PLAYERS, player_key
+from ..columns import DEFEAT, MAX_PLAYERS, MULTIPLAYER_MODES, VICTORY, player_key
 from . import layout
 from .digits import read_number
 from .text import read_lines
@@ -31,15 +31,18 @@ def read_match(path):
         image = source.convert("RGB")
     screen = _Screen(image)
 
-    match = {
-        **_read_header(screen),
-        "duration": _read_duration(screen),
-        "placement": _read_placement(screen),
-        "squad_kills": screen.number(layout.SQUAD_KILLS),
-        "squad_damage": screen.number(layout.SQUAD_DAMAGE),
-    }
-    players = _read_players(screen)
-    if not players or (match["mode"] is None and match["placement"] is None):
+    match = {**_read_header(screen), "duration": _read_duration(screen)}
+    if match["mode"] in MULTIPLAYER_MODES:
+        match["outcome"] = _read_outcome(screen)
+        players = _read_players(screen, layout.MULTIPLAYER_CARD_DROP)
+    else:
+        match.update({
+            "placement": _read_placement(screen),
+            "squad_kills": screen.number(layout.SQUAD_KILLS),
+            "squad_damage": screen.number(layout.SQUAD_DAMAGE),
+        })
+        players = _read_players(screen)
+    if not players or (match["mode"] is None and match.get("placement") is None):
         raise NotAMatchScreenshot("Non sembra la schermata YOUR SQUAD di fine partita")
     for slot, player in enumerate(players, start=1):
         match.update({player_key(slot, field): value for field, value in player.items()})
@@ -67,9 +70,18 @@ def _read_header(screen):
         mode = "Quad"
     elif "DUO" in title:
         mode = "Duo"
-    else:
-        mode = title.title() or None
+    else:       # le modalità multiplayer note, anche con qualche lettera letta male
+        known = {name.upper(): name for name in MULTIPLAYER_MODES}
+        found = get_close_matches(title, known, n=1, cutoff=0.8)
+        mode = known[found[0]] if found else title.title() or None
     return {"mode": mode, "map": lines[1].title() if len(lines) > 1 else None}
+
+
+def _read_outcome(screen):
+    text = " ".join(screen.lines(layout.MATCH_TIME)).upper()
+    if "VICTORY" in text:
+        return VICTORY
+    return DEFEAT if "DEFEAT" in text else None
 
 
 def _read_duration(screen):
@@ -87,37 +99,37 @@ def _read_placement(screen):
     return int(digits) if digits.isdigit() else None
 
 
-def _read_players(screen):
-    """Legge le schede, con il proprietario dello screenshot al primo posto."""
+def _read_players(screen, drop=0):
+    """Legge le schede, con il proprietario dello screenshot al primo posto. drop: quanto sono più in basso."""
     # Il gruppo è centrato: con un numero di schede sbagliato i riquadri cadono
     # a cavallo fra due schede e non si legge nulla di sensato.
     for count in range(MAX_PLAYERS, 0, -1):
         offsets = layout.card_offsets(count)
-        if all(_has_card(screen, offset) for offset in offsets):
+        if all(_has_card(screen, offset, drop) for offset in offsets):
             break
     else:
         return []
-    cards = [(_is_you(screen, offset), _read_card(screen, offset)) for offset in offsets]
+    cards = [(_is_you(screen, offset, drop), _read_card(screen, offset, drop)) for offset in offsets]
     cards.sort(key=lambda card: not card[0])
     return [player for _, player in cards]
 
 
-def _has_card(screen, offset):
+def _has_card(screen, offset, drop):
     """Una scheda esiste se almeno tre dei suoi quattro numeri sono leggibili."""
     regions = (layout.CARD_SCORE, layout.CARD_KILLS, layout.CARD_DEATHS, layout.CARD_ASSISTS)
-    return sum(screen.number(r.shifted(offset)) is not None for r in regions) >= 3
+    return sum(screen.number(r.shifted(offset, drop)) is not None for r in regions) >= 3
 
 
-def _is_you(screen, offset):
-    return "YOU" in " ".join(screen.lines(layout.CARD_YOU.shifted(offset))).upper()
+def _is_you(screen, offset, drop):
+    return "YOU" in " ".join(screen.lines(layout.CARD_YOU.shifted(offset, drop))).upper()
 
 
-def _read_card(screen, offset):
+def _read_card(screen, offset, drop):
     def text(region):
-        return " ".join(screen.lines(region.shifted(offset))) or None
+        return " ".join(screen.lines(region.shifted(offset, drop))) or None
 
     def number(region):
-        return screen.number(region.shifted(offset))
+        return screen.number(region.shifted(offset, drop))
 
     return {
         "name": text(layout.CARD_NAME),

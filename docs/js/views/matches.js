@@ -2,7 +2,7 @@
 import { readOnly, screenshotUrl, send } from '../data.js';
 import { card, el, table } from '../dom.js';
 import * as format from '../format.js';
-import { filterOthers, players } from '../stats.js';
+import { filterOthers, isWin, players, VICTORY } from '../stats.js';
 import { placeBadge, playedOn, resultBadge } from './overview.js';
 
 // Una riga ricavata dai totali ufficiali, con le chiavi usate dalla tabella
@@ -12,7 +12,9 @@ const officialRow = (record, name) => ({
 });
 const dayOf = ({ date, official }) => date ?? official?.until.slice(0, 10) ?? '';
 
+// filters.multiplayer: al posto della posizione c'è il risultato, e non ci sono i totali di squadra
 export function matchList({ matches, savedMatches, others, filters, config, issues, columns, refresh }) {
+  const { multiplayer } = filters;
   const rows = [...matches, ...filterOthers(others, filters).map((record) => officialRow(record, config.nickname))]
     .sort((a, b) => `${dayOf(b)}${b.time}`.localeCompare(`${dayOf(a)}${a.time}`));
   // Si corregge la partita salvata, con i nickname del gioco e non i soprannomi
@@ -28,14 +30,24 @@ export function matchList({ matches, savedMatches, others, filters, config, issu
   table([
     { label: 'Data', text: true, get: dayOf, show: (_, match) => playedOn(match) },
     column('time', 'Ora', format.hour, { text: true }),
-    ...(filters.otherModes ? [column('mode', 'Modalità', (value) => value, { text: true })] : []),
-    {
+    ...(filters.showMode ?? filters.otherModes ? [column('mode', 'Modalità', (value) => value, { text: true })] : []),
+    multiplayer ? {
+      label: 'Risultato', get: (match) => (match.official ? match.official.wins / match.official.matches : Number(isWin(match))),
+      cellClass: (match) => (wrong(match, 'outcome') ? 'wrong' : ''),
+      show: (_, match) => (match.official ? resultBadge(match.official) : outcomeBadge(match.outcome)),
+    } : {
       label: 'Posizione', get: (match) => match.placement, cellClass: (match) => (wrong(match, 'placement') ? 'wrong' : ''),
-      show: (value, { official }) => (official ? resultBadge(official) : placeBadge(value)),
+      // Con le altre modalità ci sono anche partite multiplayer, che hanno il risultato al posto della posizione
+      show: (value, { official, outcome }) => {
+        if (official) return resultBadge(official);
+        return outcome ? outcomeBadge(outcome) : placeBadge(value);
+      },
     },
     column('duration', 'Durata', (value) => value),
-    column('squad_kills', 'Kill squadra', format.whole, { best: 'max' }),
-    column('squad_damage', 'Danni squadra', format.whole, { best: 'max' }),
+    ...(multiplayer ? [column('map', 'Mappa', (value) => value, { text: true })] : [
+      column('squad_kills', 'Kill squadra', format.whole, { best: 'max' }),
+      column('squad_damage', 'Danni squadra', format.whole, { best: 'max' }),
+    ]),
     {
       label: 'Giocatori (kill)', text: true,
       get: (match) => players(match).map(({ name }) => name).join(', '),
@@ -48,7 +60,11 @@ export function matchList({ matches, savedMatches, others, filters, config, issu
   }));
 }
 
-const ownFigures = ({ deaths, assists, score }) =>
+export const outcomeBadge = (outcome) => (outcome
+  ? el('span', { class: `place ${outcome === VICTORY ? 'first' : ''}` }, outcome === VICTORY ? 'Vinta' : 'Persa')
+  : el('span', { class: 'place' }, '–'));
+
+const ownFigures =({ deaths, assists, score }) =>
   `${format.whole(deaths)} morti, ${format.whole(assists)} assist, ${format.whole(score)} punti · senza screenshot`;
 
 function checkLabel(match) {

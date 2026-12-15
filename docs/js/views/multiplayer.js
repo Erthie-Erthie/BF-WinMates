@@ -1,0 +1,119 @@
+// Multiplayer: le modalità diverse dalle battle royale, una per volta o tutte insieme.
+// In alto i tuoi numeri nel periodo (screenshot e partite registrate dai totali ufficiali), confrontati con la tua
+// media di sempre in quella modalità; poi tutte le modalità a confronto, dai totali ufficiali; in fondo le partite.
+import { card, el, table } from '../dom.js';
+import * as format from '../format.js';
+import {
+  filterMatches, FREQUENT_MATCHES, gamesOf, isMultiplayer, MULTIPLAYER_MODES, officialGames, summarize,
+} from '../stats.js';
+import { comparison, tile } from '../tiles.js';
+import { matchList } from './matches.js';
+
+const ALL = 'Tutte';
+let chosen = ALL;       // resta la stessa quando la pagina si ridisegna
+
+export function multiplayer(context) {
+  const { allMatches, others = [], filters, config, official } = context;
+  const me = config.nickname;
+  const allTotals = official?.modes ?? {};        // solo nel programma: la pagina per gli amici non li ha
+  // Con meno partite le medie dipendono troppo dal caso, e prenderebbero le ★
+  const lifetime = Object.fromEntries(Object.entries(allTotals).filter(([, totals]) => totals.matches >= FREQUENT_MATCHES));
+  const screenshots = filterMatches(allMatches.filter(isMultiplayer), { days: filters.days });
+  const records = filterMatches(others.filter(isMultiplayer), { days: filters.days });
+  const recent = (mode) => [...screenshots, ...records].filter((match) => match.mode === mode).length;
+  const played = (mode) => (lifetime[mode]?.matches ?? 0) + recent(mode);
+  const modes = MULTIPLAYER_MODES.filter(played).sort((a, b) => played(b) - played(a));
+  if (!modes.length) {
+    return el('p', { class: 'empty' }, 'Nessuna partita multiplayer: arriveranno con gli screenshot della schermata '
+      + '"Your squad", oppure giocando con il programma aperto.');
+  }
+
+  const root = el('div', { class: 'stack' });
+  const choose = (mode) => { chosen = mode; draw(); };
+  function draw() {
+    if (chosen !== ALL && !modes.includes(chosen)) chosen = ALL;
+    const inMode = (list) => (chosen === ALL ? list : list.filter(({ mode }) => mode === chosen));
+    const games = [...gamesOf(me, inMode(screenshots)), ...officialGames(inMode(records), me)];
+    const usual = officialSummary(chosen === ALL ? Object.values(allTotals) : [allTotals[chosen]].filter(Boolean));
+    root.replaceChildren(
+      el('div', { class: 'segmented compact', role: 'group', 'aria-label': 'Modalità' },
+        [ALL, ...modes].map((mode) => el('button', {
+          type: 'button', 'aria-pressed': String(mode === chosen), onclick: () => choose(mode),
+        }, mode))),
+      results(summarize(games), usual),
+      Object.keys(lifetime).length ? modeTable(lifetime, allTotals, choose) : null,
+      matchList({
+        ...context, matches: inMode(screenshots), others: inMode(records),
+        filters: { ...filters, otherModes: true, showMode: chosen === ALL, multiplayer: true },
+      }));
+  }
+  draw();
+  return root;
+}
+
+// I tuoi numeri nel periodo; ▲ e ▼ li confrontano con la tua media di sempre nella stessa modalità
+function results(summary, usual) {
+  if (!summary.matches) {
+    return el('p', { class: 'note' }, `Nessuna partita ${chosen === ALL ? 'multiplayer' : chosen} in questo periodo `
+      + 'fra gli screenshot e quelle registrate con il programma aperto.');
+  }
+  const versus = (field, show) => (usual.matches ? comparison(summary[field], usual[field], {
+    show, text: `${show(summary[field]) === show(usual[field]) ? 'uguale alla' : `${summary[field] > usual[field] ? 'sopra' : 'sotto'} la`} `
+      + `tua media di sempre (${show(usual[field])})`,
+  }) : null);
+  return el('div', { class: 'tiles' },
+    tile({
+      lead: true, icon: 'trophy', label: 'Vittorie', value: format.percent(summary.winRate), rate: summary.winRate,
+      detail: `${summary.wins} su ${summary.matches} partite`, comparison: versus('winRate', format.percent),
+    }),
+    tile({ icon: 'kills', label: 'Kill a partita', value: format.decimal(summary.kills), comparison: versus('kills', format.decimal) }),
+    tile({
+      icon: 'ratio', label: 'Kill / morti', value: format.ratio(summary.killDeath),
+      detail: `${format.decimal(summary.deaths)} morti a partita`, comparison: versus('killDeath', format.ratio),
+    }),
+    tile({ icon: 'assists', label: 'Assist a partita', value: format.decimal(summary.assists), comparison: versus('assists', format.decimal) }),
+    tile({ icon: 'score', label: 'Punteggio medio', value: format.whole(summary.score), comparison: versus('score', format.whole) }),
+    summary.damageMatches ? tile({
+      icon: 'damage', label: 'Danni a partita', value: format.whole(summary.damage),
+      detail: `Noti in ${summary.damageMatches} ${summary.damageMatches === 1 ? 'partita' : 'partite'}`,
+    }) : null);
+}
+
+// Le medie di uno o più totali ufficiali: [{ matches, wins, kills, deaths, assists, score }]
+function officialSummary(totals) {
+  const total = (field) => totals.reduce((sum, each) => sum + (each[field] ?? 0), 0);
+  const matches = total('matches');
+  const perMatch = (field) => total(field) / matches;
+  const perDeath = (value) => value / Math.max(1, total('deaths'));
+  return {
+    matches, wins: total('wins'), winRate: perMatch('wins'), kills: perMatch('kills'), deaths: perMatch('deaths'),
+    assists: perMatch('assists'), score: perMatch('score'), killDeath: perDeath(total('kills')),
+    kda: perDeath(total('kills') + total('assists')),
+  };
+}
+
+// lifetime: le modalità da mostrare; allTotals: tutte, per la riga "Tutte"
+function modeTable(lifetime, allTotals, choose) {
+  const rows = Object.entries(lifetime).map(([mode, totals]) => ({ mode, ...officialSummary([totals]) }))
+    .sort((a, b) => b.matches - a.matches);
+  const selected = rows.find(({ mode }) => mode === chosen);
+  return card('Le tue modalità', 'Dai totali ufficiali del tuo account, da quando giochi: tutte le partite, anche quelle '
+    + `senza screenshot. Kill, morti e punteggio sono medie a partita. Compaiono le modalità con almeno ${FREQUENT_MATCHES} `
+    + 'partite, ma la riga "Tutte" le comprende tutte. Clicca una riga per vedere quella modalità.',
+  table([
+    { label: 'Modalità', text: true, get: (row) => row.mode },
+    { label: 'Partite', get: (row) => row.matches, show: format.whole },
+    {
+      label: 'Vittorie', get: (row) => row.winRate, best: 'max',
+      show: (value, row) => [format.percent(value), el('small', { class: 'count' }, ` (${format.whole(row.wins)})`)],
+    },
+    { label: 'Kill', get: (row) => row.kills, show: format.decimal, best: 'max' },
+    { label: 'Morti', get: (row) => row.deaths, show: format.decimal, best: 'min' },
+    { label: 'K/D', get: (row) => row.killDeath, show: format.ratio, best: 'max' },
+    { label: 'KDA', get: (row) => row.kda, show: format.ratio, best: 'max' },
+    { label: 'Punteggio', get: (row) => row.score, show: format.whole, best: 'max' },
+  ], rows, {
+    id: 'modalita', selected, onRowClick: (row) => choose(row.mode),
+    pinned: { mode: ALL, ...officialSummary(Object.values(allTotals)) },
+  }));
+}

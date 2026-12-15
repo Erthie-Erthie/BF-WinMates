@@ -46,6 +46,7 @@ class App:
             "official": {
                 "latest": snapshots[-1] if snapshots else None,
                 "comparison": official.compare(snapshots, matches),
+                "modes": recorder.mode_totals(self.storage.baseline()),
             },
             "config": settings,
             "job": self.updater.status,
