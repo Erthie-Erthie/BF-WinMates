@@ -1,15 +1,17 @@
-// Confronto con i compagni: in alto la classifica, sotto le altre informazioni, nascoste finché non si scelgono.
-// I dati sono sempre quelli delle partite dell'utente, quindi non si sceglie un altro giocatore.
-import { chartGrid, horizontalBars } from '../charts.js';
+// Confronto con i compagni: in alto la classifica e chi fa le kill, sotto le altre informazioni, nascoste
+// finché non si scelgono. I dati sono sempre quelli delle partite dell'utente, quindi non si sceglie un altro giocatore.
+import { chartGrid, donut, horizontalBars } from '../charts.js';
 import { card, el, table, withDetail } from '../dom.js';
 import * as format from '../format.js';
 import {
-  byWinRate, FREQUENT_MATCHES, frequentTeammates, gamesOf, PRIOR_MATCHES, summarize, teams,
+  byWinRate, contributions, FREQUENT_MATCHES, frequentTeammates, gamesOf, PRIOR_MATCHES, summarize, teams,
 } from '../stats.js';
 import { ranking } from './ranking.js';
-import { teamDetail, teamLabel } from './team.js';
+import { teamComparison, teamMembers } from './team.js';
 
 const CHART_ROWS = 12;
+// Un colore per l'utente e uno per ogni teammate; quelli in più finiscono con gli altri
+const SHARE_COLORS = ['s1', 's2', 's3', 's4', 's5', 's6'];
 
 const rate = (count) => (value, row) => withDetail(format.percent(value), ` ${row[count]}/${row.matches}`);
 const RESULTS = [
@@ -19,9 +21,6 @@ const RESULTS = [
   { label: 'Top 3', get: (row) => row.top3Rate, show: rate('top3'), bar: 1, best: 'max' },
   { label: 'Pos. media', get: (row) => row.placement, show: format.decimal, best: 'min' },
 ];
-
-// Fra i team no: molti hanno poche partite, e il valore migliore sarebbe un caso
-const TEAM_RESULTS = RESULTS.map((column) => ({ ...column, best: null }));
 
 // Cosa confrontare nel grafico "Kill e morti". Le scale sono diverse: si guarda una voce per volta
 const COMBAT = [
@@ -49,6 +48,7 @@ export function mates({ matches, allMatches, config }) {
 
   return el('div', { class: 'stack' },
     ranking(me, others, mine),
+    shares(me, others, matches),
     chartGrid('teammates-altro', [
       {
         key: 'statistiche', title: 'Tutte le statistiche', wide: true,
@@ -69,6 +69,23 @@ export function mates({ matches, allMatches, config }) {
       },
       { key: 'team', title: 'I tuoi team', wide: true, plain: true, draw: () => teamSection(me, myTeams, mine) },
     ], { label: 'Altre informazioni', closed: true }));
+}
+
+// Chi fa le kill e gli assist in tutte le partite dell'utente, compresi chi ha solo riempito la squadra
+function shares(me, others, matches) {
+  const games = gamesOf(me, matches);
+  const names = [me, ...[...others].sort((a, b) => b.matches - a.matches).map(({ name }) => name)]
+    .slice(0, SHARE_COLORS.length);
+  const chart = (title, field, total, what) => card(title,
+    `Nelle tue ${games.length} partite del periodo, ${what} a partita. Chi non c’era conta zero, `
+      + 'così la somma è la media della squadra. "Altri" sono gli altri giocatori, compresi quelli che hanno solo '
+      + 'riempito la squadra.',
+    donut(contributions(games, names, field).map(({ name, value }, i) => ({
+      label: name ?? 'Altri', value, color: name ? SHARE_COLORS[i] : 'others',
+    })), { format: format.decimal, total }));
+  return el('div', { class: 'grid' },
+    chart('Kill medie nelle tue partite', 'kills', 'kill a partita', 'quante kill fa in media ognuno'),
+    chart('Assist medi nelle tue partite', 'assists', 'assist a partita', 'quanti assist fa in media ognuno'));
 }
 
 function statistics(me, others, mine) {
@@ -120,11 +137,11 @@ function combatChart(others) {
 
 const countMatches = (list) => list.reduce((total, { matches }) => total + matches, 0);
 
-// I team possibili crescono in fretta, i teammates no: si sceglie con chi si giocava e la tabella mostra
-// solo quei team. Sotto, i grafici del team evidenziato.
+// I team possibili crescono in fretta, i teammates no: si sceglie con chi si giocava e il confronto mostra
+// solo quei team. Sotto, chi fa cosa nel team evidenziato.
 function teamSection(me, myTeams, mine) {
   const list = el('div', { class: 'team-list' });
-  const detail = el('div', { class: 'stack team-detail' });
+  const detail = el('div', { class: 'team-detail' });
   const teamsWith = (names) => myTeams.filter(({ others }) => names.every((name) => others.includes(name)));
 
   const chips = [...new Set(myTeams.flatMap(({ others }) => others))]
@@ -149,38 +166,25 @@ function teamSection(me, myTeams, mine) {
       button.classList.toggle('apart', !together);
       button.replaceChildren(name, el('small', {}, ` ${together || total}`));
     });
-    list.replaceChildren(teamTable(found, team, (chosen) => {
+    list.replaceChildren(teamComparison(found, mine, team, (chosen) => {
       show(chosen);
-      detail.scrollIntoView({ behavior: 'smooth' });
+      detail.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
     }));
     show(team);
   }
 
   function show(team) {
     chosenTeam = team.key;
-    detail.replaceChildren(
-      el('h2', { class: 'section' }, 'Grafici del team ', el('span', { class: 'names' }, teamLabel(team)),
-        el('small', {}, ` ${team.matches} ${team.matches === 1 ? 'partita' : 'partite'}`)),
-      teamDetail(me, team, mine),
-    );
+    detail.replaceChildren(teamMembers(me, team));
   }
 
   pick(teamsWith(pickedMates).length ? pickedMates : [], chosenTeam);
   return el('div', { class: 'stack' },
-    card('I tuoi team', 'Risultati con la stessa formazione. Chi ha solo riempito la squadra compare come "altri". '
-      + 'Scegli uno o più teammates per vedere solo i team in cui c’erano; il numero indica le partite. '
-      + 'Chi non ha mai giocato con quelli scelti è sbiadito: premendolo si ricomincia da lui. '
-      + 'Clicca una riga per vedere i grafici di quel team.',
+    card('I tuoi team', 'Ogni formazione confrontata con la tua media con chiunque. Chi ha solo riempito la squadra '
+      + 'compare come "altri". Scegli uno o più teammates per vedere solo i team in cui c’erano; il numero indica le '
+      + 'partite. Chi non ha mai giocato con quelli scelti è sbiadito: premendolo si ricomincia da lui. '
+      + 'Clicca una riga per vedere chi fa cosa in quel team.',
     el('div', { class: 'toggles', role: 'group', 'aria-label': 'Teammates in squadra' },
       el('span', {}, 'In squadra con'), chips.map(({ button }) => button)), list),
     detail);
-}
-
-function teamTable(rows, selected, onRowClick) {
-  return table([
-    { label: 'Team', text: true, get: teamLabel },
-    ...TEAM_RESULTS,
-    { label: 'Kill squadra', get: (row) => row.squadKills, show: format.decimal, bar: true },
-    { label: 'Danni squadra', get: (row) => row.squadDamage, show: format.whole, bar: true },
-  ], rows, { id: 'team', selected, onRowClick });
 }

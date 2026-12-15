@@ -5,11 +5,15 @@ import * as format from '../format.js';
 import { PRIOR_MATCHES, rankTeammates } from '../stats.js';
 import { comparison, tile } from '../tiles.js';
 
+// his / yours: come dire nella frase "la sua media di kill è 8 e la tua è 6"
 const METRICS = [
-  { label: 'Punteggio', field: 'score', show: format.whole, unit: 'punti a partita' },
-  { label: 'Kill', field: 'kills', show: format.decimal, unit: 'kill a partita' },
-  { label: 'K/D', field: 'killDeath', show: format.ratio, unit: 'di K/D' },
-  { label: 'KDA', field: 'kda', show: format.ratio, unit: 'di KDA' },
+  { label: 'Kill', field: 'kills', show: format.decimal, unit: 'kill a partita', his: 'la sua media di kill', yours: 'la tua' },
+  { label: 'K/D', field: 'killDeath', show: format.ratio, unit: 'di K/D', his: 'il suo K/D', yours: 'il tuo' },
+  { label: 'KDA', field: 'kda', show: format.ratio, unit: 'di KDA', his: 'il suo KDA', yours: 'il tuo' },
+  {
+    label: 'Punteggio', field: 'score', show: format.whole, unit: 'punti a partita',
+    his: 'il suo punteggio medio', yours: 'il tuo',
+  },
 ];
 
 // La scelta resta la stessa quando la pagina si ridisegna
@@ -31,13 +35,14 @@ export function ranking(me, others, usual) {
     el('div', {}, el('div', { class: 'segmented', role: 'group', 'aria-label': 'Cosa confrontare' }, buttons)), content);
 }
 
-function answers(rows, { show, unit }) {
+function answers(rows, { show, unit, his, yours }) {
   const top = (field) => rows.reduce((best, row) => (row[field] > best[field] ? row : best));
   const [best, strongest, helpful] = [rows[0], top('weightedTheirs'), top('weightedMine')];
   const isSame = strongest === helpful;     // allora è anche il primo della classifica: basta un riquadro
   const winner = tile({
     icon: 'trophy', label: 'Il miglior teammate per te', value: best.name,
-    detail: `Fa ${show(best.theirs)} ${unit}, tu insieme ${show(best.mine)}${isSame ? '. È chi gioca meglio e con cui giochi meglio anche tu' : ''}`,
+    detail: `Insieme avete vinto il ${format.percent(best.winRate)} delle partite, ${his} è ${show(best.theirs)} `
+      + `e ${yours} è ${show(best.mine)}.${isSame ? ' È chi gioca meglio e con cui giochi meglio anche tu.' : ''}`,
   });
   return el('div', { class: 'tiles answers' }, winner, isSame ? [] : [
     tile({ icon: 'score', label: 'Chi gioca meglio', value: strongest.name, detail: `${show(strongest.theirs)} ${unit}` }),

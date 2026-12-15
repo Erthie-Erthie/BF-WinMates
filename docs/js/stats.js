@@ -194,8 +194,8 @@ export function teammates(name, matches) {
 export function rankTeammates(mates, usual, field) {
   const known = mates.filter((mate) => Number.isFinite(mate[field]));
   const overall = sum(known.map((mate) => mate[field] * mate.matches)) / sum(known.map(({ matches }) => matches));
-  const rows = known.map(({ name, matches, mine, [field]: theirs }) => ({
-    name, matches, theirs, mine: mine[field],
+  const rows = known.map(({ name, matches, winRate, mine, [field]: theirs }) => ({
+    name, matches, winRate, theirs, mine: mine[field],
     weightedTheirs: weightedAverage(theirs, matches, overall),
     weightedMine: weightedAverage(mine[field], matches, usual[field]),
   }));
@@ -236,11 +236,20 @@ export function teams(name, matches, regular) {
   }).sort((a, b) => b.matches - a.matches);
 }
 
-// Quanto fanno in media, sommati, i giocatori che non sono in "names"
-export function othersAverage(games, names, field) {
-  const totals = games.map(({ match }) => players(match).filter((player) => !names.includes(player.name)))
-    .map((others) => sum(others.map((player) => player[field])));
-  return average(totals);
+// Quanto porta in media a partita ognuno di "names" nelle partite "games"; chi non c'era conta zero.
+// In fondo tutti gli altri sommati: insieme fanno il totale della squadra. [{ name, value }, ..., { value }]
+export function contributions(games, names, field) {
+  const matches = games.map(({ match }) => match);
+  const valueOf = (match, name) => {
+    const player = players(match).find((candidate) => candidate.name === name);
+    return player ? player[field] : 0;
+  };
+  const rest = matches.map((match) => sum(players(match).filter((player) => !names.includes(player.name))
+    .map((player) => player[field])));
+  return [
+    ...names.map((name) => ({ name, value: average(matches.map((match) => valueOf(match, name))) })),
+    { value: average(rest) },
+  ];
 }
 
 // [{ label, value }] per ogni piazzamento dal primo al peggiore ottenuto

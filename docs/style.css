@@ -1,5 +1,5 @@
 /* Ogni colore è light-dark(chiaro, scuro): quale dei due vale lo decide color-scheme.
-   Arancione per i comandi, blu per i dati; s1-s4 sono i giocatori, in un ordine leggibile dai daltonici. */
+   Arancione per i comandi, blu per i dati; s1-s6 sono i giocatori, in un ordine leggibile dai daltonici. */
 :root {
   color-scheme: light dark;
   --page: light-dark(#f3f4f5, #0b0c0e);
@@ -17,6 +17,8 @@
   --s2: light-dark(#f47230, #e76624);
   --s3: light-dark(#00b894, #00a888);
   --s4: light-dark(#f2a600, #d28e05);
+  --s5: light-dark(#ee7fac, #e24d8b);
+  --s6: light-dark(#008a17, #0aac23);
   --muted-mark: light-dark(#b4b7ba, #5a5a5a);
   --warning: #fbb315;
   --critical: #dc3c3d;
@@ -169,30 +171,24 @@ h2.explained { width: fit-content; }
 .ranking .comparison { display: inline-block; margin-left: 10px; font: 600 13px/1 system-ui, sans-serif; }
 .ranking .databar { height: 10px; margin-top: 6px; border-radius: 3px; }
 
-/* Giocatori di un team. Il colore è lo stesso nelle schede e nei grafici */
+/* Confronto fra i team: quattro colonne invece di tre */
+.ranking.teams td { width: 22%; }
+.ranking.teams td:first-child { width: 34%; }
+.ranking.teams .scroll { max-height: min(520px, 70vh); }
+.ranking td.few > * { opacity: 0.5; }
+.team-list { margin-top: 12px; }
+.team-detail { scroll-margin-top: 72px; }
+
+/* Un colore per giocatore, lo stesso in tutti i grafici */
 .s1 { --mark: var(--s1); }
 .s2 { --mark: var(--s2); }
 .s3 { --mark: var(--s3); }
 .s4 { --mark: var(--s4); }
+.s5 { --mark: var(--s5); }
+.s6 { --mark: var(--s6); }
 .others { --mark: var(--muted-mark); }
 .team-choice { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; }
 .team-choice select { font-weight: 600; max-width: 100%; }
-.team-detail { scroll-margin-top: 72px; }
-.team-detail .section span, .team-detail .section small { text-transform: none; letter-spacing: 0; }
-.team-detail .names { color: var(--link); }
-.team-list { margin-top: 12px; }
-.team-list .scroll { max-height: 330px; }
-.members { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 270px), 1fr)); }
-.member {
-  display: grid; grid-template-columns: auto 1fr; gap: 10px 12px; align-items: center;
-  padding: 14px 16px; border-radius: 8px; background: var(--surface); border: 1px solid var(--border);
-}
-.member h3 { overflow-wrap: anywhere; }
-.member .figures { grid-column: 1 / -1; justify-content: space-between; }
-.avatar {
-  display: grid; place-items: center; width: 42px; height: 42px; border-radius: 4px;
-  border: 3px solid var(--mark); font: 600 16px/1 var(--display);
-}
 
 /* Grafici */
 .charts { display: grid; gap: 12px; grid-template-columns: minmax(0, 1fr); }
