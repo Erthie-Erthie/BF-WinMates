@@ -4,10 +4,11 @@
 import { card, el, table } from '../dom.js';
 import * as format from '../format.js';
 import {
-  filterMatches, FREQUENT_MATCHES, gamesOf, isMultiplayer, MULTIPLAYER_MODES, officialGames, summarize,
+  filterMatches, FREQUENT_MATCHES, gamesOf, highlights, isMultiplayer, MULTIPLAYER_MODES, officialGames, summarize,
 } from '../stats.js';
 import { comparison, tile } from '../tiles.js';
 import { matchList } from './matches.js';
+import { COLUMNS as HIGHLIGHT_COLUMNS } from './specialties.js';
 
 const ALL = 'Tutte';
 let chosen = ALL;       // resta la stessa quando la pagina si ridisegna
@@ -42,6 +43,7 @@ export function multiplayer(context) {
         }, mode))),
       results(summarize(games), usual),
       Object.keys(lifetime).length ? modeTable(lifetime, allTotals, choose) : null,
+      specialtyTable(games),
       matchList({
         ...context, matches: inMode(screenshots), others: inMode(records),
         filters: { ...filters, otherModes: true, showMode: chosen === ALL, multiplayer: true },
@@ -90,6 +92,17 @@ function officialSummary(totals) {
     assists: perMatch('assists'), score: perMatch('score'), killDeath: perDeath(total('kills')),
     kda: perDeath(total('kills') + total('assists')),
   };
+}
+
+// Le specialità del multiplayer, separate da quelle delle battle royale (scheda Specialità). Solo le tue:
+// in multiplayer la squadra è quasi sempre casuale
+function specialtyTable(games) {
+  const rows = highlights(games);
+  if (!rows.length) return null;
+  return card('Le tue specialità', `Le statistiche che il gioco ha messo in evidenza a fine partita, nelle partite `
+    + `${chosen === ALL ? 'multiplayer' : chosen} con lo screenshot. Totale, media e migliore contano solo le partite in cui `
+    + 'il gioco ha assegnato quella specialità. Quelle delle battle royale sono nella scheda Specialità.',
+  table(HIGHLIGHT_COLUMNS, rows, { id: 'specialita-multiplayer' }));
 }
 
 // lifetime: le modalità da mostrare; allTotals: tutte, per la riga "Tutte"

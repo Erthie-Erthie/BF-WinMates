@@ -30,7 +30,7 @@ const VIEWS = [
   },
   {
     id: 'specialita', label: 'Specialità', draw: specialties, filtered: true, player: true,
-    hero: { image: 'sniper', title: 'Specialità', text: 'Le statistiche che il gioco mette in evidenza a fine partita' },
+    hero: { image: 'sniper', title: 'Specialità', text: 'Le statistiche che il gioco mette in evidenza a fine partita, nelle battle royale' },
   },
   {
     id: 'partite', label: 'Partite', draw: matchList, filtered: true, others: true,

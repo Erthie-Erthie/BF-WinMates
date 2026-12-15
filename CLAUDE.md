@@ -224,7 +224,10 @@ Tema chiaro/scuro: colori in `docs/style.css` con `light-dark()`, scelta in `doc
   - La scheda: scelta della modalità (Tutte o una, quelle con almeno 5 partite o con partite nel periodo), riquadri con i
     dati dell'utente nel periodo (screenshot + partite registrate) confrontati con la sua media di sempre, tabella "Le tue
     modalità" dai totali ufficiali di tutte le stagioni (`recorder.mode_totals`, dalla `baseline`; solo nel programma, non
-    nella pagina per gli amici), elenco delle partite. Niente teammates: in multiplayer la squadra è quasi sempre casuale.
+    nella pagina per gli amici), "Le tue specialità" della modalità scelta, elenco delle partite. Niente teammates: in
+    multiplayer la squadra è quasi sempre casuale.
+  - **Specialità separate** (chiesto dall'utente): la scheda Specialità conta solo le battle royale (Quad o Duo, come nel
+    filtro) e lo dice; quelle del multiplayer stanno solo nella scheda Multiplayer.
   - Uno screenshot multiplayer ora sostituisce la sua partita registrata (`_subtract_screenshots` vale per ogni modalità),
     quindi con "Conta anche le altre modalità" Panoramica e Partite aggiungono anche gli screenshot multiplayer (`main.js`).
   - `importer.READER_VERSION`: quando il lettore impara schermate nuove va aumentato, così i file scartati prima vengono

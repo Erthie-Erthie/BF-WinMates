@@ -19,6 +19,8 @@ _HIGHLIGHTS = [
     "Kills with machine guns", "Kills with sniper rifles", "Headshot kills",
     "Teammates revived", "Dog tags taken", "Spot assists", "Missions completed",
     "Safes cracked",
+    # Multiplayer
+    "Kills with pistols", "Kills with marksman rifles", "Melee kills", "Objectives captured & neutralized",
 ]
 
 
