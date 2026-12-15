@@ -84,7 +84,8 @@ per chiave il testo italiano esatto. Le chiavi sono un solo testo fra apici (nie
 `tests/test_i18n.py` controlla che ognuna abbia entrambe le traduzioni: **ogni testo nuovo dell'interfaccia va aggiunto ai
 due file**. Il Python resta in italiano (anche il foglio): i suoi messaggi, errori e nomi delle colonne si mostrano con
 `translated()`, che usa le chiavi con le graffe come modelli. Un testo senza traduzione resta in italiano. Le scritte del
-gioco (modalità, specialità) restano in inglese.
+gioco (modalità, specialità) restano in inglese, e in spagnolo anche kills, deaths e assists, come K/D e KDA (chiesto
+dall'utente).
 
 ## Decisioni e fatti verificati
 
