@@ -15,9 +15,10 @@ from .names import rename
 WATCH_SECONDS = 5 * 60
 
 _FOLDER_DIALOG = """
-import sys, tkinter
+import ctypes, sys, tkinter
 from tkinter import filedialog
 sys.stdout.reconfigure(encoding="utf-8")
+ctypes.windll.shcore.SetProcessDpiAwareness(2)     # altrimenti, con lo schermo ingrandito, Windows la sfoca
 root = tkinter.Tk(); root.withdraw(); root.attributes("-topmost", True)
 print(filedialog.askdirectory(initialdir=sys.argv[1], title="Cartella degli screenshot"), end="")
 """

@@ -62,10 +62,12 @@ nav button[aria-current="page"] { color: var(--text); border-bottom-color: var(-
 /* Lingua e tema, in alto a destra */
 .preferences { display: flex; align-items: center; gap: 12px; }
 .languages { position: relative; }
-.languages .current { position: relative; display: grid; place-items: center; padding: 6px 9px 8px 6px; }
-.languages .chevron { position: absolute; right: 2px; bottom: 2px; width: 6px; height: 6px; border: solid var(--text-2);
-  border-width: 0 2px 2px 0; transform: rotate(45deg); transform-origin: 75% 75%; }
-.languages .current:hover .chevron, .languages .current[aria-expanded="true"] .chevron { border-color: var(--brand); }
+/* Solo la bandiera, con la freccia disegnata sopra l'angolo in basso a destra */
+.languages .current { position: relative; display: grid; place-items: center; padding: 4px; border: none; background: none; }
+.languages .current:hover:not(:disabled) { background: none; }
+.languages .chevron { position: absolute; right: 5px; bottom: 7px; width: 5px; height: 5px; border: solid #ffffff;
+  border-width: 0 2px 2px 0; transform: rotate(45deg); filter: drop-shadow(0 0 1px rgb(0 0 0 / 0.9)); }
+.languages .current:hover .flag, .languages .current[aria-expanded="true"] .flag { box-shadow: 0 0 0 2px var(--brand); }
 .languages .menu { position: absolute; right: 0; top: calc(100% + 4px); z-index: 20; display: grid; gap: 2px; padding: 4px;
   background: var(--surface); border: 1px solid var(--border); border-radius: 8px; box-shadow: 0 6px 18px rgb(0 0 0 / 0.18); }
 .languages .menu[hidden] { display: none; }
@@ -345,7 +347,9 @@ details > .scroll { margin-top: 8px; }
 .message li + li { margin-top: 4px; }
 .hotkey { display: grid; gap: 4px; }
 .form .field { display: grid; gap: 4px; font-size: 13px; color: var(--text-2); }
-.hotkey select { font-size: 14px; }
+/* Il tasto scelto ha lo stesso aspetto dei modificatori attivi: fa parte della combinazione */
+.hotkey select { font-size: 13px; padding: 3px 10px; border-radius: 999px; color: var(--text); border-color: var(--brand);
+  background-color: color-mix(in srgb, var(--brand) 14%, var(--surface)); }
 .note.warning { color: var(--worse); margin: 0; }
 .note.warning:empty { display: none; }
 .note p { margin: 0; }
