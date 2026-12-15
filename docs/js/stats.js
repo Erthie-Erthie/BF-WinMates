@@ -87,6 +87,13 @@ export function gamesOf(name, matches) {
 // e anche la somma, se manca un giocatore: quello giusto è il più alto dei due.
 const squadKills = (match) => Math.max(sum(players(match).map((player) => player.kills)), match.squad_kills ?? 0);
 
+// I secondi giocati: dalla durata dello screenshot ("12:34"), oppure dai totali ufficiali; NaN se non si sanno
+const secondsOf = ({ official, duration }) => {
+  if (official) return official.seconds ?? NaN;
+  const [, minutes, seconds] = /^(\d+):(\d{2})$/.exec(duration ?? '') ?? [];
+  return minutes ? Number(minutes) * 60 + Number(seconds) : NaN;
+};
+
 export function summarize(games) {
   const finished = games.filter(({ match }) => match.official || isNumber(match.placement) || match.outcome);
   // La top 3 esiste solo nelle battle royale
@@ -100,6 +107,11 @@ export function summarize(games) {
   const top3 = sum(ranked.map(({ match }) => match.official?.top3 ?? Number(isTop3(match))));
   // Zero morti contano come una: 12 kill e 0 morti sono un K/D di 12
   const perDeath = (total) => (of('deaths').some(isNumber) ? total / Math.max(1, sum(of('deaths'))) : NaN);
+  // Solo le partite di cui si conosce il tempo
+  const perMinute = (field) => {
+    const timed = games.filter(({ match, player }) => secondsOf(match) > 0 && isNumber(player[field]));
+    return timed.length ? sum(timed.map(({ player }) => player[field])) / (sum(timed.map(({ match }) => secondsOf(match))) / 60) : NaN;
+  };
   return {
     matches: countAll(games),
     wins,
@@ -117,6 +129,8 @@ export function summarize(games) {
     damageMatches: games.filter(({ player }) => isNumber(player.damage)).length,
     killDeath: perDeath(sum(of('kills'))),
     kda: perDeath(sum(of('kills')) + sum(of('assists'))),
+    killsPerMinute: perMinute('kills'),
+    scorePerMinute: perMinute('score'),
     bestKills: Math.max(...games.filter((game) => countOf(game) === 1).map(({ player }) => player.kills).filter(isNumber)),
     squadKills: average(games.filter(({ match }) => !match.official).map(({ match }) => squadKills(match))),
     squadDamage: average(games.map(({ match }) => match.squad_damage)),

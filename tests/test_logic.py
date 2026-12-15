@@ -530,16 +530,18 @@ class RecorderTest(unittest.TestCase):
         return recorder.without_screenshot(self.storage.other_matches(), matches, "Io")
 
     def test_growth_becomes_a_match_in_every_mode(self):
-        duo = {"matches": 10, "wins": 4, "top2": 5, "top3": 6, "top5": 7, "top10": 8, "kills": 50, "score": 9000}
+        duo = {"matches": 10, "wins": 4, "top2": 5, "top3": 6, "top5": 7, "top10": 8, "kills": 50, "score": 9000,
+               "seconds": 12000}
         self.assertEqual(self.read("2026-01-02T15:00:00", GraniteDuo0=duo), 0)       # la prima è il punto di partenza
-        grown = {**duo, "matches": 11, "top2": 6, "top3": 7, "top5": 8, "top10": 9, "kills": 53, "deaths": 1, "score": 9100}
+        grown = {**duo, "matches": 11, "top2": 6, "top3": 7, "top5": 8, "top10": 9, "kills": 53, "deaths": 1, "score": 9100,
+                 "seconds": 13200}
         conquest = {"matches": 1, "wins": 1, "kills": 20, "deaths": 9, "assists": 4, "score": 15000}
         self.assertEqual(self.read("2026-01-02T15:30:00", GraniteDuo0=grown, Conquest0=conquest), 2)
         rows = {row["mode"]: row for row in self.storage.other_matches()}
         self.assertEqual(rows["Duo"], {
             "id": "Season5 GraniteDuo0 11", "date": "2026-01-02", "time": "15:30", "mode": "Duo",
             "since": "2026-01-02T15:00", "until": "2026-01-02T15:30", "matches": 1, "wins": 0, "top2": 1,
-            "top3": 1, "top5": 1, "top10": 1, "kills": 3, "deaths": 1, "assists": 0, "score": 100})
+            "top3": 1, "top5": 1, "top10": 1, "kills": 3, "deaths": 1, "assists": 0, "score": 100, "seconds": 1200})
         self.assertEqual((rows["Conquest"]["wins"], rows["Conquest"]["kills"]), (1, 20))
         self.assertNotIn("top3", rows["Conquest"])
         self.assertEqual(self.read("2026-01-02T15:35:00", GraniteDuo0=grown, Conquest0=conquest), 0)
@@ -587,11 +589,38 @@ class RecorderTest(unittest.TestCase):
         self.assertEqual(self.without_screenshot(multiplayer_match(time="15:00")), [])
 
     def test_totals_of_every_multiplayer_mode(self):
-        self.read("2026-01-02T14:30:00", Rush0={"matches": 10, "wins": 6, "kills": 200},
+        self.read("2026-01-02T14:30:00", Rush0={"matches": 10, "wins": 6, "kills": 200, "seconds": 6000},
                   MP_KOTH0={"matches": 4}, GraniteSquad0={"matches": 50})
+        zero = {"wins": 0, "kills": 0, "deaths": 0, "assists": 0, "score": 0, "seconds": 0, "timed_kills": 0, "timed_score": 0}
         self.assertEqual(recorder.mode_totals(self.storage.baseline()), {
-            "Rush": {"matches": 10, "wins": 6, "kills": 200, "deaths": 0, "assists": 0, "score": 0},
-            "King of the Hill": {"matches": 4, "wins": 0, "kills": 0, "deaths": 0, "assists": 0, "score": 0}})
+            "Rush": {**zero, "matches": 10, "wins": 6, "kills": 200, "seconds": 6000, "timed_kills": 200},
+            "King of the Hill": {**zero, "matches": 4}})
+
+    def test_per_minute_values_use_only_the_seasons_with_time(self):
+        recorder.record({"playerStats": [{"player": {"nucleusId": "42"}, "categories": [{"catFields": [
+            {"name": name, "value": value, "fields": [{"name": "GameMode", "value": "MP_Strikepoint0"},
+                                                      {"name": "Season", "value": season}]}
+            for season, values in (("Season1", {"played_match_total": 10, "human_kills_total": 100, "tp_level": 6000}),
+                                   ("Season3", {"played_match_total": 1, "human_kills_total": 5}))
+            for name, value in values.items()]}]}]}, "42", self.storage, datetime(2026, 1, 2))
+        totals = recorder.mode_totals(self.storage.baseline())["Strikepoint"]
+        self.assertEqual((totals["matches"], totals["kills"], totals["seconds"], totals["timed_kills"]), (11, 105, 6000, 100))
+
+    def test_the_time_played_starts_with_the_first_reading_that_has_it(self):
+        self.read("2026-01-02T14:30:00", Rush0={"matches": 10})          # lettura salvata dalla versione precedente
+        self.read("2026-01-02T14:40:00", Rush0={"matches": 10, "seconds": 9000})   # nessuna partita: il tempo si aggiunge
+        self.read("2026-01-02T15:00:00", Rush0={"matches": 11, "seconds": 9600})
+        self.read("2026-01-02T15:10:00", Conquest0={"matches": 1, "seconds": 900})    # modalità nuova: da zero
+        rows = {row["id"]: row["seconds"] for row in self.storage.other_matches()}
+        self.assertEqual(rows, {"Season5 Rush0 11": 600, "Season5 Conquest0 1": 900})
+
+    def test_old_readings_without_time_give_no_time(self):
+        self.read("2026-01-02T14:30:00", Rush0={"matches": 10})          # lettura salvata dalla versione precedente
+        self.read("2026-01-02T15:00:00", Rush0={"matches": 11, "seconds": 9600})
+        [row] = self.storage.other_matches()
+        self.assertIsNone(row["seconds"])       # 9600 sarebbe il tempo di sempre, non di una partita
+        self.assertEqual(recorder.duration_seconds("12:34"), 754)
+        self.assertIsNone(recorder.duration_seconds(None))
 
     def test_the_interface_knows_the_same_multiplayer_modes(self):
         script = (Path(__file__).parent.parent / "docs/js/stats.js").read_text(encoding="utf-8")

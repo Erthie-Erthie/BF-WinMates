@@ -6,7 +6,7 @@ from PIL import Image
 
 from ..columns import DEFEAT, MAX_PLAYERS, MULTIPLAYER_MODES, VICTORY, player_key
 from . import layout
-from .digits import read_number
+from .digits import read_number, whiteness
 from .text import read_lines
 
 # Lettere che l'OCR confonde con cifre nel piazzamento ("IST PLACE" = 1ST)
@@ -45,6 +45,9 @@ def read_match(path):
         })
         players = _read_players(screen)
     if not players or (match["mode"] is None and match.get("placement") is None):
+        if _shows_weapons(screen):
+            raise NotAMatchScreenshot('È la schermata YOUR SQUAD con le armi, senza i numeri dei giocatori: '
+                                      'nel gioco premi F ("View stats") prima di fare lo screenshot')
         raise NotAMatchScreenshot("Non sembra la schermata YOUR SQUAD di fine partita")
     for slot, player in enumerate(players, start=1):
         match.update({player_key(slot, field): value for field, value in player.items()})
@@ -55,8 +58,14 @@ class _Screen:
     def __init__(self, image):
         self._image = image
 
-    def lines(self, region):
-        return read_lines(self._crop(region))
+    def lines(self, region, white_above=None):
+        """white_above: per i testi bianchi su uno sfondo chiaro. Ciò che è meno bianco diventa nero, il resto
+        si allunga fino al bianco pieno: una soglia netta assottiglierebbe le lettere."""
+        image = self._crop(region)
+        if white_above:
+            stretch = 255 / (255 - white_above)
+            image = whiteness(image).point(lambda value: max(0, round((value - white_above) * stretch))).convert("RGB")
+        return read_lines(image)
 
     def number(self, region):
         return read_number(self._crop(region))
@@ -79,6 +88,12 @@ def _read_header(screen):
     return {"mode": mode, "map": lines[1].title() if len(lines) > 1 else None}
 
 
+def _shows_weapons(screen):
+    """Sotto le schede c'è "F VIEW STATS" quando mostrano le armi (e "VIEW WEAPONS" quando mostrano i numeri)."""
+    return any("VIEW STATS" in " ".join(screen.lines(layout.VIEW_TOGGLE.shifted(0, drop))).upper()
+               for drop in (layout.MULTIPLAYER_CARD_DROP, 0))
+
+
 def _read_outcome(screen):
     text = " ".join(screen.lines(layout.MATCH_TIME)).upper()
     if "VICTORY" in text:
@@ -87,9 +102,14 @@ def _read_outcome(screen):
 
 
 def _read_duration(screen):
-    text = " ".join(screen.lines(layout.MATCH_TIME)).replace("O", "0")
-    found = re.search(r"(\d{1,2})\s*[:.]\s*(\d{2})\b", text)
-    return f"{found[1]}:{found[2]}" if found else None
+    """Su uno sfondo chiaro l'OCR perde delle cifre ("20: 9" invece di 20:19): allora si riprova tenendo solo
+    il bianco del testo. Non si fa sempre perché sugli sfondi scuri assottiglia le cifre."""
+    for white_above in (None, 200, 210):
+        text = " ".join(screen.lines(layout.MATCH_TIME, white_above)).replace("O", "0")
+        found = re.search(r"(\d{1,2})\s*[:.]\s*(\d{2})\b", text)
+        if found:
+            return f"{found[1]}:{found[2]}"
+    return None
 
 
 def _read_placement(screen):

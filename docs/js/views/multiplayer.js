@@ -85,6 +85,14 @@ function results(summary, usual) {
     }),
     tile({ icon: 'assists', label: 'Assist a partita', value: format.decimal(summary.assists), comparison: versus('assists', format.decimal) }),
     tile({ icon: 'score', label: 'Punteggio medio', value: format.whole(summary.score), comparison: versus('score', format.whole) }),
+    Number.isFinite(summary.killsPerMinute) ? tile({
+      icon: 'clock', label: 'Kill al minuto', value: format.ratio(summary.killsPerMinute),
+      comparison: versus('killsPerMinute', format.ratio),
+    }) : null,
+    Number.isFinite(summary.scorePerMinute) ? tile({
+      icon: 'clock', label: 'Punti al minuto', value: format.whole(summary.scorePerMinute),
+      comparison: versus('scorePerMinute', format.whole),
+    }) : null,
     summary.damageMatches ? tile({
       icon: 'damage', label: 'Danni a partita', value: format.whole(summary.damage),
       detail: `Noti in ${summary.damageMatches} ${summary.damageMatches === 1 ? 'partita' : 'partite'}`,
@@ -97,10 +105,12 @@ function officialSummary(totals) {
   const matches = total('matches');
   const perMatch = (field) => total(field) / matches;
   const perDeath = (value) => value / Math.max(1, total('deaths'));
+  // Il tempo manca in alcune stagioni: kill e punteggio al minuto contano solo quelle in cui c'è (recorder.mode_totals)
+  const minutes = total('seconds') / 60 || NaN;
   return {
     matches, wins: total('wins'), winRate: perMatch('wins'), kills: perMatch('kills'), deaths: perMatch('deaths'),
     assists: perMatch('assists'), score: perMatch('score'), killDeath: perDeath(total('kills')),
-    kda: perDeath(total('kills') + total('assists')),
+    killsPerMinute: total('timed_kills') / minutes, scorePerMinute: total('timed_score') / minutes,
   };
 }
 
@@ -122,7 +132,8 @@ function modeTable(lifetime, allTotals, choose, toggle) {
   const rows = all.filter(({ mode }) => !hidden.has(mode));
   const selected = rows.find(({ mode }) => mode === chosen);
   return card('Le tue modalità', 'Dai totali ufficiali del tuo account, da quando giochi: tutte le partite, anche quelle '
-    + `senza screenshot. Kill, morti e punteggio sono medie a partita. Compaiono le modalità con almeno ${FREQUENT_MATCHES} `
+    + 'senza screenshot. Kill, morti e punteggio sono medie a partita; Kill/min e Punti/min sono divisi per il tempo '
+    + `giocato in quella modalità. Compaiono le modalità con almeno ${FREQUENT_MATCHES} `
     + 'partite. Con i pulsanti sopra la tabella nascondi quelle che non ti interessano: spariscono anche dalla scelta in '
     + 'alto, ma la riga "Tutte" le comprende sempre tutte. Clicca una riga per vedere quella modalità.',
   el('div', { class: 'toggles', role: 'group', 'aria-label': 'Modalità da mostrare' },
@@ -140,8 +151,9 @@ function modeTable(lifetime, allTotals, choose, toggle) {
     { label: 'Kill', get: (row) => row.kills, show: format.decimal, best: 'max' },
     { label: 'Morti', get: (row) => row.deaths, show: format.decimal, best: 'min' },
     { label: 'K/D', get: (row) => row.killDeath, show: format.ratio, best: 'max' },
-    { label: 'KDA', get: (row) => row.kda, show: format.ratio, best: 'max' },
     { label: 'Punteggio', get: (row) => row.score, show: format.whole, best: 'max' },
+    { label: 'Kill/min', get: (row) => row.killsPerMinute, show: format.ratio, best: 'max' },
+    { label: 'Punti/min', get: (row) => row.scorePerMinute, show: format.whole, best: 'max' },
   ], rows, {
     id: 'modalita', selected, onRowClick: (row) => choose(row.mode),
     pinned: { mode: ALL, ...officialSummary(Object.values(allTotals)) },

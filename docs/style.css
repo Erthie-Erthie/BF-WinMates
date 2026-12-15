@@ -304,6 +304,8 @@ details > .scroll { margin-top: 8px; }
   border: 1px solid var(--border); border-radius: 6px; background: var(--raised);
 }
 .nickname input { flex: 1 1 140px; min-width: 0; }
+.nickname.mate { display: grid; }       /* una riga per il nickname, una per l'account EA */
+.mate > * { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
 .nickname strong { flex: 1; overflow-wrap: anywhere; }
 .aliases { gap: 0 16px; }
 .nickname.confirmed { border-color: var(--good); background: color-mix(in srgb, var(--good) 20%, var(--surface)); }

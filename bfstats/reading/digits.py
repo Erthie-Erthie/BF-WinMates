@@ -37,7 +37,7 @@ def classify(glyph):
 
 def extract_glyphs(image):
     """Isola le cifre, da sinistra a destra, scartando virgole e cornici."""
-    gray = _whiteness(image)
+    gray = whiteness(image)
     gray = gray.resize(
         (round(gray.width * WORK_HEIGHT / gray.height), WORK_HEIGHT), Image.BICUBIC)
     darkest, brightest = _brightness_range(gray)
@@ -58,7 +58,7 @@ def extract_glyphs(image):
     return [_normalize(mask.crop(box)) for box in sorted(boxes)]
 
 
-def _whiteness(image):
+def whiteness(image):
     """Quanto ogni pixel è bianco: il canale più scuro. Le cifre sono bianche, mentre la cornice arancione
     di un record personale ("migliore di sempre") diventa scura e non si attacca più alle cifre."""
     red, green, blue = image.convert("RGB").split()

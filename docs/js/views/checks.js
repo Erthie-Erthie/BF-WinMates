@@ -26,8 +26,7 @@ export function checks({ allMatches, issues, rejected, renames, aliases, account
           el('div', { class: 'grow' }, file, el('div', { class: 'note' }, error)), folderButton(file)))
         : el('p', {}, '✓ Nessuno.')),
     aliasCard({ config, allMatches, aliases, refresh }),
-    accountCard({ config, allMatches, accounts, refresh }),
-    nicknameCard({ config, allMatches, renames, refresh }));
+    nicknameCard({ config, allMatches, renames, accounts, refresh }));
 }
 
 // file: l’id di una partita o il percorso di un file non riconosciuto
@@ -82,36 +81,8 @@ function aliasCard({ config, allMatches, aliases, refresh }) {
       : el('p', { class: 'note' }, `Compaiono i teammates con almeno ${FREQUENT_MATCHES} partite insieme.`));
 }
 
-// Servono per i danni dei teammates: il programma li cerca da solo con il nickname, qui si corregge chi non trova
-function accountCard({ config, allMatches, accounts, refresh }) {
-  const mates = frequentTeammates(config.nickname, allMatches);
-  const { result, run } = actionRunner('account', refresh);
-  const status = (account) => {
-    if (!account) return el('span', { class: 'note' }, 'Da cercare');
-    return account.user_id ? el('span', { class: 'ok' }, '✓ Trovato') : el('span', { class: 'badge' }, '⚠ Non trovato');
-  };
-  const row = ({ name }) => {
-    const account = accounts[name];
-    const input = el('input', {
-      value: account?.ea_id ?? '', placeholder: name, 'aria-label': `Account EA di ${name}`,
-    });
-    const find = async () => {
-      const eaId = input.value.trim();
-      await send('nickname/account', { name, ea_id: eaId });
-      return `✓ Trovato l’account EA ${eaId || name}: da ora si registrano anche i danni di ${name}.`;
-    };
-    return el('form', { class: 'nickname', onsubmit: (event) => { event.preventDefault(); run(find); } },
-      el('strong', {}, name), status(account), input, el('button', {}, 'Cerca'));
-  };
-  return card('Account EA dei teammates',
-    'Servono per i danni di ogni giocatore, che arrivano dai totali ufficiali del suo account. Il programma lo cerca '
-      + 'con il nickname; se non lo trova, scrivi il nome dell’account EA e premi Cerca. Il profilo deve essere pubblico. '
-      + 'I danni si registrano solo nelle partite giocate con il programma aperto.',
-    result, mates.length ? el('div', { class: 'grid aliases' }, mates.map(row))
-      : el('p', { class: 'note' }, `Compaiono i teammates con almeno ${FREQUENT_MATCHES} partite insieme.`));
-}
-
-function nicknameCard({ config, allMatches, renames, refresh }) {
+// Nickname da controllare e account EA: ogni teammate ha un riquadro con tutte e due le cose
+function nicknameCard({ config, allMatches, renames, accounts, refresh }) {
   const mates = frequentTeammates(config.nickname, allMatches);
   const isConfirmed = ({ name }) => renames[name] === name;
   const { result, run } = actionRunner('nickname', refresh);
@@ -123,16 +94,25 @@ function nicknameCard({ config, allMatches, renames, refresh }) {
     const { matches } = await send('rename', { old, new: corrected });
     return `✓ Salvato: ${old} ora è ${corrected} in ${matches} ${matches === 1 ? 'partita' : 'partite'}.`;
   });
+  const find = (name, eaId) => run(async () => {
+    await send('nickname/account', { name, ea_id: eaId });
+    return `✓ Trovato l’account EA ${eaId || name}: da ora si registrano anche i danni di ${name}.`;
+  });
+  const box = (mate, confirmed, nameRow) => el('div', { class: `nickname mate${confirmed ? ' confirmed' : ''}` },
+    nameRow, accountRow(mate.name, accounts[mate.name], find));
 
-  return card('Nickname dei teammates',
+  return card('Nickname e account EA dei teammates',
     'Alcune lettere sono identiche nel font del gioco (I, l, 1): controlla che i nomi siano scritti bene. '
-      + 'Conferme e correzioni valgono per tutte le partite, anche future, e vengono salvate nel foglio Google.',
+      + 'Conferme e correzioni valgono per tutte le partite, anche future, e vengono salvate nel foglio Google. '
+      + 'L’account EA serve per i danni di ogni giocatore, che arrivano dai totali ufficiali del suo account: il programma '
+      + 'lo cerca con il nickname; se non lo trova, scrivi il nome dell’account EA e premi Cerca. Il profilo deve essere '
+      + 'pubblico, e i danni si registrano solo nelle partite giocate con il programma aperto.',
     result,
     el('div', { class: 'grid' },
       nicknameList('Da controllare', mates.filter((mate) => !isConfirmed(mate)), '✓ Nessuno.',
-        (mate) => uncheckedName(mate, confirm, correct)),
+        (mate) => box(mate, false, uncheckedName(mate, confirm, correct))),
       nicknameList('Confermati', mates.filter(isConfirmed), 'Ancora nessuno.',
-        (mate) => confirmedName(mate, confirm))),
+        (mate) => box(mate, true, confirmedName(mate, confirm)))),
     el('p', { class: 'note' }, `Compaiono i teammates con almeno ${FREQUENT_MATCHES} partite insieme. `
       + 'Per gli altri apri la partita dalla scheda Partite.'),
     renameHistory(Object.entries(renames).filter(([old, corrected]) => old !== corrected)));
@@ -152,7 +132,6 @@ function uncheckedName(mate, confirm, correct) {
     button.textContent = input.value.trim() === mate.name ? '✓ È giusto' : 'Correggi';
   });
   return el('form', {
-    class: 'nickname',
     onsubmit: (event) => {
       event.preventDefault();
       const name = input.value.trim();
@@ -163,8 +142,18 @@ function uncheckedName(mate, confirm, correct) {
 }
 
 function confirmedName(mate, confirm) {
-  return el('div', { class: 'nickname confirmed' }, el('strong', {}, `✓ ${mate.name}`), played(mate),
+  return el('div', {}, el('strong', {}, `✓ ${mate.name}`), played(mate),
     el('button', { type: 'button', onclick: () => confirm(mate.name, false) }, 'Ricontrolla'));
+}
+
+// L'account EA del teammate: lo stato della ricerca e una casella per scrivere quello giusto
+function accountRow(name, account, find) {
+  let status = el('span', { class: 'note' }, 'Da cercare');
+  if (account?.user_id) status = el('span', { class: 'ok' }, '✓ Trovato');
+  else if (account) status = el('span', { class: 'badge' }, '⚠ Non trovato');
+  const input = el('input', { value: account?.ea_id ?? '', placeholder: name, 'aria-label': `Account EA di ${name}` });
+  return el('form', { onsubmit: (event) => { event.preventDefault(); find(name, input.value.trim()); } },
+    el('span', { class: 'note' }, 'Account EA'), status, input, el('button', {}, 'Cerca'));
 }
 
 function renameHistory(entries) {

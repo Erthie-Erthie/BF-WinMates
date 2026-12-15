@@ -47,12 +47,13 @@ SQUAD_DAMAGE = Region(1840, 485, 2150, 575)
 CARD_NAME = Region(1560, 850, 1848, 890)
 CARD_LEVEL = Region(1892, 868, 1960, 908)
 CARD_YOU = Region(1680, 795, 1760, 836)
-CARD_HIGHLIGHT_VALUE = Region(1660, 970, 1780, 1030)
+CARD_HIGHLIGHT_VALUE = Region(1620, 970, 1820, 1030)     # largo anche per 4 cifre (es. danni 1340)
 CARD_HIGHLIGHT_LABEL = Region(1490, 1035, 1950, 1080)
 CARD_SCORE = Region(1545, 1140, 1637, 1180)
 CARD_KILLS = Region(1645, 1140, 1710, 1180)
 CARD_DEATHS = Region(1730, 1140, 1795, 1180)
 CARD_ASSISTS = Region(1815, 1140, 1882, 1180)
+VIEW_TOGGLE = Region(1560, 1210, 1900, 1270)     # "F VIEW STATS" o "F VIEW WEAPONS", sotto le schede
 
 
 # Nel multiplayer mancano piazzamento e totali di squadra, e le schede sono più in basso

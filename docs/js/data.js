@@ -66,7 +66,7 @@ async function loadFromSheet() {
 
 // Nell'ordine delle colonne di OTHER_MATCHES in bfstats/sheet_backup.py
 const OTHER_KEYS = ['id', 'date', 'time', 'mode', 'since', 'until', 'matches', 'wins', 'top2', 'top3', 'top5', 'top10',
-  'kills', 'deaths', 'assists', 'score', 'screenshots'];
+  'kills', 'deaths', 'assists', 'score', 'screenshots', 'seconds'];
 
 // Le righe di una scheda facoltativa del foglio. Se la scheda non esiste Google risponde con la prima, e salta
 // la riga nascosta delle chiavi: si riconosce dall'intestazione della prima colonna.

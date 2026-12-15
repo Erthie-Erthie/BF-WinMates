@@ -14,6 +14,7 @@ from .official import season_stats
 COUNTS = {
     "matches": "played_match_total", "wins": "won_match_total", "kills": "human_kills_total",
     "deaths": "deaths_total", "assists": "assists_gm_official", "score": "score_total",
+    "seconds": "tp_level",      # tempo giocato, c'è in ogni stagione (tp_gm_all solo dalla terza)
 }
 # Solo nelle battle royale: ognuno comprende i precedenti (chi vince è anche fra i primi 10)
 PLACINGS = {"top2": "toptwo_gm_all", "top3": "top3_br_total", "top5": "topfive_gm_all", "top10": "topten_gm_all"}
@@ -25,7 +26,8 @@ OTHER_MODES = {
     "GraniteGauntlet0": "Gauntlet", "MP_KOTH0": "King of the Hill", "MP_SquadDM0": "Squad Deathmatch",
     "MP_TeamDM0": "Team Deathmatch",
 }
-_FIELD_OF = {name: field for field, name in {**COUNTS, **PLACINGS}.items()}
+TIMED = {"timed_kills": "kills", "timed_score": "score"}       # vedi mode_totals
+_FIELD_OF ={name: field for field, name in {**COUNTS, **PLACINGS}.items()}
 
 SAME_SESSION = timedelta(hours=12)      # entro questo tempo il giorno della partita è sicuro
 SHORTEST_MATCH = timedelta(minutes=3)   # più partite di così non si possono giocare: è una correzione dei totali
@@ -60,7 +62,7 @@ def record(answer, user_id, storage, now=None):
             before = base["counts"].get(key, {})
             played = current.get("matches", 0) - before.get("matches", 0)
             if played <= 0:     # una risposta incompleta non deve far ricomparire le partite vecchie
-                counts[key] = before
+                counts[key] = {**current, **before}     # ma i dati nuovi (es. il tempo) si aggiungono
             elif played <= (now - since) / SHORTEST_MATCH + 1:
                 storage.save_other_match(_new_record(key, before, current, since, now))
                 added += 1
@@ -81,6 +83,9 @@ def _new_record(key, before, current, since, until):
         "since": since.isoformat(timespec="minutes"),
         "until": until.isoformat(timespec="minutes"),
         **{field: max(0, current.get(field, 0) - before.get(field, 0)) for field in fields},
+        # Le letture salvate prima del 15/12/2026 non hanno il tempo: la differenza sarebbe il totale di sempre.
+        # Gli altri dati invece mancano quando valgono zero
+        **({"seconds": None} if before and "seconds" not in before else {}),
     }
 
 
@@ -129,7 +134,8 @@ def _subtract_screenshots(record_, free):
             fits = all(values[field] <= left[field] for field in ("kills", "deaths", "assists", "score"))
         if left["matches"] and fits:
             del free[match["id"]]
-            left.update({field: max(0, left[field] - value) for field, value in values.items() if field in left})
+            left.update({field: max(0, left[field] - value) for field, value in values.items()
+                         if left.get(field) is not None})
             left["screenshots"] += 1
     return left
 
@@ -141,16 +147,28 @@ def _values(match):
         **{field: match.get(f"p1_{field}") or 0 for field in ("kills", "deaths", "assists", "score")},
         **{field: int(bool(place) and place <= limit) for field, limit in PLACING_LIMITS.items()},
         "wins": int(place == 1 or match.get("outcome") == VICTORY),     # nel multiplayer c'è solo il risultato
+        "seconds": duration_seconds(match.get("duration")) or 0,
     }
 
 
+def duration_seconds(duration):
+    """"12:34" -> 754; None se la durata non è stata letta."""
+    found = re.fullmatch(r"(\d+):(\d{2})", duration or "")
+    return int(found[1]) * 60 + int(found[2]) if found else None
+
+
 def mode_totals(baseline):
-    """I totali di ogni modalità multiplayer, sommando le stagioni: {"Breakthrough": {"matches": 403, ...}}."""
+    """I totali di ogni modalità multiplayer, sommando le stagioni: {"Breakthrough": {"matches": 403, ...}}.
+    Il tempo a volte manca in una stagione: per le medie al minuto ci sono kill e punteggio delle sole stagioni
+    di cui si conosce il tempo ("timed_kills", "timed_score")."""
     totals = {}
     for key, counts in (baseline or {}).get("counts", {}).items():
         season, mode = key.split(" ", 1)
         if season.startswith("Season") and mode_label(mode) in MULTIPLAYER_MODES:
-            mode_total = totals.setdefault(mode_label(mode), dict.fromkeys(COUNTS, 0))
+            mode_total = totals.setdefault(mode_label(mode), dict.fromkeys([*COUNTS, *TIMED], 0))
             for field in COUNTS:
                 mode_total[field] += counts.get(field, 0)
+            if counts.get("seconds"):
+                for timed, field in TIMED.items():
+                    mode_total[timed] += counts.get(field, 0)
     return {mode: total for mode, total in totals.items() if total["matches"]}

@@ -126,7 +126,12 @@ Tema chiaro/scuro: colori in `docs/style.css` con `light-dark()`, scelta in `doc
   "qualcosa di più iconico"), nelle altre schede gli screenshot. Le immagini di BF6 arrivano dai server di Steam e **non** vanno copiate
   nel repository: EA ammette i siti amatoriali non commerciali con la dicitura che è in fondo alla pagina, senza loghi.
 - L'OCR di Windows legge bene i testi ma sbaglia i numeri (virgola letta come 1): per questo
-  esiste `digits.py`. Nel font del gioco `I`, `l` e `1` sono uguali, quindi i nick nuovi
+  esiste `digits.py`. La durata resta all'OCR (i modelli delle cifre non riconoscono l'1 di quel font): su uno sfondo
+  chiaro perdeva cifre ("20: 9"), quindi se non trova un tempo valido riprova sul solo bianco del testo (`white_above`).
+  Il valore della specialità può avere 4 cifre (danni 1340): il riquadro è largo abbastanza.
+  La schermata YOUR SQUAD con le armi ("F VIEW STATS" sotto le schede) non ha i numeri: viene scartata con un avviso
+  che dice di premere F. **Lingua**: il lettore conosce solo le scritte inglesi (modalità, YOU, VICTORY/DEFEAT, PLACE,
+  specialità); con il gioco in italiano servirebbe uno screenshot per impararle. Nel font del gioco `I`, `l` e `1` sono uguali, quindi i nick nuovi
   possono richiedere una correzione, che poi vale anche per le partite future.
 - La somma delle kill dei giocatori è sempre uguale alle kill di squadra: è il controllo principale.
 - Uno screenshot fatto troppo presto non contiene kill e danni di squadra, o contiene un totale ancora in
@@ -205,8 +210,9 @@ Tema chiaro/scuro: colori in `docs/style.css` con `light-dark()`, scelta in `doc
   e almeno 2 fra kill/morti/assist uguali. Solo partite future, giocate con il programma aperto.
   - Il numero EA dei compagni si cerca dal nickname (`find_user_id`, tabella `accounts`, si riprova dopo 7 giorni se non
     c'è). Il 15/12 sui dati della macchina virtuale si trovava 1 compagno su 3: uno non esiste su EA, l'altro è un account
-    senza statistiche BF6 (`MISSING_STATS`, probabilmente un'altra persona). Per questo in Controlli c'è "Account EA dei
-    teammates", dove si scrive il nome EA giusto. Gli account restano solo sul PC (non nel foglio).
+    senza statistiche BF6 (`MISSING_STATS`, probabilmente un'altra persona). Per questo in Controlli, nella sezione
+    "Nickname e account EA dei teammates" (unite su richiesta dell'utente, un riquadro per teammate), si scrive il nome
+    EA giusto. Gli account restano solo sul PC (non nel foglio).
   - Colonne `p{slot}_damage` in **fondo** a `COLUMNS` (`OFFICIAL_PLAYER_FIELDS`): il foglio scrive per posizione. Non sono
     fra i dati richiesti da `checks`. Nell'interfaccia: riquadro "Danni a partita" in Panoramica (solo se ce ne sono),
     colonna Danni con il numero di partite note in "Tutti i numeri dei giocatori" e "Tutte le statistiche". Non sono fra le
@@ -229,6 +235,12 @@ Tema chiaro/scuro: colori in `docs/style.css` con `light-dark()`, scelta in `doc
   - In "Le tue modalità" l'utente può **nascondere** le modalità che non gli interessano (chiesto il 15/12): pulsanti
     come quelli dei grafici, scelta salvata nel browser (`hidden-modes`). Spariscono anche dalla scelta in alto; la riga
     "Tutte" e i numeri di "Tutte" le contano comunque.
+  - **Kill/min e Punti/min** al posto della KDA (chiesto il 15/12, "su tracker.gg si vedono"): il tempo giocato è
+    `tp_level` (secondi, c'è in ogni stagione; `tp_gm_all` solo dalla terza), salvato come `seconds` nella baseline e nelle
+    partite registrate (colonna "Secondi giocati" in fondo ad Altre partite). A volte manca in una stagione: `mode_totals`
+    dà anche `timed_kills`/`timed_score`, delle sole stagioni con il tempo. Le letture salvate prima non l'avevano: la prima
+    partita registrata dopo l'aggiornamento ha `seconds` None. Per gli screenshot si usa la durata letta in alto a destra
+    (è quella della partita, non del giocatore: chi entra a metà risulta più lento).
   - **Specialità separate** (chiesto dall'utente): la scheda Specialità conta solo le battle royale (Quad o Duo, come nel
     filtro) e lo dice; quelle del multiplayer stanno solo nella scheda Multiplayer.
   - Uno screenshot multiplayer ora sostituisce la sua partita registrata (`_subtract_screenshots` vale per ogni modalità),

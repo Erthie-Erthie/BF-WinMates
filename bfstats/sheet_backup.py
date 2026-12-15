@@ -54,6 +54,7 @@ OTHER_MATCHES = Table("Altre partite", [
     Column("assists", "Assist", "number"),
     Column("score", "Punteggio", "number"),
     Column("screenshots", "Già tolte perché con screenshot", "number"),
+    Column("seconds", "Secondi giocati", "number"),
 ], hide_id=True)
 
 
@@ -121,8 +122,9 @@ def sync_other_matches(client, storage, nickname, remote):
 
 
 def _parse_other_match(row):
-    values = {column.key: row[column.key] for column in OTHER_MATCHES.columns}
+    values = {column.key: row.get(column.key, "") for column in OTHER_MATCHES.columns}
     for key in (*COUNTS, *PLACINGS, "screenshots"):       # fuori dalle battle royale i piazzamenti sono vuoti
-        values[key] = int(values[key]) if values[key].isdigit() else (None if key in PLACINGS else 0)
+        missing = None if key in PLACINGS or key == "seconds" else 0    # il tempo manca nelle righe più vecchie
+        values[key] = int(values[key]) if values[key].isdigit() else missing
     values["date"] = values["date"] or None
     return values
