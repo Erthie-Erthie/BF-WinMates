@@ -13,14 +13,14 @@ import { COLUMNS as HIGHLIGHT_COLUMNS } from './specialties.js';
 
 const ALL = 'Tutte';
 let chosen = ALL;       // resta la stessa quando la pagina si ridisegna
-const modeName = (mode) => (mode === ALL ? t('Tutte') : mode);
+const modeName = (mode) => (mode === ALL ? t('Tutte le modalità') : mode);
 
 // Le modalità che l'utente non vuole vedere: la scelta resta salvata nel browser
 const HIDDEN_KEY = 'hidden-modes';
 const hidden = new Set(JSON.parse(localStorage.getItem(HIDDEN_KEY) ?? '[]'));
 
 export function multiplayer(context) {
-  const { allMatches, others = [], filters, config, official } = context;
+  const { allMatches, others = [], filters, config, official, filterBar } = context;
   const me = config.nickname;
   const allTotals = official?.modes ?? {};        // solo nel programma: la pagina per gli amici non li ha
   // Con meno partite le medie dipendono troppo dal caso, e prenderebbero le ★
@@ -37,6 +37,9 @@ export function multiplayer(context) {
 
   const root = el('div', { class: 'stack' });
   const choose = (mode) => { chosen = mode; draw(); };
+  // La modalità si sceglie accanto al periodo, come Quad e Duo nelle altre sezioni
+  const picker = el('select', { onchange: (event) => choose(event.target.value) });
+  filterBar.append(el('label', {}, t('Modalità'), picker));
   const toggle = (mode) => {
     if (!hidden.delete(mode)) hidden.add(mode);
     localStorage.setItem(HIDDEN_KEY, JSON.stringify([...hidden]));
@@ -48,12 +51,10 @@ export function multiplayer(context) {
     const inMode = (list) => (chosen === ALL ? list : list.filter(({ mode }) => mode === chosen));
     const games = [...gamesOf(me, inMode(screenshots)), ...officialGames(inMode(records), me)];
     const usual = officialSummary(chosen === ALL ? Object.values(allTotals) : [allTotals[chosen]].filter(Boolean));
+    picker.replaceChildren(...[ALL, ...shown].map((mode) => el('option', { value: mode }, modeName(mode))));
+    picker.value = chosen;
     // replaceChildren scriverebbe "null" al posto delle parti che mancano (la pagina per gli amici non ha i totali)
     root.replaceChildren(...[
-      el('div', { class: 'segmented compact', role: 'group', 'aria-label': t('Modalità') },
-        [ALL, ...shown].map((mode) => el('button', {
-          type: 'button', 'aria-pressed': String(mode === chosen), onclick: () => choose(mode),
-        }, modeName(mode)))),
       results(summarize(games), usual),
       Object.keys(lifetime).length ? modeTable(lifetime, allTotals, choose, toggle) : null,
       specialtyTable(games),
@@ -146,7 +147,7 @@ function modeTable(lifetime, allTotals, choose, toggle) {
     .sort((a, b) => b.matches - a.matches);
   const rows = all.filter(({ mode }) => !hidden.has(mode));
   const selected = rows.find(({ mode }) => mode === chosen);
-  return card(t('Le tue modalità'), t('Dai totali ufficiali del tuo account, da quando giochi: tutte le partite, anche quelle senza screenshot. Kill, morti e punteggio sono medie a partita; Kill/min e Punti/min sono divisi per il tempo giocato in quella modalità. Compaiono le modalità con almeno {n} partite. Con i pulsanti sopra la tabella nascondi quelle che non ti interessano: spariscono anche dalla scelta in alto, ma la riga "Tutte" le comprende sempre tutte. Clicca una riga per vedere quella modalità.', { n: FREQUENT_MATCHES }),
+  return card(t('Le tue modalità'), t('Dai totali ufficiali del tuo account, da quando giochi, comprese le partite senza screenshot. Kill, morti e punteggio sono medie a partita; Kill/min e Punti/min sono divisi per il tempo giocato. Compaiono le modalità con almeno {n} partite. Con "Mostra" scegli quali vedere qui e nella scelta della modalità; la riga "Tutte le modalità" le conta sempre tutte. Clicca una riga per sceglierla.', { n: FREQUENT_MATCHES }),
   el('div', { class: 'toggles', role: 'group', 'aria-label': t('Modalità da mostrare') },
     el('span', {}, t('Mostra')),
     all.map(({ mode }) => el('button', {

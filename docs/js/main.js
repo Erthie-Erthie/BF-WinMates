@@ -130,7 +130,8 @@ function draw() {
     ...(multiplayerToo ? filterMatches(allMatches.filter(isMultiplayer), { days: filters.days }) : [])];
   find('hero').replaceChildren(...hero(view.hero));
   find('filters').replaceChildren(...(view.filtered ? filterControls(view, allMatches) : []));
-  const context = { ...state, savedMatches: state.matches, allMatches, matches, filters, refresh };
+  // filterBar: una sezione può aggiungere le sue scelte accanto ai filtri (il Multiplayer, la modalità)
+  const context = { ...state, savedMatches: state.matches, allMatches, matches, filters, refresh, filterBar: find('filters') };
   const hasOthers = view.others && player === state.config.nickname && filterOthers(state.others, filters).length;
   const isEmpty = view.filtered && !view.multiplayer && !hasOthers
     && !(view.id === 'partite' ? matches.length : playerNames(matches).some(({ name }) => name === player));

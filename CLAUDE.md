@@ -264,7 +264,8 @@ dall'utente).
 - **Record personali**: il gioco evidenzia con una cornice arancione un valore che è il migliore di sempre del giocatore.
   La cornice si attaccava alle cifre e il numero veniva scartato; ora `digits._whiteness` usa il canale più scuro, così
   l'arancione diventa scuro e restano solo le cifre bianche. Le cornici bianche erano già separate dalle cifre.
-  - La scheda: scelta della modalità (Tutte o una, quelle con almeno 5 partite o con partite nel periodo), riquadri con i
+  - La scheda: scelta della modalità in un elenco accanto al Periodo (`filterBar` nel contesto di `main.js`; prima
+    erano pulsanti nella pagina, poco intuitivi per l'utente) (Tutte o una, quelle con almeno 5 partite o con partite nel periodo), riquadri con i
     dati dell'utente nel periodo (screenshot + partite registrate) confrontati con la sua media di sempre, tabella "Le tue
     modalità" dai totali ufficiali di tutte le stagioni (`recorder.mode_totals`, dalla `baseline`; solo nel programma, non
     nella pagina per gli amici), "Le tue specialità" della modalità scelta, elenco delle partite. Niente teammates: in
