@@ -128,7 +128,8 @@ Tema chiaro/scuro: colori in `docs/style.css` con `light-dark()`, scelta in `doc
 - L'OCR di Windows legge bene i testi ma sbaglia i numeri (virgola letta come 1): per questo
   esiste `digits.py`. La durata resta all'OCR (i modelli delle cifre non riconoscono l'1 di quel font): su uno sfondo
   chiaro perdeva cifre ("20: 9"), quindi se non trova un tempo valido riprova sul solo bianco del testo (`white_above`).
-  Il valore della specialità può avere 4 cifre (danni 1340): il riquadro è largo abbastanza.
+  Il valore della specialità può avere 4 o più cifre (danni 1340): il riquadro c'è posto fino a 8 cifre (provato con
+  valori finti da 5 a 7 cifre composti dalle cifre di uno screenshot vero).
   Su uno sfondo chiaro anche testata e VICTORY/DEFEAT si leggono male: `WHITE_LEVELS` in `reader.py` sono le letture da
   provare; per la testata si tiene quella il cui titolo somiglia di più a una modalità.
   La schermata YOUR SQUAD con le armi ("F VIEW STATS" sotto le schede) non ha i numeri. Si usa lo stesso (chiesto
