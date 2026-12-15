@@ -172,7 +172,12 @@ h2.explained { width: fit-content; }
 /* Squadre: la scelta, poi il confronto fra le più giocate, con quattro colonne invece di tre */
 .squad { display: grid; gap: 16px; scroll-margin-top: 72px; }
 .card.squad > h2, .card.squad > h2 + .note { margin: 0; }
-.squad-name small { font: 13px system-ui, sans-serif; color: var(--text-2); }
+.squad-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px 40px; }
+.squad-head .stack { gap: 12px; }
+.squad-totals { gap: 8px 40px; }
+.squad-totals strong { font-size: 32px; }
+.squad-totals span { font-size: 13px; }
+.tile .value .count, .ranking td .count { margin-left: 6px; font-size: 0.6em; color: var(--text-2); font-weight: 500; }
 .squad .grid h3 { margin-bottom: 8px; }
 .ranking.teams td { width: 22%; }
 .ranking.teams td:first-child { width: 34%; }
@@ -266,8 +271,9 @@ tbody tr[aria-current] td:first-child { box-shadow: inset 4px 0 0 var(--brand); 
 td.wrong { box-shadow: inset 0 0 0 2px var(--warning); }
 .best { font-weight: 700; }
 .best::before { content: "★ "; color: var(--link); }
+.databar::after { content: ""; position: absolute; inset: -6px 0; }    /* più facile da puntare col mouse */
 .databar {
-  display: block; height: 4px; margin-top: 3px; min-width: 56px; border-radius: 2px;
+  position: relative; display: block; height: 4px; margin-top: 3px; min-width: 56px; border-radius: 2px; cursor: help;
   background: linear-gradient(var(--s1), var(--s1)) left / var(--fill) 100% no-repeat, var(--grid);
 }
 .chips { display: inline-flex; align-items: center; gap: 6px; }

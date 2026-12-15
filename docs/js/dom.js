@@ -113,7 +113,13 @@ function cell({ get, show = (value) => value, text, bar, cellClass }, row, { top
   const value = get(row);
   return el('td', { class: `${text ? 'text' : ''} ${cellClass?.(row) ?? ''}` },
     el('span', { class: value === best ? 'best' : '' }, show(value, row) ?? '–'),
-    bar && value > 0 ? el('span', { class: 'databar', style: `--fill: ${(value / top) * 100}%` }) : null);
+    bar && value > 0 ? databar(value / top) : null);
+}
+
+function databar(share) {
+  const node = el('span', { class: 'databar', style: `--fill: ${share * 100}%` });
+  attachTooltip(node, null, ['La barra serve a confrontare le righe a colpo d’occhio: più è lunga, più il valore è alto.']);
+  return node;
 }
 
 const clickable = (action) => ({

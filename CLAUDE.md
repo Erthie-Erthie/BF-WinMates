@@ -94,14 +94,16 @@ Tema chiaro/scuro: colori in `docs/style.css` con `light-dark()`, scelta in `doc
   - **Squadre** (`views/team.js`, rifatte il 15/12: prima erano "troppo confusionarie" e scomode da scegliere, "Less is
     More"). Si scelgono le **persone**, non le combinazioni, che crescono troppo: "Tu +" i teammates abituali, al massimo 3
     in Quad e 1 in Duo (in Duo un nome nuovo sostituisce il precedente). Una squadra = tutte le partite in cui c'erano tutti
-    quelli scelti, chiunque fosse negli altri posti (`squad` in `stats.js`). Per la squadra scelta: vittorie, top 3 e kill di
-    squadra rispetto alla media dell'utente con chiunque, poi le torte di kill e assist (`contributions`) e, chiusi, tutti i
-    numeri. Le torte stanno **solo** qui: su tutte le partite mescolavano quanto uno gioca con l'utente e quanto è forte, e
+    quelli scelti, chiunque fosse negli altri posti (`squad` in `stats.js`). Per la squadra scelta: in alto a destra partite,
+    kill e morti totali di tutta la squadra; vittorie e top 3 con il numero fra parentesi, "Media kill di squadra" (nomi e
+    numeri chiesti dall'utente), rispetto alla media dell'utente con chiunque; le torte di kill e assist (`contributions`),
+    ordinate dal valore più alto ma con il colore fisso per giocatore; chiusi, tutti i numeri. Le torte stanno **solo** qui: su tutte le partite mescolavano quanto uno gioca con l'utente e quanto è forte, e
     avevano più fette dei 4 giocatori di una partita (discusso con l'utente). Sotto, "Le squadre più giocate": i gruppi di
     abituali che si sono trovati insieme, con almeno 5 partite, al massimo 8; cliccando una riga la si sceglie. Tolti riquadri,
     schede dei giocatori e otto grafici: non rimetterli.
 - **Confronti ▲/▼** (`comparison` in `tiles.js`): si fanno sui valori come appaiono (`round` dei formati in `format.js`),
   così 8% e 8% danno "=" e la differenza scritta torna con i numeri mostrati.
+- Le barrette nelle celle delle tabelle hanno un tooltip che le spiega (`databar` in `dom.js`): l'utente non capiva a cosa servissero.
 - **K/D e KDA** = kill, oppure kill + assist, diviso le morti. Zero morti contano come una (12 kill e 0 morti = 12), ma a
   parità la partita con zero morti vale di più (deciso dall'utente).
 - **Soprannomi** (chiesti dall'utente, si scrivono in Controlli): tabella `aliases`, separata da `renames` perché cambiano
