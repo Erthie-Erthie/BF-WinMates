@@ -304,12 +304,25 @@ details > .scroll { margin-top: 8px; }
   border: 1px solid var(--border); border-radius: 6px; background: var(--raised);
 }
 .nickname input { flex: 1 1 140px; min-width: 0; }
-.nickname.mate { display: grid; }       /* una riga per il nickname, una per l'account EA */
-.mate > * { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+/* Teammates in Controlli: una riga ciascuno, con le colonne allineate */
+.mate-row {
+  display: grid; grid-template-columns: minmax(150px, 1.2fr) 56px 110px 104px minmax(220px, 2fr);
+  align-items: center; gap: 8px 12px; padding: 6px 0; border-bottom: 1px solid var(--border);
+}
+.mate-row > form, .mate-row > .cells { display: contents; }
+.mate-row input { min-width: 0; }
+.mate-row strong { overflow-wrap: anywhere; }
+.mate-row .field { display: flex; gap: 8px; }
+.mate-row .field input { flex: 1; }
+.mate-row .badge { justify-self: start; }
+.mate-head { padding-top: 0; font-size: 12px; color: var(--text-2); }
+@media (max-width: 760px) {
+  .mate-row { grid-template-columns: 1fr auto auto; }
+  .mate-row .field { grid-column: span 2; }
+  .mate-head { display: none; }
+}
 .nickname strong { flex: 1; overflow-wrap: anywhere; }
 .aliases { gap: 0 16px; }
-.nickname.confirmed { border-color: var(--good); background: color-mix(in srgb, var(--good) 20%, var(--surface)); }
-.nickname.confirmed .note { color: var(--text); }
 .form { display: grid; gap: 12px; }
 .form label { display: grid; gap: 4px; font-size: 13px; color: var(--text-2); }
 .form input { color: var(--text); font-size: 15px; width: 100%; }

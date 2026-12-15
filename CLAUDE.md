@@ -128,7 +128,7 @@ Tema chiaro/scuro: colori in `docs/style.css` con `light-dark()`, scelta in `doc
 - L'OCR di Windows legge bene i testi ma sbaglia i numeri (virgola letta come 1): per questo
   esiste `digits.py`. La durata resta all'OCR (i modelli delle cifre non riconoscono l'1 di quel font): su uno sfondo
   chiaro perdeva cifre ("20: 9"), quindi se non trova un tempo valido riprova sul solo bianco del testo (`white_above`).
-  Il valore della specialità può avere 4 o più cifre (danni 1340): il riquadro c'è posto fino a 8 cifre (provato con
+  Il valore della specialità può avere 4 o più cifre (danni 1340): nel riquadro c'è posto fino a 8 cifre (provato con
   valori finti da 5 a 7 cifre composti dalle cifre di uno screenshot vero).
   Su uno sfondo chiaro anche testata e VICTORY/DEFEAT si leggono male: `WHITE_LEVELS` in `reader.py` sono le letture da
   provare; per la testata si tiene quella il cui titolo somiglia di più a una modalità.
@@ -217,8 +217,11 @@ Tema chiaro/scuro: colori in `docs/style.css` con `light-dark()`, scelta in `doc
   - Il numero EA dei compagni si cerca dal nickname (`find_user_id`, tabella `accounts`, si riprova dopo 7 giorni se non
     c'è). Il 15/12 sui dati della macchina virtuale si trovava 1 compagno su 3: uno non esiste su EA, l'altro è un account
     senza statistiche BF6 (`MISSING_STATS`, probabilmente un'altra persona). Per questo in Controlli, nella sezione
-    "Nickname e account EA dei teammates" (unite su richiesta dell'utente, un riquadro per teammate), si scrive il nome
-    EA giusto. Gli account restano solo sul PC (non nel foglio).
+    "Nickname e account EA dei teammates" (unite su richiesta dell'utente, poi una riga per teammate perché i riquadri
+    occupavano troppo spazio), si scrive il nome EA giusto. Verificato il 15/12 che non ci sono altre strade: la ricerca
+    per nome di gametools (`/bf6/player/?name=`) non trova nessuno, nemmeno gli account trovati, e il numero di tracker.gg
+    (`persona_id`) non funziona né con gametools né con ea.com. Chi gioca su console mostra nel gioco il nome della
+    console, diverso dall'account EA: va chiesto a lui (lo dice il tooltip di "Non trovato"). Gli account restano solo sul PC (non nel foglio).
   - Colonne `p{slot}_damage` in **fondo** a `COLUMNS` (`OFFICIAL_PLAYER_FIELDS`): il foglio scrive per posizione. Non sono
     fra i dati richiesti da `checks`. Nell'interfaccia: riquadro "Danni a partita" in Panoramica (solo se ce ne sono),
     colonna Danni con il numero di partite note in "Tutti i numeri dei giocatori" e "Tutte le statistiche". Non sono fra le

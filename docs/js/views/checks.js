@@ -98,8 +98,12 @@ function nicknameCard({ config, allMatches, renames, accounts, refresh }) {
     await send('nickname/account', { name, ea_id: eaId });
     return `✓ Trovato l’account EA ${eaId || name}: da ora si registrano anche i danni di ${name}.`;
   });
-  const box = (mate, confirmed, nameRow) => el('div', { class: `nickname mate${confirmed ? ' confirmed' : ''}` },
-    nameRow, accountRow(mate.name, accounts[mate.name], find));
+  // Prima quelli da controllare; ognuno su una riga sola
+  const ordered = [...mates.filter((mate) => !isConfirmed(mate)), ...mates.filter(isConfirmed)];
+  const row = (mate) => el('div', { class: 'mate-row' },
+    isConfirmed(mate) ? confirmedName(mate, confirm) : uncheckedName(mate, confirm, correct),
+    accountForm(mate.name, accounts[mate.name], find));
+  const unchecked = mates.length - mates.filter(isConfirmed).length;
 
   return card('Nickname e account EA dei teammates',
     'Alcune lettere sono identiche nel font del gioco (I, l, 1): controlla che i nomi siano scritti bene. '
@@ -108,23 +112,19 @@ function nicknameCard({ config, allMatches, renames, accounts, refresh }) {
       + 'lo cerca con il nickname; se non lo trova, scrivi il nome dell’account EA e premi Cerca. Il profilo deve essere '
       + 'pubblico, e i danni si registrano solo nelle partite giocate con il programma aperto.',
     result,
-    el('div', { class: 'grid' },
-      nicknameList('Da controllare', mates.filter((mate) => !isConfirmed(mate)), '✓ Nessuno.',
-        (mate) => box(mate, false, uncheckedName(mate, confirm, correct))),
-      nicknameList('Confermati', mates.filter(isConfirmed), 'Ancora nessuno.',
-        (mate) => box(mate, true, confirmedName(mate, confirm)))),
+    mates.length ? el('div', { class: 'mates' },
+      el('div', { class: 'mate-row mate-head' },
+        el('span', {}, unchecked ? `Nickname (${unchecked} da controllare)` : '✓ Nickname tutti controllati'),
+        el('span', {}, 'Partite'), el('span', {}), el('span', {}, 'Account EA'), el('span', {})),
+      ordered.map(row)) : null,
     el('p', { class: 'note' }, `Compaiono i teammates con almeno ${FREQUENT_MATCHES} partite insieme. `
       + 'Per gli altri apri la partita dalla scheda Partite.'),
     renameHistory(Object.entries(renames).filter(([old, corrected]) => old !== corrected)));
 }
 
-function nicknameList(title, mates, emptyText, draw) {
-  return el('div', {}, el('h3', {}, `${title} (${mates.length})`),
-    mates.length ? mates.map(draw) : el('p', { class: 'note' }, emptyText));
-}
+const played = ({ matches }) => el('span', { class: 'note' }, String(matches));
 
-const played = ({ matches }) => el('span', { class: 'note' }, `${matches} partite`);
-
+// Le tre celle del nickname: nome (modificabile se da controllare), partite, pulsante
 function uncheckedName(mate, confirm, correct) {
   const input = el('input', { value: mate.name, 'aria-label': `Nickname giusto di ${mate.name}` });
   const button = el('button', { class: 'primary' }, '✓ È giusto');
@@ -142,18 +142,22 @@ function uncheckedName(mate, confirm, correct) {
 }
 
 function confirmedName(mate, confirm) {
-  return el('div', {}, el('strong', {}, `✓ ${mate.name}`), played(mate),
+  return el('div', { class: 'cells' }, el('strong', { class: 'ok' }, `✓ ${mate.name}`), played(mate),
     el('button', { type: 'button', onclick: () => confirm(mate.name, false) }, 'Ricontrolla'));
 }
 
-// L'account EA del teammate: lo stato della ricerca e una casella per scrivere quello giusto
-function accountRow(name, account, find) {
+// Le due celle dell'account EA: lo stato della ricerca e una casella per scrivere quello giusto
+function accountForm(name, account, find) {
   let status = el('span', { class: 'note' }, 'Da cercare');
   if (account?.user_id) status = el('span', { class: 'ok' }, '✓ Trovato');
-  else if (account) status = el('span', { class: 'badge' }, '⚠ Non trovato');
+  else if (account) {
+    status = el('span', { class: 'badge', tabindex: '0' }, '⚠ Non trovato');
+    attachTooltip(status, null, ['Scrivi il nome del suo account EA e premi Cerca. Chi gioca su PlayStation o Xbox '
+      + 'nel gioco mostra il nome della console, che di solito è diverso: chiediglielo (è nell’app EA o su ea.com).']);
+  }
   const input = el('input', { value: account?.ea_id ?? '', placeholder: name, 'aria-label': `Account EA di ${name}` });
   return el('form', { onsubmit: (event) => { event.preventDefault(); find(name, input.value.trim()); } },
-    el('span', { class: 'note' }, 'Account EA'), status, input, el('button', {}, 'Cerca'));
+    status, el('div', { class: 'field' }, input, el('button', {}, 'Cerca')));
 }
 
 function renameHistory(entries) {
