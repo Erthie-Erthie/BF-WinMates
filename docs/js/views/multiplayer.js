@@ -48,7 +48,8 @@ export function multiplayer(context) {
     const inMode = (list) => (chosen === ALL ? list : list.filter(({ mode }) => mode === chosen));
     const games = [...gamesOf(me, inMode(screenshots)), ...officialGames(inMode(records), me)];
     const usual = officialSummary(chosen === ALL ? Object.values(allTotals) : [allTotals[chosen]].filter(Boolean));
-    root.replaceChildren(
+    // replaceChildren scriverebbe "null" al posto delle parti che mancano (la pagina per gli amici non ha i totali)
+    root.replaceChildren(...[
       el('div', { class: 'segmented compact', role: 'group', 'aria-label': t('Modalità') },
         [ALL, ...shown].map((mode) => el('button', {
           type: 'button', 'aria-pressed': String(mode === chosen), onclick: () => choose(mode),
@@ -59,7 +60,8 @@ export function multiplayer(context) {
       matchList({
         ...context, matches: inMode(screenshots), others: inMode(records),
         filters: { ...filters, otherModes: true, showMode: chosen === ALL, multiplayer: true },
-      }));
+      }),
+    ].filter(Boolean));
   }
   draw();
   return root;
