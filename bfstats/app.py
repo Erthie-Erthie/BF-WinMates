@@ -32,13 +32,17 @@ class App:
     def state(self):
         """Tutto ciò che serve all'interfaccia per disegnarsi."""
         matches = self.storage.matches()
+        records = self.storage.other_matches()
         snapshots = self.storage.snapshots()
+        issues = find_issues(matches, self.config.nickname)
+        for match_id, found in recorder.disagreements(records, matches, self.config.nickname).items():
+            issues.setdefault(match_id, []).extend(found)
         settings = {k: v for k, v in vars(self.config).items() if k != "sheet_token"}
         return {
             "columns": [vars(column) for column in COLUMNS],
             "matches": sheets.with_check(matches, self.config.nickname),
-            "others": recorder.without_screenshot(self.storage.other_matches(), matches, self.config.nickname),
-            "issues": find_issues(matches, self.config.nickname),
+            "others": recorder.without_screenshot(records, matches, self.config.nickname),
+            "issues": issues,
             "rejected": self.storage.rejected_files(),
             "renames": self.storage.renames(),
             "aliases": self.storage.aliases(),

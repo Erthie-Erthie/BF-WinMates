@@ -199,6 +199,10 @@ Tema chiaro/scuro: colori in `docs/style.css` con `light-dark()`, scelta in `doc
   partite (`matches`). Si registrano **tutte**; `without_screenshot` toglie al momento dell'uso quelle con lo screenshot
   (stesso punteggio e almeno 2 fra kill/morti/assist, altrimenti modalità e orario), così vale anche per quelli importati dopo.
   Nel foglio vanno già sottratte: la colonna `screenshots` dice quante, per non toglierle due volte su un altro PC.
+  Se dopo questi abbinamenti restano una sola partita registrata e un solo screenshot fatto fra le sue due letture
+  (`_played_during`), sono la stessa partita anche con numeri diversi: si tiene lo screenshot (prima si contavano tutte e
+  due) e in Controlli compare l'avviso con le differenze (`recorder.disagreements`, chiesto dall'utente il 15/12), finché
+  l'utente non corregge i numeri o conferma la partita.
   Una crescita impossibile (più di una partita ogni 3 minuti) è una correzione della fonte e si ignora.
   - Statistiche: Quad e Duo senza screenshot contano **sempre** nella loro modalità, le altre solo con la spunta "Conta anche
     le altre modalità" (chiesta dall'utente; scelta salvata nel browser). Solo in Panoramica e Partite e solo per l'utente:

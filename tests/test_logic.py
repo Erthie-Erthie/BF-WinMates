@@ -12,7 +12,7 @@ from urllib.error import HTTPError
 from bfstats import damage, official, recorder, sheet_client, sheets
 from bfstats.app import App
 from bfstats.checks import find_issues
-from bfstats.columns import COLUMNS, MULTIPLAYER_MODES, parse_value
+from bfstats.columns import COLUMNS, CONFIRMED, MULTIPLAYER_MODES, parse_value
 from bfstats.config import Config
 from bfstats.importer import import_folder, played_at
 from bfstats.names import NameBook, rename
@@ -597,8 +597,20 @@ class RecorderTest(unittest.TestCase):
         self.assertEqual(self.without_screenshot(make_match()), [])
         self.assertEqual(self.without_screenshot(make_match(p1_score=999)), [])      # punteggio letto male
         self.assertEqual(self.without_screenshot(make_match(date="2025-01-01")), [])    # data del file sbagliata
-        self.assertEqual(len(self.without_screenshot(make_match(p1_kills=9, p1_score=1))), 1)   # un'altra partita
         self.assertEqual(len(self.without_screenshot(make_match(p1_name="Altro"))), 1)
+        self.assertEqual(len(self.without_screenshot(make_match(time="16:00", p1_kills=9, p1_score=1))), 1)    # giocata dopo
+
+    def test_a_screenshot_that_disagrees_with_the_official_totals_is_reported(self):
+        self.read("2026-01-02T14:30:00", GraniteDuo0={"matches": 10})
+        self.read("2026-01-02T15:05:00", GraniteDuo0={"matches": 11, "wins": 1, "kills": 3, "assists": 1, "score": 1100})
+        wrong = make_match(p1_kills=8, p1_score=1001)       # numeri letti male, ma è la sola partita di quel momento
+        self.assertEqual(self.without_screenshot(wrong), [])        # contata una volta sola
+        [issue] = recorder.disagreements(self.storage.other_matches(), [wrong], "Io")["p-1"]
+        self.assertEqual(issue["field"], "p1_score")
+        self.assertIn("punteggio 1.100 invece di 1.001, kill 3 invece di 8", issue["message"])
+        self.assertEqual(recorder.disagreements(self.storage.other_matches(), [{**wrong, "confirmed": CONFIRMED}], "Io"), {})
+        right = make_match(p1_score=1100)
+        self.assertEqual(recorder.disagreements(self.storage.other_matches(), [right], "Io"), {})
 
     def test_a_multiplayer_screenshot_replaces_the_recorded_match(self):
         self.read("2026-01-02T14:30:00", Rush0={"matches": 10})

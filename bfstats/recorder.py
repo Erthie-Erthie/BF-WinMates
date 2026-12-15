@@ -8,7 +8,7 @@ così il risultato resta giusto anche se lo screenshot viene importato o corrett
 import re
 from datetime import datetime, timedelta
 
-from .columns import MULTIPLAYER_MODES, VICTORY
+from .columns import CONFIRMED, MULTIPLAYER_MODES, VICTORY
 from .official import season_stats
 
 COUNTS = {
@@ -94,6 +94,31 @@ def _new_record(key, before, current, since, until):
 
 def without_screenshot(records, matches, nickname):
     """Le partite registrate, tolte quelle che sono già fra gli screenshot."""
+    return _pair(records, matches, nickname)[0]
+
+
+def disagreements(records, matches, nickname):
+    """Gli screenshot che i totali ufficiali contraddicono: {id: [{"field", "message"}]}, per Controlli.
+    Una partita confermata a mano non si segnala più."""
+    numbers = {match["id"]: match for match in matches}
+    return {match_id: [{"field": f"p1_{differences[0][0]}", "message": _disagreement_text(differences)}]
+            for match_id, differences in _pair(records, matches, nickname)[1].items()
+            if numbers[match_id].get("confirmed") != CONFIRMED}
+
+
+_NUMBER_NAMES = {"kills": "kill", "deaths": "morti", "assists": "assist", "score": "punteggio"}
+
+
+def _disagreement_text(differences):
+    shown = ", ".join(f"{_NUMBER_NAMES[field]} {official:,} invece di {read:,}".replace(",", ".")
+                      for field, official, read in differences)
+    return (f"Non coincide con i totali ufficiali: {shown}. Controlla lo screenshot e correggi i numeri letti male; "
+            "se lo screenshot è giusto, conferma la partita.")
+
+
+def _pair(records, matches, nickname):
+    """Abbina partite registrate e screenshot. Restituisce le registrate rimaste senza screenshot e le differenze
+    degli screenshot abbinati che non coincidono: {id: [(campo, ufficiale, letto)]}."""
     free = {match["id"]: match for match in matches if match.get("p1_name") == nickname}
     by_score = {}
     for match in free.values():
@@ -108,7 +133,30 @@ def without_screenshot(records, matches, nickname):
         else:
             unknown.append(record_)
     remaining = [_subtract_screenshots(record_, free) for record_ in unknown]
-    return [record_ for record_ in remaining if record_["matches"]]
+    remaining = [record_ for record_ in remaining if record_["matches"]]
+    # Rimane una sola partita registrata e un solo screenshot giocato in quel momento: sono la stessa partita anche se
+    # i numeri non coincidono (letti male). Contarle tutte e due la raddoppierebbe: si tiene lo screenshot e si segnala
+    differences = {}
+    for record_ in list(remaining):
+        if record_["matches"] != 1 or record_.get("screenshots"):
+            continue
+        same = [match for match in free.values() if _played_during(match, record_)
+                and any(match.get(f"p1_{field}") is not None for field in MY_NUMBERS)]
+        if len(same) == 1:
+            match = same[0]
+            del free[match["id"]]
+            remaining.remove(record_)
+            differences[match["id"]] = [
+                (field, record_[field], match[f"p1_{field}"]) for field in MY_NUMBERS
+                if match.get(f"p1_{field}") is not None and match[f"p1_{field}"] != record_[field]]
+    return remaining, {match_id: found for match_id, found in differences.items() if found}
+
+
+def _played_during(match, record_):
+    """Lo screenshot è stato fatto fra le due letture dei totali (con qualche minuto di margine dopo)."""
+    played_at = f"{match.get('date')}T{match.get('time')}"
+    last = (datetime.fromisoformat(record_["until"]) + LATE).isoformat(timespec="minutes")
+    return match.get("mode") == record_["mode"] and record_["since"] <= played_at <= last
 
 
 MY_NUMBERS = ("score", "kills", "deaths", "assists")
