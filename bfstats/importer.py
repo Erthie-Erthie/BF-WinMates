@@ -20,9 +20,15 @@ def import_folder(folder, storage, nickname="", on_progress=lambda done, total: 
         raise FileNotFoundError(f"Cartella degli screenshot non trovata: {folder or '(non impostata)'}")
 
     known = storage.file_stamps()
+    rejected = {entry["file"] for entry in storage.rejected_files()}
+
+    def expected(path):
+        """Un file scartato si rilegge finché non è stato scartato dalla versione attuale del lettore."""
+        return _rejected_stamp(path) if str(path) in rejected else _stamp(path)
+
     new_files = [
         path for path in sorted(root.rglob("*"))
-        if path.suffix.lower() in IMAGE_TYPES and known.get(str(path)) not in (_stamp(path), _rejected_stamp(path))
+        if path.suffix.lower() in IMAGE_TYPES and known.get(str(path)) != expected(path)
     ]
     matches = storage.matches()
     names = NameBook(matches, nickname, storage.renames())

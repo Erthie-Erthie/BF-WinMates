@@ -151,14 +151,19 @@ class ImportTest(unittest.TestCase):
             shots = Path(folder) / "screen"
             shots.mkdir()
             (shots / "1.png").write_bytes(b"altro")
+            (shots / "2.png").write_bytes(b"vecchio")
             storage = Storage(Path(folder) / "test.db")
+            # Scartato da una versione che non scriveva la versione del lettore
+            old = shots / "2.png"
+            storage.save_file(str(old), f"{old.stat().st_size}-{int(old.stat().st_mtime)}", error="no")
             with patch("bfstats.importer.read_match", side_effect=NotAMatchScreenshot("no")) as read:
                 import_folder(shots, storage, "Io")
+                self.assertEqual(read.call_count, 2)
                 import_folder(shots, storage, "Io")
-                self.assertEqual(read.call_count, 1)
+                self.assertEqual(read.call_count, 2)
                 with patch("bfstats.importer.READER_VERSION", 99):
                     import_folder(shots, storage, "Io")
-                self.assertEqual(read.call_count, 2)
+                self.assertEqual(read.call_count, 4)
 
 
 class FakeSheet(sheet_client.SheetClient):

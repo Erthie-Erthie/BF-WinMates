@@ -228,7 +228,8 @@ Tema chiaro/scuro: colori in `docs/style.css` con `light-dark()`, scelta in `doc
   - Uno screenshot multiplayer ora sostituisce la sua partita registrata (`_subtract_screenshots` vale per ogni modalità),
     quindi con "Conta anche le altre modalità" Panoramica e Partite aggiungono anche gli screenshot multiplayer (`main.js`).
   - `importer.READER_VERSION`: quando il lettore impara schermate nuove va aumentato, così i file scartati prima vengono
-    riletti una volta (lo stamp dei file scartati contiene la versione).
+    riletti una volta (lo stamp dei file scartati contiene la versione; quelli scartati prima del 15/12 non l'hanno e
+    vengono riletti anche loro: la prima versione di questo controllo li saltava, segnalato dall'utente).
   - Anche i danni (`damage.py`) valgono per le modalità multiplayer.
 
 ## Stato (14/12/2026)
