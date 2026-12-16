@@ -43,7 +43,9 @@ e pubblica solo i percorsi elencati in `PUBLISHED`.
 
 **Release** (dal 16/12/2026, prima release 1.0.0): **prima di ogni release chiedere all'utente il numero di versione**,
 ogni volta, anche se sembra ovvio. Di massima il secondo numero è per i cambiamenti maggiori e il terzo per i minori,
-ma decide lui. Le novità si scrivono in italiano, brevi, per chi usa il programma. `tools.release` rifiuta numeri non
+ma decide lui. **Note di rilascio** (chiesto dall'utente): in italiano, scritte in modo professionale a partire dalle
+funzioni aggiunte e dai problemi corretti dall'ultima release (guardare i commit pubblicati da allora), divise per
+tipo (novità, miglioramenti, correzioni); mai copiate o parafrasate dalle richieste dell'utente in chat. `tools.release` rifiuta numeri non
 più alti dell'ultima release e modifiche non ancora pubblicate con `push_github`.
 
 **Due PC**: Claude lavora su una macchina virtuale, l'utente gioca sul suo PC. Il programma sul
