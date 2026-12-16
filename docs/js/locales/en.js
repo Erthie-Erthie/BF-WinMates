@@ -545,8 +545,6 @@ export default {
   "Scegli il giorno e l'ora in cui hai letto gli RP": "Choose the day and time when you read the RP",
   "Scrivi gli RP che vedi nel gioco, per esempio 3100": "Enter the RP you see in the game, for example 3100",
   "Personal Stats": "Personal Stats",
-  "Solo Quad": "Quad only",
-  "Solo Ranked": "Ranked only",
   "Le ranked si riconoscono dal titolo della schermata di fine partita; se una è finita fra le Quad, scrivi Ranked come modalità nella finestra di correzione.": "Ranked matches are recognised by the title of the end-of-match screen; if one ended up among the Quads, write Ranked as the mode in the correction window.",
   "Per vedere il rank e l’andamento degli RP, scrivi in Controlli gli RP che vedi nel gioco.": "To see your rank and RP progress, enter the RP you see in the game in Checks.",
   "RP di posizione, kill e assist di ogni partita, prima del costo d’ingresso, che dipende dal rank di ognuno.": "Placement, kill and assist RP of each match, before the entry cost, which depends on each player’s rank.",

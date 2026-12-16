@@ -2,27 +2,28 @@
 // Una voce per volta, scelta dall'utente, con due soli numeri per ogni teammate.
 import { card, el, table } from '../dom.js';
 import * as format from '../format.js';
-import { t } from '../i18n.js';
+import { t, tParts } from '../i18n.js';
 import { PRIOR_MATCHES, rankTeammates } from '../stats.js';
 import { comparison, tile } from '../tiles.js';
 
-// sentence: la frase del miglior teammate, "la sua media di kill è 8 e la tua è 6". values: { wins, theirs, mine }
+// sentence: la frase del miglior teammate, "la sua media di kill è 8 e la tua è 6". values: { wins, theirs, mine },
+// elementi della pagina; restituisce i pezzi della frase
 const METRICS = [
   {
     label: t('Kill'), field: 'kills', show: format.decimal, unit: t('kill a partita'),
-    sentence: (values) => t('Insieme avete vinto il {wins} delle partite, la sua media di kill è {theirs} e la tua è {mine}.', values),
+    sentence: (values) => tParts('Insieme avete vinto il {wins} delle partite, la sua media di kill è {theirs} e la tua è {mine}.', values),
   },
   {
     label: 'K/D', field: 'killDeath', show: format.ratio, unit: t('di K/D'),
-    sentence: (values) => t('Insieme avete vinto il {wins} delle partite, il suo K/D è {theirs} e il tuo è {mine}.', values),
+    sentence: (values) => tParts('Insieme avete vinto il {wins} delle partite, il suo K/D è {theirs} e il tuo è {mine}.', values),
   },
   {
     label: 'KDA', field: 'kda', show: format.ratio, unit: t('di KDA'),
-    sentence: (values) => t('Insieme avete vinto il {wins} delle partite, il suo KDA è {theirs} e il tuo è {mine}.', values),
+    sentence: (values) => tParts('Insieme avete vinto il {wins} delle partite, il suo KDA è {theirs} e il tuo è {mine}.', values),
   },
   {
     label: t('Punteggio'), field: 'score', show: format.whole, unit: t('punti a partita'),
-    sentence: (values) => t('Insieme avete vinto il {wins} delle partite, il suo punteggio medio è {theirs} e il tuo è {mine}.', values),
+    sentence: (values) => tParts('Insieme avete vinto il {wins} delle partite, il suo punteggio medio è {theirs} e il tuo è {mine}.', values),
   },
 ];
 
@@ -30,7 +31,7 @@ const METRICS = [
 const RANKED_METRIC = {
   label: 'RP', field: 'rankedPoints', show: format.whole, unit: t('RP a partita'),
   note: t('RP di posizione, kill e assist di ogni partita, prima del costo d’ingresso, che dipende dal rank di ognuno.'),
-  sentence: (values) => t('Insieme avete vinto il {wins} delle partite, i suoi RP medi sono {theirs} e i tuoi {mine}.', values),
+  sentence: (values) => tParts('Insieme avete vinto il {wins} delle partite, i suoi RP medi sono {theirs} e i tuoi {mine}.', values),
 };
 
 // La scelta resta la stessa quando la pagina si ridisegna
@@ -57,10 +58,19 @@ function answers(rows, { show, unit, sentence }) {
   const top = (field) => rows.reduce((best, row) => (row[field] > best[field] ? row : best));
   const [best, strongest, helpful] = [rows[0], top('weightedTheirs'), top('weightedMine')];
   const isSame = strongest === helpful;     // allora è anche il primo della classifica: basta un riquadro
+  // Il valore seguito da "(▲ 12%)": quanto è sopra o sotto la media generale
+  const withChange = (value, usual) => el('span', {}, show(value), ' ',
+    comparison(value / usual, 1, { show: format.percent, inline: true }));
   const winner = tile({
     icon: 'trophy', label: t('Il miglior teammate per te'), value: best.name,
-    detail: sentence({ wins: format.percent(best.winRate), theirs: show(best.theirs), mine: show(best.mine) })
-      + (isSame ? ` ${t('È chi gioca meglio e con cui giochi meglio anche tu.')}` : ''),
+    detail: [
+      ...sentence({
+        wins: el('strong', {}, format.percent(best.winRate)),
+        theirs: withChange(best.theirs, best.usualTheirs),
+        mine: withChange(best.mine, best.usualMine),
+      }),
+      isSame ? ` ${t('È chi gioca meglio e con cui giochi meglio anche tu.')}` : null,
+    ],
   });
   return el('div', { class: 'tiles answers' }, winner, isSame ? [] : [
     tile({ icon: 'score', label: t('Chi gioca meglio'), value: strongest.name, detail: `${show(strongest.theirs)} ${unit}` }),

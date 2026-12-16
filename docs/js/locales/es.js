@@ -545,8 +545,6 @@ export default {
   "Scegli il giorno e l'ora in cui hai letto gli RP": "Elige el día y la hora en que leíste los RP",
   "Scrivi gli RP che vedi nel gioco, per esempio 3100": "Escribe los RP que ves en el juego, por ejemplo 3100",
   "Personal Stats": "Mis estadísticas",
-  "Solo Quad": "Solo Quad",
-  "Solo Ranked": "Solo ranked",
   "Le ranked si riconoscono dal titolo della schermata di fine partita; se una è finita fra le Quad, scrivi Ranked come modalità nella finestra di correzione.": "Las ranked se reconocen por el título de la pantalla de fin de partida; si una ha acabado entre las Quad, escribe Ranked como modo en la ventana de corrección.",
   "Per vedere il rank e l’andamento degli RP, scrivi in Controlli gli RP che vedi nel gioco.": "Para ver tu rango y la evolución de los RP, escribe en Revisión los RP que ves en el juego.",
   "RP di posizione, kill e assist di ogni partita, prima del costo d’ingresso, che dipende dal rank di ognuno.": "RP de posición, kills y assists de cada partida, antes del coste de entrada, que depende del rango de cada uno.",

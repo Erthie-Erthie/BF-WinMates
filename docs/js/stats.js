@@ -336,12 +336,13 @@ export function teammates(name, matches) {
 // Devono andare bene entrambe le cose: l'ordine è la somma delle posizioni nelle due classifiche. Sommando i valori
 // conterebbe quasi solo il compagno, perché fra un compagno e l'altro cambiano molto più di quelli dell'utente.
 // Le classifiche usano le medie pesate, così poche partite fortunate non bastano per arrivare primi.
-// usual: le medie dell'utente con chiunque
+// usual: le medie dell'utente con chiunque. Ogni riga ha anche le medie generali con cui si confronta:
+// usualTheirs quella di tutti i teammates, usualMine quella dell'utente con chiunque.
 export function rankTeammates(mates, usual, field) {
   const known = mates.filter((mate) => Number.isFinite(mate[field]));
   const overall = sum(known.map((mate) => mate[field] * mate.matches)) / sum(known.map(({ matches }) => matches));
   const rows = known.map(({ name, matches, winRate, mine, [field]: theirs }) => ({
-    name, matches, winRate, theirs, mine: mine[field],
+    name, matches, winRate, theirs, mine: mine[field], usualTheirs: overall, usualMine: usual[field],
     weightedTheirs: weightedAverage(theirs, matches, overall),
     weightedMine: weightedAverage(mine[field], matches, usual[field]),
   }));
