@@ -40,10 +40,8 @@ def players(config, storage, now=None):
             continue
         try:
             find_account(storage, name, account["ea_id"] if account else "", now)
-        except NoAccount:
+        except OfficialError:       # non trovato, oppure sito EA irraggiungibile: allora si riprova alla lettura dopo
             pass
-        except OfficialError:       # sito EA irraggiungibile: si riprova alla lettura dopo
-            continue
     known = storage.accounts()
     found = {known[name]["user_id"]: name for name in followed if name in known and known[name]["user_id"]}
     return {**found, str(config.nucleus_id): config.nickname} if config.nucleus_id else found
@@ -101,7 +99,7 @@ def _read(answer):
     """{"Season5 Quad": {"matches": 327, "damage": 813000, ...}}: le modalità che hanno gli screenshot, se complete."""
     counts = {}
     for name, mode, season, value in season_stats(answer):
-        label = MODES.get(mode) or mode_label(mode)
+        label = mode_label(mode)
         if name in FIELDS and (mode in MODES or label in MULTIPLAYER_MODES) and value is not None:
             counts.setdefault(f"{season} {label}", {})[FIELDS[name]] = round(value)
     return {key: values for key, values in counts.items() if len(values) == len(FIELDS)}
@@ -139,19 +137,17 @@ def fill(storage):
 
 def _find(event, matches):
     """(partita, chiave dei danni) dello screenshot più vicino all'evento, se ce n'è uno compatibile."""
-    first = (datetime.fromisoformat(event["since"]) - EARLY).isoformat(timespec="minutes")
-    last = (datetime.fromisoformat(event["until"]) + LATE).isoformat(timespec="minutes")
+    since, until = datetime.fromisoformat(event["since"]), datetime.fromisoformat(event["until"])
     candidates = []
     for match in matches:
-        moment = f"{match.get('date')}T{match.get('time')}"
-        if match.get("mode") != event["mode"] or not first <= moment <= last:
+        try:
+            moment = datetime.fromisoformat(f"{match.get('date')}T{match.get('time')}")
+        except ValueError:      # manca la data o l'ora
+            continue
+        if match.get("mode") != event["mode"] or not since - EARLY <= moment <= until + LATE:
             continue
         for slot in range(1, MAX_PLAYERS + 1):
             if match.get(player_key(slot, "name")) == event["name"] and match.get(player_key(slot, "damage")) is None \
                     and sum(match.get(player_key(slot, field)) == event[field] for field in COMPARED) >= 2:
-                candidates.append((abs(_minutes(moment) - _minutes(event["until"])), match, player_key(slot, "damage")))
+                candidates.append((abs(moment - until), match, player_key(slot, "damage")))
     return min(candidates, key=lambda candidate: candidate[0])[1:] if candidates else None
-
-
-def _minutes(moment):
-    return datetime.fromisoformat(moment).timestamp() / 60

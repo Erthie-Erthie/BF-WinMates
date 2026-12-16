@@ -14,7 +14,6 @@ const IMAGES = {
   tank: { file: screenshot('0ce4ca2fe278fa33a9b6da52386f877eefdd947d'), focus: '40%' },
   trench: { file: screenshot('c7d7e1f281dc290342cb08abb9e11fa58af5841c'), focus: '45%' },
   advance: { file: screenshot('3fa43fc25c65c447ef3b50764c3aa047ba2b8ff0'), focus: '30%' },
-  squad: { file: screenshot('1d5531516c4357004dd8056d0094bd68b5ff1aad'), focus: '35%' },      // una squadra di quattro
 };
 
 export function hero({ image, title, text }) {

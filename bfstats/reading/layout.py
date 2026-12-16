@@ -9,7 +9,6 @@ from dataclasses import dataclass
 REF_WIDTH, REF_HEIGHT = 3440, 1440
 
 CARD_PITCH = 522        # distanza fra i centri di due schede giocatore
-MAX_CARDS = 4
 
 
 @dataclass(frozen=True)

@@ -39,11 +39,11 @@ class _Handler(BaseHTTPRequestHandler):
             return
         url = urlsplit(self.path)
         if url.path == "/api/state":
-            self._send_json(self.app.state())
+            self._answer(self.app.state)
         elif url.path == "/api/presence":
             self._follow_page()
         elif url.path == "/api/sheet-script":
-            self._send_json({"script": self.app.sheet_script()})
+            self._answer(lambda: {"script": self.app.sheet_script()})
         elif url.path == "/api/screenshot":
             match_id = parse_qs(url.query).get("id", [""])[0]
             self._send_file(self.app.storage.match_path(match_id))
@@ -79,11 +79,16 @@ class _Handler(BaseHTTPRequestHandler):
         if action is None:
             self._send_json({"error": "Indirizzo sconosciuto"}, 404)
             return
+        body = self.rfile.read(int(self.headers.get("Content-Length", 0)))
+        self._answer(lambda: action(json.loads(body or b"{}")))
+
+    def _answer(self, action):
+        """Qualsiasi errore va detto alla pagina: senza una risposta crederebbe che il programma sia chiuso."""
         try:
-            body = self.rfile.read(int(self.headers.get("Content-Length", 0)))
-            self._send_json(action(json.loads(body or b"{}")) or {})
-        except (ValueError, KeyError) as error:
-            self._send_json({"error": str(error)}, 400)
+            data, status = action() or {}, 200
+        except Exception as error:
+            data, status = {"error": str(error)}, 400
+        self._send_json(data, status)
 
     def _is_local(self):
         """Rifiuta le richieste arrivate tramite un nome di dominio esterno."""

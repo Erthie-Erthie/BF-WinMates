@@ -30,7 +30,7 @@ class Config:
     sheet_script_url: str = ""      # indirizzo dell'app web Apps Script
     sheet_token: str = field(default_factory=lambda: secrets.token_urlsafe(24))
     nucleus_id: str = ""            # numero utente EA: vedi official.find_user_id
-    language: str = "it"            # quella scelta nella pagina: serve agli avvisi sullo schermo del gioco
+    language: str = "en"            # quella scelta nella pagina: serve agli avvisi sullo schermo del gioco
     # Screenshot fatti dal programma con un tasto rapido (capture.py)
     capture_enabled: bool = False
     capture_hotkey: str = "Ctrl+F12"

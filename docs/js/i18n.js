@@ -13,9 +13,9 @@ const DICTIONARIES = { it: {}, en, es };
 const LOCALES = { it: 'it-IT', en: 'en-GB', es: 'es-ES' };
 const KEY = 'lang';         // la scelta resta salvata nel browser
 
-// Quella scelta, altrimenti quella del browser, altrimenti l'inglese
-export const language = [localStorage.getItem(KEY), ...navigator.languages.map((code) => code.slice(0, 2))]
-  .find((code) => code in DICTIONARIES) ?? 'en';
+// Quella scelta, altrimenti l'inglese (non quella del browser: deciso dall'utente)
+const saved = localStorage.getItem(KEY);
+export const language = saved in DICTIONARIES ? saved : 'en';
 export const locale = LOCALES[language];
 const dictionary = DICTIONARIES[language];
 document.documentElement.lang = language;

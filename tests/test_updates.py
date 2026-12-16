@@ -4,6 +4,7 @@ import platform
 import tempfile
 import unittest
 import zipfile
+from http.client import IncompleteRead
 from pathlib import Path
 from unittest.mock import patch
 
@@ -85,6 +86,10 @@ class UpdatesTest(unittest.TestCase):
             self.assertFalse(updates.install_latest())
         self.assertEqual(self.read("bfstats/app.py"), "vecchio")
         self.assertEqual(updates.status()["problem"], "senza rete")
+
+    def test_a_download_interrupted_halfway_does_not_stop_the_program(self):
+        with patch.object(updates, "_download", side_effect=IncompleteRead(b"")):
+            self.assertFalse(updates.install_latest())
 
     def test_update_from_the_page_asks_for_a_restart_only_when_something_changed(self):
         app = App(Config(), storage=None)

@@ -14,6 +14,7 @@ from .importer import folder_usage, import_folder
 from .names import rename
 
 WATCH_SECONDS = 5 * 60
+_EXPECTED = {"date": "serve una data, per esempio 2026-12-13", "time": "serve un orario, per esempio 18:30"}
 
 _FOLDER_DIALOG = """
 import ctypes, sys, tkinter
@@ -74,7 +75,7 @@ class App:
                 try:
                     match[column.key] = parse_value(column.key, values[column.key])
                 except ValueError:
-                    raise ValueError(f"{column.label}: serve un numero") from None
+                    raise ValueError(f"{column.label}: {_EXPECTED.get(column.key, 'serve un numero')}") from None
         self.storage.save_match(match)
         self.updater.start(only_sheet=True)
 

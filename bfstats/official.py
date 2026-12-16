@@ -124,7 +124,7 @@ def parse_totals(answer):
     """Solo le modalità di MODES: {"Season5": {"Quad": {"matches": 327, ...}, "Duo": {...}}, ...}"""
     totals = {}
     for name, mode, season, value in season_stats(answer):
-        if name in FIELDS and mode in MODES and season not in UNRELIABLE_SEASONS:
+        if name in FIELDS and mode in MODES and season not in UNRELIABLE_SEASONS and value is not None:
             totals.setdefault(season, {}).setdefault(MODES[mode], {})[FIELDS[name]] = value
     return totals
 

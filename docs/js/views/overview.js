@@ -1,27 +1,34 @@
-// Panoramica del giocatore scelto: numeri principali, migliori partite e andamento.
+// Personal Stats del giocatore scelto: numeri principali, migliori partite e andamento.
+// Con le ranked anche il rank e gli RP dell'utente (views/ranked.js).
 import { chartGrid, columnChart, lineChart } from '../charts.js';
+import { readOnly } from '../data.js';
 import { el, heading } from '../dom.js';
 import * as format from '../format.js';
 import { t } from '../i18n.js';
 import {
-  bestGames, byDay, filterMatches, filterOthers, gamesOf, levels, officialGames, placements, players, summarize,
+  bestGames, byDay, chosenModes, filterMatches, filterOthers, gamesOf, levels, modeLabel, officialGames, placements,
+  players, RANKED, summarize, VICTORY,
 } from '../stats.js';
 import { comparison, tile } from '../tiles.js';
+import { rankedCharts, rankedSeason, rankedTiles } from './ranked.js';
 
 const LAST_DAYS = 30;
 
-export function overview({ matches, allMatches, others, filters, config }) {
+export function overview({ matches, allMatches, others, filters, config, ranked_points: readings }) {
+  const isMe = filters.player === config.nickname;
   // Delle partite senza screenshot si conoscono solo i dati dell'utente
-  const registered = filters.player === config.nickname ? others : [];
+  const registered = isMe ? others : [];
   const withoutScreenshot = filterOthers(registered, filters);
   const games = [...gamesOf(filters.player, matches), ...officialGames(withoutScreenshot, filters.player)];
   const summary = summarize(games);
   const days = byDay(games).slice(-LAST_DAYS);
   // Le migliori partite hanno già il loro periodo: il filtro non le riguarda
   const best = bestGames([
-    ...gamesOf(filters.player, filterMatches(allMatches, { mode: filters.mode })),
+    ...gamesOf(filters.player, filterMatches(allMatches, { ...filters, days: 0, otherModes: filters.otherModes && isMe })),
     ...officialGames(filterOthers(registered, { ...filters, days: 0 }), filters.player),
   ]);
+  // Rank e RP si conoscono solo per l'utente
+  const ranked = isMe && chosenModes(filters).includes(RANKED) ? rankedSeason(allMatches, config.nickname, readings) : null;
 
   // Con un solo giorno di gioco non c'è un andamento da mostrare
   const average = (field, show, options) => {
@@ -40,11 +47,15 @@ export function overview({ matches, allMatches, others, filters, config }) {
 
   return el('div', { class: 'stack' },
     includedNote(withoutScreenshot, filters.mode),
+    ranked && !ranked.known && !readOnly
+      ? el('p', { class: 'note' }, t('Per vedere il rank e l’andamento degli RP, scrivi in Controlli gli RP che vedi nel gioco.'))
+      : null,
     el('div', { class: 'tiles' },
       tile({
         ...average('winRate', format.percent), lead: true, icon: 'trophy', label: t('Vittorie'),
         rate: summary.winRate, detail: t('{wins} su {matches} partite', { wins: summary.wins, matches: summary.matches }),
       }),
+      ranked ? rankedTiles(ranked, matches) : null,
       tile({
         ...average('top3Rate', format.percent), icon: 'podium', label: 'Top 3',
         rate: summary.top3Rate, detail: t('{top3} su {ranked}', { top3: summary.top3, ranked: summary.ranked }),
@@ -68,7 +79,7 @@ export function overview({ matches, allMatches, others, filters, config }) {
           : t('Noti in {n} partite', { n: summary.damageMatches }),
       }) : null),
     el('section', {},
-      heading(t('Migliori partite'), t('Le partite {mode} di {player} con più kill. A parità contano K/D, KDA e punteggio', { mode: filters.mode, player: filters.player }), 'section'),
+      heading(t('Migliori partite'), t('Le partite {mode} di {player} con più kill. A parità contano K/D, KDA e punteggio', { mode: modeLabel(filters), player: filters.player }), 'section'),
       el('div', { class: 'best-games' },
         bestCard(t('Oggi'), best.today, filters.player),
         bestCard(t('Questa settimana'), best.week, filters.player),
@@ -77,6 +88,7 @@ export function overview({ matches, allMatches, others, filters, config }) {
       dailyChart(t('Kill: media giornaliera'), days, 'kills', format.decimal, summary.kills),
       dailyChart(t('Punteggio: media giornaliera'), days, 'score', format.whole, summary.score),
       dailyChart(t('Assist: media giornaliera'), days, 'assists', format.decimal, summary.assists),
+      ...(ranked ? rankedCharts(ranked, matches) : []),
       placementChart(games),
       // In fondo: interessa meno delle statistiche di gioco (chiesto dall'utente)
       levelChart(levels(gamesOf(filters.player, filterMatches(allMatches, { days: filters.days })))),
@@ -96,7 +108,7 @@ function includedNote(records, mode) {
 }
 
 // Il risultato di una riga ricavata dai totali ufficiali: il posto esatto si conosce solo fino al terzo
-export function resultBadge({ matches, wins, top2, top3, top5, top10 }) {
+function resultBadge({ matches, wins, top2, top3, top5, top10 }) {
   const badge = (text, kind = '') => el('span', { class: `place ${kind}` }, text);
   if (matches > 1) return badge(t('Vinte {wins} su {matches}', { wins, matches }));
   if (typeof top10 !== 'number') return wins ? badge(t('Vinta'), 'first') : badge(t('Non vinta'));
@@ -116,7 +128,7 @@ function bestCard(period, game, name) {
   const figure = (value, label) => el('div', {}, el('strong', {}, value), el('span', {}, label));
   const when = { date: format.date(match.date), hour: format.hour(match.time) };
   return el('div', { class: 'best-game' },
-    el('div', { class: 'label' }, period, match.official ? resultBadge(match.official) : placeBadge(match.placement)),
+    el('div', { class: 'label' }, period, matchBadge(match)),
     el('div', { class: 'value' }, format.whole(player.kills), el('small', {}, ' ', t('kill'))),
     el('div', { class: 'figures' },
       figure(format.ratio(killDeath), 'K/D'), figure(format.ratio(kda), 'KDA'), figure(format.whole(player.deaths), t('morti')),
@@ -128,18 +140,25 @@ function bestCard(period, game, name) {
         : `${when.date}, ${when.hour}`));
 }
 
-export function placeBadge(place) {
+function placeBadge(place) {
   const kind = place === 1 ? 'first' : place <= 3 && place ? 'podium' : '';
   return el('span', { class: `place ${kind}` }, format.place(place));
 }
 
+// Com'è andata una partita: la posizione o, nel multiplayer che non ce l'ha, il risultato
+export function matchBadge({ official, outcome, placement }) {
+  if (official) return resultBadge(official);
+  if (!outcome) return placeBadge(placement);
+  return el('span', { class: `place ${outcome === VICTORY ? 'first' : ''}` }, outcome === VICTORY ? t('Vinta') : t('Persa'));
+}
+
 // Media di ogni giorno, con il numero di partite giocate scritto nella barra
-export function dailyChart(title, days, field, show, mean) {
+function dailyChart(title, days, field, show, mean) {
   return {
     key: `${field}-giorno`,
     title,
     note: t('Ultimi {n} giorni di gioco. Il numero nella barra indica le partite giocate quel giorno', { n: LAST_DAYS }),
-    draw: () => columnChart(days.slice(-LAST_DAYS).map((day) => ({
+    draw: () => columnChart(days.map((day) => ({
       label: format.shortDate(day.date),
       tableLabel: format.date(day.date),
       value: day[field],
@@ -158,7 +177,7 @@ export function dailyChart(title, days, field, show, mean) {
   };
 }
 
-// Il livello è del giocatore, non della modalità: contano tutte le battle royale
+// Il livello è del giocatore, non della modalità: contano tutte
 function levelChart(points) {
   const instant = ({ date, time }) => Date.parse(`${date}T${(time ?? '').padStart(5, '0')}`) || Date.parse(date);
   const gain = (value) => {
@@ -168,7 +187,7 @@ function levelChart(points) {
   return {
     key: 'livello',
     title: t('Crescita del livello'),
-    note: t('Il livello alla prima partita del periodo e alla fine di ogni giorno di gioco, contando Quad, Duo e Trio'),
+    note: t('Il livello alla prima partita del periodo e alla fine di ogni giorno di gioco, contando tutte le modalità'),
     wide: true,
     draw: () => el('div', {},
       points.length > 1 ? el('p', { class: 'note' }, t('{gain} dal {date}', { gain: gain(points.at(-1).level - points[0].level), date: format.date(points[0].date) })) : null,
@@ -183,7 +202,7 @@ function levelChart(points) {
   };
 }
 
-export function placementChart(games) {
+function placementChart(games) {
   return {
     key: 'piazzamenti',
     title: t('Piazzamenti'),

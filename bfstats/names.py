@@ -29,9 +29,11 @@ class NameBook:
             name = match.get(key)
             if name:
                 match[key] = self._known.setdefault(skeleton(name), name)
-        # La scheda 1 è quella con l'etichetta YOU: basta una forte somiglianza.
+        # La scheda 1 è quella con l'etichetta YOU: basta una forte somiglianza. Non se sono già in un'altra scheda:
+        # lo screenshot è di un compagno, che può avere un nick simile (per esempio lo stesso clan).
         read_name = match.get(NAME_KEYS[0]) or ""
-        if self._my_name and _similarity(read_name, self._my_name) >= MIN_SIMILARITY:
+        is_elsewhere = self._my_name in [match.get(key) for key in NAME_KEYS[1:]]
+        if self._my_name and not is_elsewhere and _similarity(read_name, self._my_name) >= MIN_SIMILARITY:
             match[NAME_KEYS[0]] = self._my_name
         _put_first(match, self._my_name)
 

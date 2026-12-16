@@ -23,6 +23,18 @@ function folderUsage(usage) {
     : t('{n} screenshot, {size} in tutto', { n: usage.screenshots, size: size(usage.bytes) }));
 }
 
+// Compare in ogni schermata finché manca la cartella o il nickname: senza, nessuno screenshot diventa una partita
+export function setupNotice({ screenshots_dir: folder, nickname }, inSettings) {
+  if (folder && nickname) return null;
+  return el('div', { class: 'message warning', role: 'alert' },
+    el('strong', {}, t('⚠ Il programma non può creare le statistiche')),
+    el('p', {}, t('Per usare gli screenshot servono la cartella in cui sono salvati e il tuo nickname nel gioco, con cui il programma ti riconosce fra i giocatori.')),
+    el('ul', {},
+      folder ? null : el('li', {}, t('Manca la cartella degli screenshot.')),
+      nickname ? null : el('li', {}, t('Manca il tuo nickname nel gioco.'))),
+    inSettings ? null : el('p', {}, el('a', { href: '#impostazioni' }, t('Completa le impostazioni'))));
+}
+
 export function settings({ config, version, capture, folder: usage, refresh }) {
   const input = (name, attributes = {}) => el('input', { name, value: config[name] ?? '', ...attributes });
   const folder = input('screenshots_dir');

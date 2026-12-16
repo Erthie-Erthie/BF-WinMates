@@ -8,7 +8,7 @@ così il risultato resta giusto anche se lo screenshot viene importato o corrett
 import re
 from datetime import datetime, timedelta
 
-from .columns import CONFIRMED, MULTIPLAYER_MODES, VICTORY
+from .columns import CONFIRMED, MULTIPLAYER_MODES, PLAYER_NUMBERS, VICTORY
 from .official import season_stats
 
 COUNTS = {
@@ -27,7 +27,7 @@ OTHER_MODES = {
     "MP_TeamDM0": "Team Deathmatch",
 }
 TIMED = {"timed_kills": "kills", "timed_score": "score"}       # vedi mode_totals
-_FIELD_OF ={name: field for field, name in {**COUNTS, **PLACINGS}.items()}
+_FIELD_OF = {name: field for field, name in {**COUNTS, **PLACINGS}.items()}
 
 SAME_SESSION = timedelta(hours=12)      # entro questo tempo il giorno della partita è sicuro
 SHORTEST_MATCH = timedelta(minutes=3)   # più partite di così non si possono giocare: è una correzione dei totali
@@ -141,25 +141,31 @@ def _pair(records, matches, nickname):
         if record_["matches"] != 1 or record_.get("screenshots"):
             continue
         same = [match for match in free.values() if _played_during(match, record_)
-                and any(match.get(f"p1_{field}") is not None for field in MY_NUMBERS)]
+                and any(match.get(f"p1_{field}") is not None for field in PLAYER_NUMBERS)]
         if len(same) == 1:
             match = same[0]
             del free[match["id"]]
             remaining.remove(record_)
             differences[match["id"]] = [
-                (field, record_[field], match[f"p1_{field}"]) for field in MY_NUMBERS
+                (field, record_[field], match[f"p1_{field}"]) for field in PLAYER_NUMBERS
                 if match.get(f"p1_{field}") is not None and match[f"p1_{field}"] != record_[field]]
     return remaining, {match_id: found for match_id, found in differences.items() if found}
 
 
 def _played_during(match, record_):
     """Lo screenshot è stato fatto fra le due letture dei totali (con qualche minuto di margine dopo)."""
-    played_at = f"{match.get('date')}T{match.get('time')}"
-    last = (datetime.fromisoformat(record_["until"]) + LATE).isoformat(timespec="minutes")
-    return match.get("mode") == record_["mode"] and record_["since"] <= played_at <= last
+    first, last = _window(record_, early=timedelta(0))
+    return match.get("mode") == record_["mode"] and first <= _moment(match) <= last
 
 
-MY_NUMBERS = ("score", "kills", "deaths", "assists")
+def _moment(match):
+    return f"{match.get('date')}T{match.get('time')}"
+
+
+def _window(record_, early=EARLY):
+    """Fra quali momenti può essere stato fatto lo screenshot di una partita registrata, scritti come _moment."""
+    return ((datetime.fromisoformat(record_["since"]) - early).isoformat(timespec="minutes"),
+            (datetime.fromisoformat(record_["until"]) + LATE).isoformat(timespec="minutes"))
 
 
 def complete_screenshots(storage, nickname):
@@ -171,15 +177,13 @@ def complete_screenshots(storage, nickname):
     used = set()
     completed = 0
     for match in storage.matches():
-        if match.get("p1_name") != nickname or any(match.get(f"p1_{field}") is not None for field in MY_NUMBERS):
+        if match.get("p1_name") != nickname or any(match.get(f"p1_{field}") is not None for field in PLAYER_NUMBERS):
             continue
-        played_at = f"{match.get('date')}T{match.get('time')}"
         same = [record_ for record_ in records if record_["id"] not in used and record_["mode"] == match.get("mode")
-                and (datetime.fromisoformat(record_["since"]) - EARLY).isoformat(timespec="minutes") <= played_at
-                <= (datetime.fromisoformat(record_["until"]) + LATE).isoformat(timespec="minutes")]
+                and _window(record_)[0] <= _moment(match) <= _window(record_)[1]]
         if len(same) == 1:          # con più candidate non si sa quale sia
             used.add(same[0]["id"])
-            storage.save_match({**match, **{f"p1_{field}": same[0][field] for field in MY_NUMBERS}})
+            storage.save_match({**match, **{f"p1_{field}": same[0][field] for field in PLAYER_NUMBERS}})
             completed += 1
     return completed
 
@@ -192,11 +196,9 @@ def _is_same(record_, match):
 
 def _subtract_screenshots(record_, free):
     """Toglie gli screenshot della stessa modalità fatti in quel periodo, senza usarli due volte."""
-    first = (datetime.fromisoformat(record_["since"]) - EARLY).isoformat(timespec="minutes")
-    last = (datetime.fromisoformat(record_["until"]) + LATE).isoformat(timespec="minutes")
+    first, last = _window(record_)
     nearby = sorted((match for match in free.values() if match.get("mode") == record_["mode"]
-                     and first <= f"{match.get('date')}T{match.get('time')}" <= last),
-                    key=lambda match: (match["date"], match["time"]))
+                     and first <= _moment(match) <= last), key=_moment)
     # Una riga presa dal foglio è già senza gli screenshot importati sull'altro PC: non vanno tolti di nuovo
     already = record_.get("screenshots") or 0
     for match in nearby[:already]:

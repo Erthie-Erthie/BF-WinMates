@@ -56,12 +56,8 @@ class SheetClient:
         self.outdated = False       # si scopre dalla prima risposta dello script
 
     def read(self, tables):
-        """Contenuto delle tabelle come testo: {nome: {id: {chiave: testo}}}.
-
-        Lo script precedente conosce solo le partite: le altre tabelle allora mancano.
-        """
-        answer = self._call(action="read", sheets=[table.name for table in tables])
-        found = answer["tables"] if "tables" in answer else {MATCHES.name: answer["rows"]}
+        """Contenuto delle tabelle come testo: {nome: {id: {chiave: testo}}}. Quelle che non ci sono ancora sono vuote."""
+        found = self._call(action="read", sheets=[table.name for table in tables])["tables"]
         result = {}
         for name, values in found.items():
             keys, self._labels[name] = values[:2] if values else ([], None)

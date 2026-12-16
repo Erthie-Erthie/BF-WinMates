@@ -48,7 +48,7 @@ export function squads(me, mates, matches, mine) {
     const current = squad(me, matches, picked);
     picker.replaceChildren(el('span', {}, t('Tu +')), ...names.map((name) => chip(name, current)));
     head.replaceChildren(el('div', { class: 'stack' }, picker,
-      picked.length ? el('h3', {}, together([t('Tu'), ...picked])) : null), picked.length ? totals(current) : null);
+      picked.length ? el('h3', {}, together([t('Tu'), ...picked])) : null), ...(picked.length ? [totals(current)] : []));
     result.replaceChildren(...(picked.length ? squadResult(me, current, mine)
       : [el('p', { class: 'note' }, t('Scegli almeno un teammate.'))]));
     list.replaceChildren(squadTable(frequent, mine, (row) => {

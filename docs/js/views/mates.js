@@ -5,7 +5,7 @@ import { el, table, withDetail } from '../dom.js';
 import * as format from '../format.js';
 import { t } from '../i18n.js';
 import {
-  byWinRate, FREQUENT_MATCHES, frequentTeammates, gamesOf, PRIOR_MATCHES, summarize,
+  byWinRate, chosenModes, FREQUENT_MATCHES, frequentTeammates, gamesOf, PRIOR_MATCHES, RANKED, summarize,
 } from '../stats.js';
 import { ranking } from './ranking.js';
 import { damageColumn, damageNote, squads } from './team.js';
@@ -33,7 +33,7 @@ const COMBAT = [
 // Le scelte restano le stesse quando la pagina si ridisegna
 let chosenCombat = COMBAT[0];
 
-export function mates({ matches, allMatches, config }) {
+export function mates({ matches, allMatches, config, filters }) {
   const me = config.nickname;
   const others = frequentTeammates(me, matches, allMatches).sort(byWinRate);
   if (!others.length) {
@@ -43,7 +43,8 @@ export function mates({ matches, allMatches, config }) {
   const mine = summarize(gamesOf(me, matches));
 
   return el('div', { class: 'stack' },
-    ranking(me, others, mine),
+    // Gli RP si confrontano solo fra partite ranked
+    ranking(me, others, mine, { ranked: chosenModes(filters).join() === RANKED }),
     squads(me, others, matches, mine),
     chartGrid('teammates-altro', [
       {

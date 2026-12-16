@@ -3,8 +3,9 @@ import { readOnly, screenshotUrl, send } from '../data.js';
 import { card, el, table } from '../dom.js';
 import * as format from '../format.js';
 import { t, translated } from '../i18n.js';
-import { filterOthers, isRanked, isWin, players, SQUAD_SIZE, VICTORY } from '../stats.js';
-import { placeBadge, playedOn, resultBadge } from './overview.js';
+import { chosenModes, filterOthers, isRanked, isWin, players, RANKED, SQUAD_SIZE } from '../stats.js';
+import { matchBadge, playedOn } from './overview.js';
+import { rankedSeason } from './ranked.js';
 
 // Una riga ricavata dai totali ufficiali, con le chiavi usate dalla tabella
 const officialRow = (record, name) => ({
@@ -14,9 +15,13 @@ const officialRow = (record, name) => ({
 const dayOf = ({ date, official }) => date ?? official?.until.slice(0, 10) ?? '';
 
 // filters.multiplayer: al posto della posizione c'è il risultato, e non ci sono i totali di squadra.
-// filters.rankedPoints: gli RP dell'utente per id della partita, in una colonna in più
-export function matchList({ matches, savedMatches, others, filters, config, issues, columns, refresh }) {
+// Con le ranked, gli RP dell'utente nella stagione in corso sono in una colonna in più.
+export function matchList({
+  matches, allMatches, savedMatches, others, filters, config, issues, columns, refresh, ranked_points: readings,
+}) {
   const { multiplayer } = filters;
+  const modes = multiplayer ? [] : chosenModes(filters);
+  const rankedPoints = modes.includes(RANKED) ? rankedSeason(allMatches, config.nickname, readings)?.points : null;
   const rows = [...matches, ...filterOthers(others, filters).map((record) => officialRow(record, config.nickname))]
     .sort((a, b) => `${dayOf(b)}${b.time}`.localeCompare(`${dayOf(a)}${a.time}`));
   // Si corregge la partita salvata, con i nickname del gioco e non i soprannomi
@@ -32,22 +37,20 @@ export function matchList({ matches, savedMatches, others, filters, config, issu
   table([
     { label: t('Data'), text: true, get: dayOf, show: (_, match) => playedOn(match) },
     column('time', t('Ora'), format.hour, { text: true }),
-    ...(filters.showMode ?? filters.otherModes ? [column('mode', t('Modalità'), (value) => value, { text: true })] : []),
+    ...(filters.showMode ?? (filters.otherModes || modes.length > 1)
+      ? [column('mode', t('Modalità'), (value) => value, { text: true })] : []),
     multiplayer ? {
       label: t('Risultato'), get: (match) => (match.official ? match.official.wins / match.official.matches : Number(isWin(match))),
       cellClass: (match) => (wrong(match, 'outcome') ? 'wrong' : ''),
-      show: (_, match) => (match.official ? resultBadge(match.official) : outcomeBadge(match.outcome)),
+      show: (_, match) => matchBadge(match),
     } : {
       label: t('Posizione'), get: (match) => match.placement, cellClass: (match) => (wrong(match, 'placement') ? 'wrong' : ''),
-      // Con le altre modalità ci sono anche partite multiplayer, che hanno il risultato al posto della posizione
-      show: (value, { official, outcome }) => {
-        if (official) return resultBadge(official);
-        return outcome ? outcomeBadge(outcome) : placeBadge(value);
-      },
+      show: (_, match) => matchBadge(match),
     },
     // Nelle ranked, gli RP dell'utente in ogni partita
-    ...(filters.rankedPoints ? [{
-      label: 'RP', get: (match) => filters.rankedPoints.get(match.id), show: format.signed, best: 'max',
+    ...(rankedPoints ? [{
+      label: 'RP', get: (match) => rankedPoints.get(match.id) ?? null,
+      show: (value) => (value === null ? '–' : format.signed(value)), best: 'max',
     }] : []),
     column('duration', t('Durata'), (value) => value),
     ...(multiplayer ? [column('map', t('Mappa'), (value) => value, { text: true })] : [
@@ -66,11 +69,7 @@ export function matchList({ matches, savedMatches, others, filters, config, issu
   }));
 }
 
-export const outcomeBadge = (outcome) => (outcome
-  ? el('span', { class: `place ${outcome === VICTORY ? 'first' : ''}` }, outcome === VICTORY ? t('Vinta') : t('Persa'))
-  : el('span', { class: 'place' }, '–'));
-
-const ownFigures =({ deaths, assists, score }) => t('{deaths} morti, {assists} assist, {score} punti · senza screenshot', {
+const ownFigures = ({ deaths, assists, score }) => t('{deaths} morti, {assists} assist, {score} punti · senza screenshot', {
   deaths: format.whole(deaths), assists: format.whole(assists), score: format.whole(score),
 });
 

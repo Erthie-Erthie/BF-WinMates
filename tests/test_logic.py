@@ -4,22 +4,25 @@ import os
 import re
 import sqlite3
 import tempfile
+import threading
 import unittest
 from contextlib import closing
 from datetime import datetime
 from pathlib import Path
 from unittest.mock import patch
 from urllib.error import HTTPError
+from urllib.request import urlopen
 
 from bfstats import damage, official, recorder, sheet_client, sheets
 from bfstats.app import App
 from bfstats.checks import find_issues
-from bfstats.columns import COLUMNS, CONFIRMED, MULTIPLAYER_MODES, RANKED, SQUAD_SIZE, parse_value
+from bfstats.columns import COLUMNS, CONFIRMED, MULTIPLAYER_MODES, PLAYER_NUMBERS, RANKED, SQUAD_SIZE, parse_value
 from bfstats.config import Config
 from bfstats.importer import import_folder, played_at
 from bfstats.names import NameBook, rename, skeleton
 from bfstats.presence import Presence
 from bfstats.reading.reader import NotAMatchScreenshot
+from bfstats.server import create_server
 from bfstats.sheet_backup import OTHER_MATCHES
 from bfstats.storage import Storage
 
@@ -111,6 +114,14 @@ class NamesTest(unittest.TestCase):
         NameBook([], my_name="Erthie").apply(match)
         self.assertEqual((match["p1_name"], match["p1_kills"]), ("Erthie", 7))
         self.assertEqual((match["p3_name"], match["p3_kills"]), ("Amico", 2))
+
+    def test_a_teammate_with_a_similar_name_is_not_me(self):
+        """Lo screenshot di un compagno dello stesso clan: il suo nick somiglia al mio, ma io sono in un'altra scheda."""
+        match = {"p1_name": "Team_Rossi", "p1_kills": 2, "p2_name": "Team_Bossi", "p2_kills": 7}
+        NameBook([], my_name="Team_Bossi").apply(match)
+        self.assertEqual(match, {"p1_name": "Team_Bossi", "p1_kills": 7, "p2_name": "Team_Rossi", "p2_kills": 2,
+                                 **{key: None for key in match if key not in (
+                                     "p1_name", "p1_kills", "p2_name", "p2_kills")}})
 
     def test_names_corrected_by_hand_are_remembered(self):
         with tempfile.TemporaryDirectory() as folder:
@@ -216,9 +227,9 @@ class ImportTest(unittest.TestCase):
 class FakeSheet(sheet_client.SheetClient):
     """Risponde come google/Code.gs, tenendo le tabelle in memoria."""
 
-    def __init__(self, old_script=False):
+    def __init__(self):
         super().__init__("", "")
-        self.tables, self.labels, self.writes, self._old_script = {"Partite": {}}, {}, 0, old_script
+        self.tables, self.labels, self.writes = {"Partite": {}}, {}, 0
 
     @property
     def rows(self):
@@ -226,10 +237,8 @@ class FakeSheet(sheet_client.SheetClient):
 
     def _call(self, action, **request):
         if action == "read":
-            if self._old_script:
-                return {"rows": self._values("Partite")}
             return {"tables": {name: self._values(name) for name in request["sheets"]}}
-        name = "Partite" if self._old_script else request["sheet"]
+        name = request["sheet"]
         keys = [column["key"] for column in request["columns"]]
         self.writes += 1
         self.labels[name] = [column["label"] for column in request["columns"]]
@@ -407,14 +416,6 @@ class SheetBackupTest(unittest.TestCase):
         self.sync(self.old, self.new)
         self.assertEqual(self.sheet.writes, writes)
 
-    def test_the_old_script_still_receives_only_the_matches(self):
-        self.sheet = FakeSheet(old_script=True)
-        self.old.save_match(make_match())
-        self.old.save_nickname("Amico", "Amico")
-        self.old.save_snapshot("2026-01-01T10:00:00", {"Season5": {"Quad": {"matches": 1}}})
-        self.sync(self.old, self.old)
-        self.assertEqual((list(self.sheet.tables), list(self.sheet.rows)), (["Partite"], ["p-1"]))
-
     def test_changed_headings_are_written_again(self):
         self.old.save_match(make_match())
         self.sync(self.old)
@@ -438,9 +439,10 @@ class ScriptVersionTest(unittest.TestCase):
             return app.state()["script_outdated"]
 
     def test_only_an_old_script_is_reported(self):
-        self.assertFalse(self.outdated_after(rows=[], version=sheet_client.script_version()))
-        self.assertTrue(self.outdated_after(rows=[], version="vecchia"))
-        self.assertTrue(self.outdated_after(rows=[]))       # script precedente alle versioni
+        tables = {name: [] for name in ("Partite", "Nickname", "Soprannomi", "RP ranked", "Altre partite",
+                                        "Totali ufficiali")}
+        self.assertFalse(self.outdated_after(tables=tables, version=sheet_client.script_version()))
+        self.assertTrue(self.outdated_after(tables=tables, version="vecchia"))
         self.assertTrue(self.outdated_after(error="qualcosa", version="vecchia"))
 
     def test_the_copied_script_contains_token_and_version(self):
@@ -466,6 +468,7 @@ class OfficialTest(unittest.TestCase):
         result = official.compare(snapshots, [make_match(), make_match("p-2", date="2026-01-01")])
         self.assertEqual(result["modes"]["Duo"], {"official": 2, "screenshots": 1})
         self.assertIsNone(official.compare(snapshots[:1], []))
+        self.assertEqual(official.parse_totals(answer(None)), {})       # un totale senza valore
 
     def test_wrong_user_gives_no_totals(self):
         self.assertEqual(official.parse_totals({"playerStats": [{"categories": [{"catName": "x"}]}]}), {})
@@ -524,6 +527,8 @@ class DamageTest(unittest.TestCase):
         self.assertEqual(self.read("15:35", **{"42": mine, "7": his}), 0)
         self.storage.save_match(make_match(mode="Quad", time="15:25"))
         self.storage.save_match(make_match("p-2", mode="Quad", time="15:10", p1_kills=9, p1_deaths=5, p2_kills=9, p2_deaths=5))   # un'altra
+
+        self.storage.save_match(make_match("p-3", mode="Quad", time=None))      # senza orario non si abbina
 
         self.assertEqual(damage.fill(self.storage), 1)
         match = self.storage.match("p-1")
@@ -659,11 +664,11 @@ class RecorderTest(unittest.TestCase):
         self.read("2026-01-02T14:30:00", Rush0={"matches": 10})
         self.read("2026-01-02T15:05:00", Rush0={"matches": 11, "wins": 1, "kills": 3, "deaths": 2, "assists": 1,
                                                 "score": 999})
-        blank = {f"p{slot}_{field}": None for slot in (1, 2, 3, 4) for field in recorder.MY_NUMBERS}
+        blank = {f"p{slot}_{field}": None for slot in (1, 2, 3, 4) for field in PLAYER_NUMBERS}
         self.storage.save_match(multiplayer_match(time="15:00", **blank))
         self.assertEqual(recorder.complete_screenshots(self.storage, "Io"), 1)
         [match] = self.storage.matches()
-        self.assertEqual([match[f"p1_{field}"] for field in recorder.MY_NUMBERS], [999, 3, 2, 1])
+        self.assertEqual([match[f"p1_{field}"] for field in PLAYER_NUMBERS], [999, 3, 2, 1])
         self.assertEqual(self.without_screenshot(match), [])     # ora la partita si conta una volta sola
         self.assertEqual(recorder.complete_screenshots(self.storage, "Io"), 0)
 
@@ -933,3 +938,29 @@ class ParseValueTest(unittest.TestCase):
         self.assertIsNone(parse_value("map", "  "))
         with self.assertRaises(ValueError):
             parse_value("placement", "primo")
+
+    def test_dates_and_times_are_always_saved_the_same_way(self):
+        """Filtri e abbinamenti le confrontano come testo: "15/12/2026" o "9:05" li farebbero sbagliare."""
+        self.assertEqual(parse_value("date", "15/12/2026"), "2026-12-15")
+        self.assertEqual(parse_value("date", "2026-12-15"), "2026-12-15")
+        self.assertEqual(parse_value("time", "9:05"), "09:05")
+        for key, text in (("date", "ieri"), ("date", "2026-13-40"), ("time", "25:99")):
+            with self.subTest(text), self.assertRaises(ValueError):
+                parse_value(key, text)
+
+
+class ServerTest(unittest.TestCase):
+    def test_every_error_reaches_the_page(self):
+        """Senza una risposta la pagina direbbe che il programma è chiuso."""
+        class BrokenApp:
+            def state(self):
+                raise RuntimeError("guasto")
+
+        server = create_server(BrokenApp(), Presence(), 0)
+        self.addCleanup(server.server_close)
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        self.addCleanup(server.shutdown)
+        with self.assertRaises(HTTPError) as caught:
+            urlopen(f"http://127.0.0.1:{server.server_port}/api/state", timeout=5)
+        self.assertEqual(json.loads(caught.exception.read()), {"error": "guasto"})
+        caught.exception.close()

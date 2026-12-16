@@ -53,9 +53,10 @@ function frame(width, valueLabel) {
 }
 
 function drawTicks(chart, ticks, y, right, axisFormat) {
-  ticks.forEach((tick, i) => chart.append(
+  const axis = ticks.includes(0) ? 0 : ticks[0];
+  ticks.forEach((tick) => chart.append(
     svg('line', {
-      class: i ? 'grid-line' : 'axis-line', x1: MARGIN.left, x2: right, y1: y(tick), y2: y(tick),
+      class: tick === axis ? 'axis-line' : 'grid-line', x1: MARGIN.left, x2: right, y1: y(tick), y2: y(tick),
     }),
     svg('text', { x: MARGIN.left - 8, y: y(tick) + 4, 'text-anchor': 'end' }, axisFormat(tick)),
   ));
@@ -109,9 +110,11 @@ function drawColumns(data, { format, axisFormat = format, reference, valueLabel 
   const hasReference = Number.isFinite(reference?.value);
   const right = width - (hasReference ? REFERENCE_SPACE : MARGIN.right);
   const bottom = HEIGHT - MARGIN.bottom;
-  const ticks = niceTicks(Math.max(...data.map((item) => item.value || 0), reference?.value || 0));
-  const top = ticks.at(-1);
-  const y = (value) => bottom - (value / top) * (bottom - MARGIN.top);
+  // Si parte sempre da zero; sotto lo zero si va solo con valori negativi (gli RP, dopo il costo d'ingresso)
+  const values = [0, reference?.value || 0, ...data.map((item) => item.value || 0)];
+  const ticks = niceTicks(Math.max(...values), Math.min(...values));
+  const [low, high] = [ticks[0], ticks.at(-1)];
+  const y = (value) => bottom - ((value - low) / (high - low)) * (bottom - MARGIN.top);
   const band = (right - MARGIN.left) / data.length;
   const barWidth = Math.max(1, Math.min(MAX_BAR, band - 2));
   const labelStep = Math.ceil(LABEL_SPACE / band);
@@ -121,16 +124,17 @@ function drawColumns(data, { format, axisFormat = format, reference, valueLabel 
   const bars = data.map((item, i) => {
     const center = MARGIN.left + band * (i + 0.5);
     const bar = svg('g', { class: 'bar' });
-    if (item.value > 0) {
+    if (item.value) {
       bar.append(svg('path', {
         class: item.muted ? 'mark muted' : 'mark',
-        d: roundedTop(center - barWidth / 2, y(item.value), barWidth, bottom),
+        d: roundedBar(center - barWidth / 2, y(item.value), barWidth, y(0)),
       }));
       const count = String(item.count ?? '');
       if (count && count.length * DIGIT + 2 <= barWidth) {
-        const inside = bottom - y(item.value) >= INSIDE_HEIGHT;
+        const inside = Math.abs(y(0) - y(item.value)) >= INSIDE_HEIGHT;
+        const [above, below] = inside ? [y(0) - 6, y(0) + 15] : [y(item.value) - 5, y(item.value) + 14];
         bar.append(svg('text', {
-          class: inside ? 'inside' : '', x: center, y: inside ? bottom - 6 : y(item.value) - 5, 'text-anchor': 'middle',
+          class: inside ? 'inside' : '', x: center, y: item.value > 0 ? above : below, 'text-anchor': 'middle',
         }, count));
       }
     }
@@ -153,10 +157,12 @@ function drawColumns(data, { format, axisFormat = format, reference, valueLabel 
   return chart;
 }
 
-function roundedTop(x, y, width, bottom) {
-  const radius = Math.min(4, width / 2, bottom - y);
-  return `M${x},${bottom}V${y + radius}q0,${-radius} ${radius},${-radius}`
-    + `h${width - 2 * radius}q${radius},0 ${radius},${radius}V${bottom}Z`;
+// Dalla linea dello zero al valore, sopra o sotto, con gli angoli arrotondati dalla parte del valore
+function roundedBar(x, y, width, zero) {
+  const radius = Math.min(4, width / 2, Math.abs(zero - y));
+  const toZero = y < zero ? radius : -radius;
+  return `M${x},${zero}V${y + toZero}q0,${-toZero} ${radius},${-toZero}`
+    + `h${width - 2 * radius}q${radius},0 ${radius},${toZero}V${zero}Z`;
 }
 
 function niceTicks(max, min = 0) {

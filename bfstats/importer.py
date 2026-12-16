@@ -19,11 +19,14 @@ def folder_usage(folder):
     root = Path(folder) if folder else None
     if root is None or not root.is_dir():
         return None
-    files = [path for path in root.rglob("*") if path.is_file()]
-    return {
-        "screenshots": sum(path.suffix.lower() in IMAGE_TYPES for path in files),
-        "bytes": sum(path.stat().st_size for path in files),
-    }
+    screenshots = size = 0
+    for path in root.rglob("*"):
+        try:
+            size += path.stat().st_size if path.is_file() else 0
+        except OSError:         # cancellato in questo momento
+            continue
+        screenshots += path.suffix.lower() in IMAGE_TYPES
+    return {"screenshots": screenshots, "bytes": size}
 
 
 def import_folder(folder, storage, nickname="", on_progress=lambda done, total: None):

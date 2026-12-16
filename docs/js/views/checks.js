@@ -1,14 +1,20 @@
-// Possibili errori: partite incomplete, file non riconosciuti, nickname letti male.
+// Possibili errori: partite incomplete, file non riconosciuti, nickname letti male, RP ranked da rimettere a posto.
 import { send } from '../data.js';
 import { attachTooltip, card, el, explained } from '../dom.js';
 import * as format from '../format.js';
 import { t, translated } from '../i18n.js';
-import { FREQUENT_MATCHES, frequentTeammates } from '../stats.js';
+import { FREQUENT_MATCHES, frequentTeammates, isRanked } from '../stats.js';
 import { icon } from '../tiles.js';
 import { editMatch } from './matches.js';
+import { rankedSeason, readingsCard } from './ranked.js';
 
-export function checks({ allMatches, issues, rejected, renames, aliases, accounts = {}, config, columns, refresh }) {
+export function checks({
+  allMatches, issues, rejected, renames, aliases, accounts = {}, config, columns, refresh, ranked_points: readings = [],
+}) {
   const wrong = allMatches.filter((match) => issues[match.id]).reverse();
+  // Gli RP letti nel gioco servono solo a chi gioca le ranked
+  const ranked = rankedSeason(allMatches, config.nickname, readings);
+  const playsRanked = ranked && (ranked.readings.length || allMatches.some(isRanked));
   return el('div', { class: 'stack' },
     card(t('Partite da controllare'),
       t('Valori mancanti e totali che non tornano. Se i dati sono giusti così, puoi confermarli.'),
@@ -26,7 +32,8 @@ export function checks({ allMatches, issues, rejected, renames, aliases, account
         ? rejected.map(({ file, error }) => el('div', { class: 'issue' },
           el('div', { class: 'grow' }, file, el('div', { class: 'note' }, translated(error))), folderButton(file)))
         : el('p', {}, t('✓ Nessuno.'))),
-    teammatesCard({ config, allMatches, renames, aliases, accounts, refresh }));
+    teammatesCard({ config, allMatches, renames, aliases, accounts, refresh }),
+    playsRanked ? readingsCard(ranked, refresh) : null);
 }
 
 // file: l’id di una partita o il percorso di un file non riconosciuto
@@ -164,7 +171,7 @@ function trackBox(name, tracked, track) {
 function accountForm(name, account, tracked, find) {
   let status = el('span', { class: 'note' }, t('Da cercare'));
   if (account?.user_id) status = el('span', { class: 'ok' }, t('✓ Trovato'));
-  else if (account) {
+  else if (account?.checked_at) {      // senza, c’è solo la scelta di seguirlo o no
     status = el('span', { class: 'badge', tabindex: '0' }, t('⚠ Non trovato'));
     attachTooltip(status, null, [t('Scrivi il nome del suo account EA e premi Cerca. Il nome che si vede nel gioco può essere diverso, o appartenere a un’altra persona: chiedigli quello del suo account EA (è nell’app EA, anche per chi gioca da Steam, o su ea.com).')]);
   }

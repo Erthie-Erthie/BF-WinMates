@@ -20,7 +20,6 @@
   --muted-mark: light-dark(#b4b7ba, #5a5a5a);
   --warning: #fbb315;
   --critical: #dc3c3d;
-  --good: #0aac23;
   --better: light-dark(#006c10, #53c556);
   --worse: light-dark(#b92021, #f28183);
   --display: Bahnschrift, "DIN Alternate", "Roboto Condensed", "Segoe UI", system-ui, sans-serif;
@@ -56,17 +55,20 @@ small { font-size: 12px; font-weight: 400; color: var(--text-2); }
   display: flex; flex-wrap: wrap; align-items: center; gap: 0 16px;
   padding: 0 24px; min-height: 56px; background: var(--surface); border-bottom: 1px solid var(--border);
 }
-nav { display: flex; flex-wrap: wrap; align-self: stretch; }
-nav button {
+nav { flex: 1; display: flex; flex-wrap: wrap; align-self: stretch; }
+/* Le schede, non il pulsante Aggiorna che sta fra loro */
+nav :is(.game, .tools) button {
   border: 0; border-bottom: 3px solid transparent; border-radius: 0; background: none; color: var(--text-2); min-height: 56px;
 }
 nav button[aria-current="page"] { color: var(--text); border-bottom-color: var(--brand); font-weight: 600; }
-/* Panoramica e Teammates sono il cuore del programma; Controlli, Dati ufficiali e Impostazioni sono di servizio */
-nav { flex: 1; }
+/* Teammates e Personal Stats sono il cuore del programma; Controlli, Partite, Dati ufficiali e Impostazioni sono di
+   servizio. Fra i due gruppi, al centro, il pulsante Aggiorna con l'esito sotto */
+nav .game, nav .tools { display: flex; }
+nav .tools { flex-shrink: 0; }
 nav button.main { color: var(--text); font: 700 17px/1 var(--display); letter-spacing: 0.02em; padding-inline: 12px; }
-nav .tools { display: flex; flex-shrink: 0; margin-left: auto; }
 nav .tools button { font-size: 13px; padding-inline: 8px; white-space: nowrap; }
-.status { margin-left: auto; display: flex; align-items: center; gap: 12px; color: var(--text-2); font-size: 13px; }
+.status { margin-inline: auto; padding-inline: 12px; display: flex; flex-direction: column; justify-content: center;
+  align-items: center; gap: 2px; color: var(--text-2); font-size: 11.5px; white-space: nowrap; }
 /* Lingua e tema, in alto a destra */
 .preferences { display: flex; align-items: center; gap: 8px; }
 .preferences .theme { width: 34px; height: 34px; padding: 0; border: none; background: none; font-size: 19px; line-height: 1; color: var(--text-2); }
@@ -80,10 +82,9 @@ nav .tools button { font-size: 13px; padding-inline: 8px; white-space: nowrap; }
 .languages .current:hover .flag, .languages .current[aria-expanded="true"] .flag { box-shadow: 0 0 0 2px var(--brand); }
 .languages .menu { position: absolute; right: 0; top: calc(100% + 4px); z-index: 20; display: grid; gap: 2px; padding: 4px;
   background: var(--surface); border: 1px solid var(--border); border-radius: 8px; box-shadow: 0 6px 18px rgb(0 0 0 / 0.18); }
-.languages .menu[hidden] { display: none; }
 .languages .menu button { display: flex; align-items: center; gap: 8px; padding: 6px 10px; border: none; background: none;
   white-space: nowrap; text-align: left; }
-.languages .menu button:hover { background: var(--surface-2, rgb(127 127 127 / 0.12)); }
+.languages .menu button:hover { background: rgb(127 127 127 / 0.12); }
 .flag { display: block; width: 24px; height: 16px; border-radius: 2px; overflow: hidden; box-shadow: 0 0 0 1px var(--border); }
 .flag svg { display: block; width: 100%; height: 100%; }
 main { max-width: 1320px; margin: 0 auto; padding: 20px 24px 32px; }
@@ -308,7 +309,6 @@ details > summary { cursor: pointer; color: var(--text-2); font-size: 13px; marg
 details > .scroll { margin-top: 8px; }
 .guide h3 { margin-top: 14px; }
 .guide ul { margin: 4px 0 0; padding-left: 20px; display: grid; gap: 4px; }
-.guide .note { margin-top: 14px; }
 .badge { display: inline-block; border-radius: 999px; padding: 0 8px; font-size: 12px; font-weight: 600; background: var(--warning); color: #0b0b0b; }
 .ok { color: var(--better); }
 
@@ -397,9 +397,8 @@ dialog legend { font-weight: 600; margin-bottom: 4px; padding: 0; }
 
 @media (max-width: 700px) {
   .topbar { position: static; padding: 8px 16px; }
-  nav button { min-height: 40px; }
+  nav :is(.game, .tools) button { min-height: 40px; }
   main { padding: 16px; }
-  .status { margin-left: 0; }
   .hero .caption { padding: 40px 16px 20px; }
   .hero h2 { font-size: 30px; }
   .ranking td { padding: 10px; font-size: 16px; }

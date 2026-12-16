@@ -1,12 +1,12 @@
 // Specialità: la statistica che il gioco mette in evidenza a fine partita,
-// per il giocatore scelto e per i compagni con cui ha giocato di più. Solo battle royale (Quad, Duo o Trio, come nel filtro):
+// per il giocatore scelto e per i compagni con cui ha giocato di più. Solo battle royale (Quad, ranked, Duo o Trio, come nel filtro):
 // quelle del multiplayer sono nella sua scheda.
 import { chartGrid, horizontalBars } from '../charts.js';
 import { card, el, table } from '../dom.js';
 import * as format from '../format.js';
 import { t } from '../i18n.js';
 import {
-  compareHighlight, FREQUENT_MATCHES, frequentTeammates, gamesOf, highlights,
+  compareHighlight, FREQUENT_MATCHES, frequentTeammates, gamesOf, highlights, modeLabel,
 } from '../stats.js';
 
 // Usate anche dalla scheda Multiplayer, che ha le sue specialità
@@ -56,7 +56,7 @@ export function specialties({ matches, allMatches, filters }) {
   return el('div', { class: 'stack' },
     el('div', {}, el('div', { class: 'segmented', role: 'group', 'aria-label': t('Come mostrare le specialità') }, buttons)),
     content,
-    el('p', { class: 'note' }, t('Solo le partite {mode}: le specialità del multiplayer sono nella scheda Multiplayer. Totale, media e migliore contano solo le partite in cui il gioco ha assegnato la specialità: nelle altre il valore non si conosce. Compaiono i compagni con almeno {n} partite insieme a {name} in totale.', { mode: filters.mode, n: FREQUENT_MATCHES, name })));
+    el('p', { class: 'note' }, t('Solo le partite {mode}: le specialità del multiplayer sono nella scheda Multiplayer. Totale, media e migliore contano solo le partite in cui il gioco ha assegnato la specialità: nelle altre il valore non si conosce. Compaiono i compagni con almeno {n} partite insieme a {name} in totale.', { mode: modeLabel(filters), n: FREQUENT_MATCHES, name })));
 }
 
 function byPlayer(people) {

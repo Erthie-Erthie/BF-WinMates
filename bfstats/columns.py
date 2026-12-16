@@ -5,10 +5,11 @@ interfaccia web la usano tutti, quindi per aggiungere un dato basta
 aggiungere qui la colonna (e leggerla in reading/reader.py).
 """
 from dataclasses import dataclass
+from datetime import datetime
 
 SQUAD_SIZE = {"Quad": 4, "Duo": 2, "Trio": 3}      # le battle royale con lo screenshot, come in stats.js
 MAX_PLAYERS = 4
-RANKED = "Ranked"       # battle royale Quad con la sua scheda nell'interfaccia, come in stats.js
+RANKED = "Ranked"       # battle royale Quad con rank e RP, come in stats.js
 CONFIRMED = "Sì"
 # Le modalità multiplayer, scritte come in recorder.mode_label: così screenshot e totali ufficiali si uniscono
 MULTIPLAYER_MODES = [
@@ -53,6 +54,7 @@ OFFICIAL_PLAYER_FIELDS = [
     Column("damage", "Danni", "number"),
 ]
 ALL_PLAYER_FIELDS = PLAYER_FIELDS + OFFICIAL_PLAYER_FIELDS
+PLAYER_NUMBERS = ("score", "kills", "deaths", "assists")      # i quattro numeri in fondo a ogni scheda
 _MY_LABELS = {
     "name": "Il mio nickname", "level": "Il mio livello", "score": "Il mio punteggio",
     "kills": "Le mie kill", "deaths": "Le mie morti", "assists": "I miei assist",
@@ -86,23 +88,36 @@ COLUMNS = (_MATCH_START + _player_columns(PLAYER_FIELDS) + _MATCH_END + _player_
               # Nelle ranked: gli RP che il gioco ha dato all'utente, costo d'ingresso compreso, se l'utente li ha
               # scritti perché diversi da quelli calcolati (docs/js/stats.js)
               Column("ranked_points", "RP ricevuti", "number")])
-# Dati della squadra che si leggono dallo screenshot: nelle battle royale e nel multiplayer
-MATCH_FIELDS = ["mode", "map", "duration", "placement", "squad_kills", "squad_damage", "outcome"]
+# Dati della squadra che si leggono dallo screenshot: nelle battle royale, nel multiplayer e in tutte e due
 BATTLE_ROYALE_FIELDS = ["mode", "map", "duration", "placement", "squad_kills", "squad_damage"]
 MULTIPLAYER_FIELDS = ["mode", "map", "duration", "outcome"]
+MATCH_FIELDS = [*BATTLE_ROYALE_FIELDS, "outcome"]
 BY_KEY = {column.key: column for column in COLUMNS}
 EDITABLE = [column for column in COLUMNS if column.editable]
 NAME_KEYS = [player_key(slot, "name") for slot in range(1, MAX_PLAYERS + 1)]
 
 
+# Come si può scrivere a mano una data o un'ora; si salvano sempre nel primo modo, che si ordina e si confronta
+_WRITTEN_AS = {"date": ("%Y-%m-%d", "%d/%m/%Y"), "time": ("%H:%M",)}
+
+
 def parse_value(key, value):
-    """Converte un valore digitato a mano. Vuoto -> None, numero errato -> ValueError."""
+    """Converte un valore digitato a mano. Vuoto -> None; numero, data o ora errati -> ValueError."""
     text = "" if value is None else str(value).strip()
     if not text:
         return None
     if BY_KEY[key].kind == "number":
         return int(text.replace(".", "").replace(",", ""))
-    return text
+    return _parse_moment(text, _WRITTEN_AS[key]) if key in _WRITTEN_AS else text
+
+
+def _parse_moment(text, formats):
+    for written_as in formats:
+        try:
+            return datetime.strptime(text, written_as).strftime(formats[0])
+        except ValueError:
+            pass
+    raise ValueError(f"Data o ora non valida: {text}")
 
 
 def slots_used(match):

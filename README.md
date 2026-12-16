@@ -2,11 +2,11 @@
 
 *Good teammates, great times.*
 
-Legge gli screenshot di fine partita di Battlefield REDSEC (Quad, Duo e Trio), salva i
+Legge gli screenshot di fine partita di Battlefield 6 (REDSEC e multiplayer), salva i
 dati in un foglio Google e mostra le statistiche in una pagina web locale.
 
 - Legge gli screenshot 21:9 e 16:9 sul tuo PC, senza servizi a pagamento
-- Separa Quad, Duo e Trio
+- Separa Quad, Duo e Trio, le ranked e il multiplayer
 - Confronta i compagni: chi gioca meglio e con chi giochi meglio anche tu. A richiesta, vittorie insieme e team
 - Segnala dati mancanti e totali che non tornano
 - Non conta mai due volte la stessa partita: le copie vengono riconosciute e unite
@@ -79,6 +79,7 @@ Vengono aggiunte solo le partite che mancano sul PC.
 | Soprannomi | I nomi scelti da te per i teammates |
 | Totali ufficiali | L'ultimo valore di ogni giorno, per stagione e modalità |
 | Altre partite | Le tue partite senza screenshot, di ogni modalità |
+| RP ranked | Gli RP delle ranked che hai letto nel gioco |
 
 Nel foglio non ci sono le immagini e le impostazioni.
 
@@ -91,13 +92,13 @@ punteggio. Compagni, mappa e posizione esatta si conoscono solo dagli screenshot
 - Lascia aperta la pagina mentre giochi, anche in secondo piano. Le partite finite fra due letture restano
   sommate in una riga sola.
 - Le Quad, le Duo e le Trio contano sempre nelle tue statistiche. La spunta **Conta anche le altre modalità**, in
-  Panoramica e Partite, aggiunge Conquest, Breakthrough, Solo e tutte le altre.
+  Personal Stats e Partite, aggiunge Conquest, Breakthrough, Solo e tutte le altre.
 - Se importi lo screenshot di una partita già registrata, vale lo screenshot.
 - Le partite Portal non si possono registrare: il servizio non dice quante ne sono state giocate.
 
 ## Soprannomi
 
-In **Controlli > Soprannomi dei teammates** puoi dare a ogni teammate un nome più comodo. Compare al posto
+In **Controlli > I tuoi teammates** puoi dare a ogni teammate un nome più comodo. Compare al posto
 del nickname in tutte le statistiche, anche nella pagina per gli amici. Le partite tengono il nickname del gioco.
 
 ## Pagina per gli amici

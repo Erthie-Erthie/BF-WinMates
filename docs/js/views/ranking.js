@@ -26,21 +26,29 @@ const METRICS = [
   },
 ];
 
+// Solo con le ranked: gli RP prima del costo d'ingresso, che dipende dal rank di ognuno e dei teammates non si conosce
+const RANKED_METRIC = {
+  label: 'RP', field: 'rankedPoints', show: format.whole, unit: t('RP a partita'),
+  note: t('RP di posizione, kill e assist di ogni partita, prima del costo d’ingresso, che dipende dal rank di ognuno.'),
+  sentence: (values) => t('Insieme avete vinto il {wins} delle partite, i suoi RP medi sono {theirs} e i tuoi {mine}.', values),
+};
+
 // La scelta resta la stessa quando la pagina si ridisegna
 let chosenMetric = METRICS[0];
 
-// others: i teammates abituali; usual: le medie dell'utente con chiunque
-export function ranking(me, others, usual) {
+// others: i teammates abituali; usual: le medie dell'utente con chiunque; ranked: si guardano solo le ranked
+export function ranking(me, others, usual, { ranked = false } = {}) {
+  const metrics = ranked ? [...METRICS, RANKED_METRIC] : METRICS;
   const content = el('div', { class: 'stack' });
-  const buttons = METRICS.map((metric) => el('button', { type: 'button', onclick: () => choose(metric) }, metric.label));
+  const buttons = metrics.map((metric) => el('button', { type: 'button', onclick: () => choose(metric) }, metric.label));
 
   function choose(metric) {
     chosenMetric = metric;
-    buttons.forEach((button, i) => button.setAttribute('aria-pressed', String(METRICS[i] === metric)));
+    buttons.forEach((button, i) => button.setAttribute('aria-pressed', String(metrics[i] === metric)));
     const rows = rankTeammates(others, usual, metric.field);
     content.replaceChildren(...(rows.length > 1 ? [answers(rows, metric)] : []), rankingTable(me, rows, usual, metric));
   }
-  choose(chosenMetric);
+  choose(metrics.includes(chosenMetric) ? chosenMetric : METRICS[0]);
   return el('div', { class: 'stack' },
     el('div', {}, el('div', { class: 'segmented', role: 'group', 'aria-label': t('Cosa confrontare') }, buttons)), content);
 }
@@ -63,12 +71,13 @@ function answers(rows, { show, unit, sentence }) {
   ]);
 }
 
-function rankingTable(me, rows, usual, { label, field, show }) {
+function rankingTable(me, rows, usual, { label, field, show, note }) {
   const mean = usual[field];
   const difference = (value, row) => (row.matches
     ? comparison(value, mean, { show }) : el('small', {}, t('la tua media con chiunque')));
+  const explanation = t('Contano solo le partite giocate insieme. In alto chi va bene in entrambe le cose: si sommano le posizioni nelle due classifiche, quindi un 2° e 2° batte un 1° e 5°. Chi ha poche partite viene avvicinato alla media: con {n} il suo risultato conta per metà, poi sempre di più. Clicca un’intestazione per ordinare sui valori reali; al terzo clic torna l’ordine iniziale.', { n: PRIOR_MATCHES });
   return card(t('{label}: chi gioca meglio e con chi giochi meglio', { label }),
-    t('Contano solo le partite giocate insieme. In alto chi va bene in entrambe le cose: si sommano le posizioni nelle due classifiche, quindi un 2° e 2° batte un 1° e 5°. Chi ha poche partite viene avvicinato alla media: con {n} il suo risultato conta per metà, poi sempre di più. Clicca un’intestazione per ordinare sui valori reali; al terzo clic torna l’ordine iniziale.', { n: PRIOR_MATCHES }),
+    note ? `${note} ${explanation}` : explanation,
     el('div', { class: 'ranking' }, table([
       {
         label: t('Teammate'), text: true, get: (row) => row.name,

@@ -5,7 +5,8 @@ import { hero } from './hero.js';
 import { language, t, translated } from './i18n.js';
 import { languagePicker, themeButton } from './preferences.js';
 import {
-  FREQUENT_MATCHES, SCREENSHOT_MODES, filterMatches, filterOthers, isMultiplayer, playerNames, withAliases,
+  FREQUENT_MATCHES, RANKED_CHOICES, SCREENSHOT_MODES, chosenModes, filterMatches, filterOthers, hasRankedChoice,
+  modeLabel, playerNames, RANKED, withAliases,
 } from './stats.js';
 import { checks } from './views/checks.js';
 import { matchList } from './views/matches.js';
@@ -13,8 +14,7 @@ import { mates } from './views/mates.js';
 import { multiplayer } from './views/multiplayer.js';
 import { officialView } from './views/official.js';
 import { overview } from './views/overview.js';
-import { ranked } from './views/ranked.js';
-import { settings } from './views/settings.js';
+import { settings, setupNotice } from './views/settings.js';
 import { scriptNotice } from './views/sheet.js';
 import { specialties } from './views/specialties.js';
 
@@ -23,24 +23,22 @@ const PERIODS = [[0, t('Sempre')], [1, t('Oggi')], [7, t('Ultimi 7 giorni')], [3
 
 // filtered: la sezione usa i filtri; player: anche la scelta del giocatore;
 // others: anche le partite senza screenshot; local: solo nel programma;
-// multiplayer, ranked: hanno le loro modalità, quindi dei filtri resta solo il periodo
-// group: 'main' le sezioni principali, più in evidenza; 'tools' quelle di servizio, più piccole e a destra
+// multiplayer: ha le sue modalità, quindi dei filtri resta solo il periodo
+// group: 'main' le sezioni principali, più in evidenza; 'tools' quelle di servizio, più piccole e a destra,
+// dopo il pulsante Aggiorna
 const VIEWS = [
-  {
-    id: 'panoramica', label: t('Panoramica'), group: 'main', draw: overview, filtered: true, player: true, others: true,
-    hero: { image: 'cover', title: t('Panoramica'), text: t('Risultati, partite migliori e andamento') },
-  },
   {
     id: 'teammates', label: t('Teammates'), group: 'main', draw: mates, filtered: true,
     hero: { image: 'rescue', title: t('Teammates'), text: t('Chi gioca meglio e con chi giochi meglio anche tu') },
   },
   {
-    id: 'specialita', label: t('Specialità'), draw: specialties, filtered: true, player: true,
-    hero: { image: 'sniper', title: t('Specialità'), text: t('Le statistiche che il gioco mette in evidenza a fine partita, nelle battle royale') },
+    // In italiano resta in inglese, come Teammates (chiesto dall'utente)
+    id: 'personal', label: t('Personal Stats'), group: 'main', draw: overview, filtered: true, player: true, others: true,
+    hero: { image: 'cover', title: t('Personal Stats'), text: t('Risultati, partite migliori e andamento') },
   },
   {
-    id: 'partite', label: t('Partite'), draw: matchList, filtered: true, others: true,
-    hero: { image: 'assault', title: t('Partite'), text: t('Le partite importate e quelle registrate senza screenshot') },
+    id: 'specialita', label: t('Specialità'), draw: specialties, filtered: true, player: true,
+    hero: { image: 'sniper', title: t('Specialità'), text: t('Le statistiche che il gioco mette in evidenza a fine partita, nelle battle royale') },
   },
   {
     // Ha la sua scelta della modalità: Quad, Duo e Trio non c'entrano
@@ -48,13 +46,12 @@ const VIEWS = [
     hero: { image: 'advance', title: t('Multiplayer'), text: t('Breakthrough, Conquest, King of the Hill e le altre modalità') },
   },
   {
-    // Le ranked restano fuori dalle Quad: hanno il loro rank e i loro RP
-    id: 'ranked', label: 'Ranked', draw: ranked, filtered: true, ranked: true,
-    hero: { image: 'squad', title: 'Ranked', text: t('Rank, RP e teammates nelle battle royale ranked') },
-  },
-  {
     id: 'controlli', label: t('Controlli'), group: 'tools', draw: checks, local: true,
     hero: { image: 'trench', title: t('Controlli'), text: t('Dati da verificare e nickname') },
+  },
+  {
+    id: 'partite', label: t('Partite'), group: 'tools', draw: matchList, filtered: true, others: true,
+    hero: { image: 'assault', title: t('Partite'), text: t('Le partite importate e quelle registrate senza screenshot') },
   },
   {
     id: 'ufficiali', label: t('Dati ufficiali'), group: 'tools', draw: officialView, local: true,
@@ -68,19 +65,26 @@ const VIEWS = [
 
 let state = null;
 const OTHER_MODES_KEY = 'other-modes';      // la spunta resta salvata nel browser
-const filters = { mode: 'Quad', days: 0, player: '', otherModes: localStorage.getItem(OTHER_MODES_KEY) === 'true' };
+const RANKED_KEY = 'ranked-choice';        // anche Quad, ranked o tutte e due
+const filters = {
+  mode: 'Quad', ranked: RANKED_CHOICES.find((choice) => choice === localStorage.getItem(RANKED_KEY)) ?? 'quad',
+  days: 0, player: '', otherModes: localStorage.getItem(OTHER_MODES_KEY) === 'true',
+};
+const RANKED_LABELS = { quad: t('Solo Quad'), ranked: t('Solo Ranked'), both: 'Quad + Ranked' };
 
 const find = (id) => document.getElementById(id);
 const currentView = () => VIEWS.find(({ id }) => id === location.hash.slice(1)) ?? VIEWS[0];
 
-async function refresh() {
+// redraw: false per cambiare solo la riga di stato
+async function refresh({ redraw = true } = {}) {
   try {
     state = await loadState();
   } catch (problem) {
     find('status').replaceChildren(`⚠ ${translated(problem.message)}`);
     return;
   }
-  draw();
+  if (redraw) draw();
+  else drawStatus();
   if (state.job?.running) pollJob();
   // Gli avvisi sullo schermo del gioco li scrive il programma: gli serve la lingua scelta qui
   if (!readOnly && state.config.language !== language) send('language', { language }).catch(() => {});
@@ -112,13 +116,16 @@ async function pollJob() {
 const isBusy = () => Boolean(document.querySelector('dialog[open]')
   || document.activeElement?.matches('#view input') || currentView().id === 'impostazioni');
 
-// Mentre si gioca il programma registra le partite: tornando sulla pagina si vedono quelle nuove
+// Mentre si gioca il programma registra le partite e, con il tasto rapido, importa gli screenshot: tornando sulla
+// pagina si vedono quelle nuove
+const played = ({ matches, others }) => JSON.stringify([matches, others]);
 async function showNewMatches() {
   if (readOnly || document.hidden || !state || polling || isBusy()) return;
   const latest = await loadState().catch(() => null);
-  if (!latest || isBusy() || JSON.stringify(latest.others) === JSON.stringify(state.others)) return;
+  if (!latest || isBusy() || played(latest) === played(state)) return;
   state = latest;
   draw();
+  if (state.job.running) pollJob();
 }
 
 function draw() {
@@ -132,16 +139,15 @@ function draw() {
     filters.player = state.config.nickname;
   }
   const player = view.player ? filters.player : state.config.nickname;
-  // Con "Conta anche le altre modalità" servono anche gli screenshot multiplayer: hanno preso il posto delle partite registrate
-  const multiplayerToo = view.others && filters.otherModes && player === state.config.nickname;
-  const matches = [...filterMatches(allMatches, filters),
-    ...(multiplayerToo ? filterMatches(allMatches.filter(isMultiplayer), { days: filters.days }) : [])];
+  // "Conta anche le altre modalità" vale solo per l'utente e nelle sezioni che hanno la spunta
+  const otherModes = view.others && filters.otherModes && player === state.config.nickname;
+  const matches = filterMatches(allMatches, { ...filters, otherModes });
   find('hero').replaceChildren(...hero(view.hero));
   find('filters').replaceChildren(...(view.filtered ? filterControls(view, allMatches) : []));
   // filterBar: una sezione può aggiungere le sue scelte accanto ai filtri (il Multiplayer, la modalità)
   const context = { ...state, savedMatches: state.matches, allMatches, matches, filters, refresh, filterBar: find('filters') };
   const hasOthers = view.others && player === state.config.nickname && filterOthers(state.others, filters).length;
-  const isEmpty = view.filtered && !view.multiplayer && !view.ranked && !hasOthers
+  const isEmpty = view.filtered && !view.multiplayer && !hasOthers
     && !(view.id === 'partite' ? matches.length : playerNames(matches).some(({ name }) => name === player));
   find('view').replaceChildren(
     notices(),
@@ -153,11 +159,16 @@ function emptyText(player) {
     return readOnly ? t('Il foglio non contiene ancora partite.')
       : t('Nessuna partita importata. Scegli la cartella degli screenshot nelle impostazioni.');
   }
-  return t('Nessuna partita {mode} di {player} in questo periodo.', { mode: filters.mode, player });
+  const text = t('Nessuna partita {mode} di {player} in questo periodo.', { mode: modeLabel(filters), player });
+  // Una ranked letta come Quad si corregge a mano
+  return chosenModes(filters).includes(RANKED)
+    ? `${text} ${t('Le ranked si riconoscono dal titolo della schermata di fine partita; se una è finita fra le Quad, scrivi Ranked come modalità nella finestra di correzione.')}`
+    : text;
 }
 
 function notices() {
   return el('div', { class: 'messages' },
+    readOnly ? null : setupNotice(state.config, currentView().id === 'impostazioni'),
     state.script_outdated ? scriptNotice(state.config) : null,
     (state.job?.errors ?? []).map((text) => el('p', { class: 'message', role: 'alert' }, `⚠ ${translated(text)}`)));
 }
@@ -168,9 +179,9 @@ function drawTabs(current) {
     class: view.group === 'main' ? 'main' : null, 'aria-current': view === current ? 'page' : null,
     onclick: () => { location.hash = view.id; },
   }, view.label, view.id === 'controlli' && problems ? el('span', { class: 'badge' }, ` ${problems}`) : null);
-  const tools = VIEWS.filter(({ group }) => group === 'tools');
-  find('tabs').replaceChildren(...VIEWS.filter((view) => !tools.includes(view)).map(tab),
-    tools.length ? el('div', { class: 'tools' }, tools.map(tab)) : '');
+  // Il pulsante Aggiorna sta fra le statistiche di gioco e le sezioni di servizio
+  find('game-tabs').replaceChildren(...VIEWS.filter(({ group }) => group !== 'tools').map(tab));
+  find('tool-tabs').replaceChildren(...VIEWS.filter(({ group }) => group === 'tools').map(tab));
 }
 
 function drawStatus() {
@@ -179,30 +190,36 @@ function drawStatus() {
     return;
   }
   find('status').replaceChildren(
-    el('span', {}, translated(state.job.text)),
     el('button', {
       class: 'primary', disabled: state.job.running,
       // Se il programma è chiuso, è refresh() a mostrare l'errore
-      onclick: async () => { await send('refresh').catch(() => {}); refresh(); },
-    }, state.job.running ? t('Aggiornamento…') : t('Aggiorna')));
+      onclick: async () => { await send('refresh').catch(() => {}); refresh({ redraw: !isBusy() }); },
+    }, state.job.running ? t('Aggiornamento…') : t('Aggiorna')),
+    el('span', {}, translated(state.job.text)));
 }
 
 function filterControls(view, allMatches) {
   const change = (name, value) => { filters[name] = value; draw(); };
   // Si sceglie solo fra chi ha abbastanza partite in questa modalità: con meno i numeri non dicono nulla
-  const names = playerNames(allMatches.filter(({ mode }) => mode === filters.mode))
+  const names = playerNames(filterMatches(allMatches, { ...filters, days: 0, otherModes: false }))
     .filter(({ name, matches }) => matches >= FREQUENT_MATCHES || name === state.config.nickname);
   if (!names.some(({ name }) => name === filters.player)) names.unshift({ name: filters.player, matches: 0 });
   const select = (label, name, options) => el('label', {}, label, el('select', {
     onchange: (event) => change(name, name === 'days' ? Number(event.target.value) : event.target.value),
   }, options.map(([value, text]) => el('option', { value: String(value), selected: value === filters[name] }, text))));
 
-  if (view.multiplayer || view.ranked) return [select(t('Periodo'), 'days', PERIODS)];
+  if (view.multiplayer) return [select(t('Periodo'), 'days', PERIODS)];
   return [
     select(t('Periodo'), 'days', PERIODS),
     el('div', { class: 'segmented', role: 'group', 'aria-label': t('Modalità') }, SCREENSHOT_MODES.map((mode) => el('button', {
       'aria-pressed': String(mode === filters.mode), onclick: () => change('mode', mode),
     }, mode))),
+    // Le ranked sono Quad: si possono guardare da sole o insieme alle altre
+    ...(hasRankedChoice(filters) ? [el('div', { class: 'segmented', role: 'group', 'aria-label': 'Ranked' },
+      RANKED_CHOICES.map((choice) => el('button', {
+        'aria-pressed': String(choice === filters.ranked),
+        onclick: () => { localStorage.setItem(RANKED_KEY, choice); change('ranked', choice); },
+      }, RANKED_LABELS[choice])))] : []),
     ...(view.player ? [select(t('Giocatore'), 'player', names.map(({ name, matches }) => [name, `${name} (${matches})`]))] : []),
     // Dei compagni si conoscono solo le partite con lo screenshot
     ...(view.others && (!view.player || filters.player === state.config.nickname) ? [otherModesControl((checked) => {

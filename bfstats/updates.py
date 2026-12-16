@@ -15,6 +15,7 @@ import tempfile
 import time
 import urllib.request
 import zipfile
+from http.client import HTTPException
 from pathlib import Path
 
 from .config import DATA_DIR, PROJECT_DIR, USER_AGENT
@@ -53,8 +54,8 @@ def install_latest():
         # Per ultimo: se qualcosa si interrompe prima, al prossimo avvio si riprova
         INSTALLED_PATH.write_text(json.dumps(latest, ensure_ascii=False), encoding="utf-8")
         return True
-    except (OSError, ValueError, LookupError, zipfile.BadZipFile, subprocess.SubprocessError) as error:
-        _problem = str(error)       # senza rete si usa la versione che c'è
+    except (OSError, HTTPException, ValueError, LookupError, zipfile.BadZipFile, subprocess.SubprocessError) as error:
+        _problem = str(error)       # senza rete, o se cade a metà, si usa la versione che c'è
         return False
 
 

@@ -28,6 +28,7 @@ _user32.CreateWindowExW.restype = wintypes.HWND
 _user32.CreateWindowExW.argtypes = [wintypes.DWORD, wintypes.LPCWSTR, wintypes.LPCWSTR, wintypes.DWORD, ctypes.c_int,
                                     ctypes.c_int, ctypes.c_int, ctypes.c_int, wintypes.HWND, wintypes.HMENU,
                                     wintypes.HINSTANCE, wintypes.LPVOID]
+_user32.SetWindowLongPtrW.argtypes = [wintypes.HWND, ctypes.c_int, ctypes.c_void_p]
 _user32.BeginPaint.restype = wintypes.HDC
 _gdi32.SetDIBitsToDevice.argtypes = [wintypes.HDC] + [ctypes.c_int] * 4 + [ctypes.c_int] * 2 + [wintypes.UINT] * 2 \
     + [ctypes.c_void_p, ctypes.c_void_p, wintypes.UINT]
@@ -121,7 +122,6 @@ class Toasts:
         window = _user32.CreateWindowExW(_EX_STYLE, _CLASS_NAME, None, _POPUP, x, y, image.width, image.height,
                                          None, None, instance, None)
         # La procedura si collega dopo: la classe ne ha una sola, ogni avviso disegna il suo
-        _user32.SetWindowLongPtrW.argtypes = [wintypes.HWND, ctypes.c_int, ctypes.c_void_p]
         _user32.SetWindowLongPtrW(window, -4, ctypes.cast(callback, ctypes.c_void_p))
         _user32.SetLayeredWindowAttributes(window, 0xFF00FF, 240, 0x1 | 0x2)        # colore trasparente e opacità
         with self._lock:

@@ -2,8 +2,7 @@
 
 Lo screenshot va nella cartella degli screenshot, con la sottocartella e il nome scelti nelle impostazioni, e si legge
 subito: mentre si gioca la pagina non si vede, quindi il risultato si sente e compare per qualche secondo in alto sullo
-schermo (toast.py). Se i numeri stanno ancora salendo
-(mancano i totali di squadra) si riprova da solo.
+schermo (toast.py). Se i numeri stanno ancora salendo (mancano i totali di squadra) si riprova da solo.
 """
 import re
 import threading
@@ -13,10 +12,10 @@ from datetime import datetime
 from pathlib import Path
 
 from . import checks, screen
-from .toast import Toasts
 from .hotkey import Hotkey, HotkeyError
 from .importer import IMAGE_TYPES
 from .reading.reader import NotAMatchScreenshot, read_match
+from .toast import Toasts
 
 ATTEMPTS = 3
 RETRY_SECONDS = 1.5

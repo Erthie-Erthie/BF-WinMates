@@ -43,7 +43,7 @@ export function withAliases(matches, aliases = {}) {
 // Nel multiplayer non c'è un piazzamento, solo il risultato
 export const VICTORY = 'Vittoria';
 export const isWin = (match) => match.placement === 1 || match.outcome === VICTORY;
-export const isTop3 = (match) => match.placement >= 1 && match.placement <= 3;
+const isTop3 = (match) => match.placement >= 1 && match.placement <= 3;
 
 // Le modalità multiplayer: come MULTIPLAYER_MODES in bfstats/columns.py
 export const MULTIPLAYER_MODES = [
@@ -64,14 +64,25 @@ function daysBefore(today, days) {
 export const SQUAD_SIZE = { Quad: 4, Duo: 2, Trio: 3 };
 export const SCREENSHOT_MODES = Object.keys(SQUAD_SIZE);
 
-// Le ranked: battle royale Quad, con la loro scheda (come RANKED in bfstats/columns.py)
+// Le ranked: battle royale Quad con il loro rank e i loro RP (come RANKED in bfstats/columns.py)
 export const RANKED = 'Ranked';
 export const isRanked = ({ mode }) => mode === RANKED;
+
+// Con la Quad si sceglie anche se contare le ranked: 'quad' (solo Quad), 'ranked' (solo ranked) o 'both'
+export const RANKED_CHOICES = ['quad', 'ranked', 'both'];
+const RANKED_BASE = 'Quad';
+export const hasRankedChoice = ({ mode }) => mode === RANKED_BASE;
+// Le modalità da contare per mode e ranked dei filtri
+export function chosenModes({ mode, ranked }) {
+  if (!hasRankedChoice({ mode }) || !ranked || ranked === 'quad') return [mode];
+  return ranked === 'ranked' ? [RANKED] : [RANKED_BASE, RANKED];
+}
+export const modeLabel = (filters) => chosenModes(filters).join(' + ');
 
 // Le stagioni ranked di docs/ranked-seasons.json, in ordine di inizio. Una stagione finisce quando inizia la
 // successiva (end escluso). Le divisioni vanno dalla più bassa: [{ name: 'Gold II', threshold, shields, cost }]
 const ROMAN = ['I', 'II', 'III', 'IV', 'V'];
-export const RANKED_SEASONS = SEASON_FILE.seasons.map((season, i, all) => ({
+const RANKED_SEASONS = SEASON_FILE.seasons.map((season, i, all) => ({
   name: season.name,
   start: season.start,
   end: all[i + 1]?.start ?? null,
@@ -85,13 +96,13 @@ export const RANKED_SEASONS = SEASON_FILE.seasons.map((season, i, all) => ({
 // La stagione di un giorno (AAAA-MM-GG); null prima della prima
 export const seasonOf = (date) => (date ? RANKED_SEASONS.findLast(({ start }) => date >= start) ?? null : null);
 const divisionIndex = (season, points) => Math.max(0, season.divisions.findLastIndex(({ threshold }) => points >= threshold));
-export const divisionOf = (season, points) => season.divisions[divisionIndex(season, points)];
+const divisionOf = (season, points) => season.divisions[divisionIndex(season, points)];
 // La divisione successiva: null nell'ultima
 export const nextDivision = (season, division) => season.divisions[season.divisions.indexOf(division) + 1] ?? null;
 
 // Gli RP che una partita dà prima del costo d'ingresso, che dipende dal rank: posizione, poi kill e assist, al
 // valore pieno fino a fullValueUpTo e ridotto dopo. null se manca un dato o la stagione non è nel file.
-export function matchRankedPoints(match, kills, assists) {
+function matchRankedPoints(match, kills, assists) {
   const season = seasonOf(match.date);
   const row = season?.placements.find(({ place }) => place === match.placement);
   if (!row || !isNumber(kills) || !isNumber(assists)) return null;
@@ -157,16 +168,20 @@ function startingPoints(season, events) {
   return points;
 }
 
-// Senza "mode" restano tutte le modalità
-export function filterMatches(matches, { mode, days }, today = new Date()) {
+// Senza "mode" restano tutte le modalità; con la Quad "ranked" dice se contare anche, o solo, le ranked; otherModes
+// aggiunge il multiplayer, i cui screenshot hanno preso il posto delle partite registrate
+export function filterMatches(matches, { mode, ranked, days, otherModes }, today = new Date()) {
   const from = days ? daysBefore(today, days - 1) : '';
-  return matches.filter((match) => (!mode || match.mode === mode) && (match.date ?? '') >= from);
+  const modes = mode ? chosenModes({ mode, ranked }) : null;
+  return matches.filter((match) => (!modes || modes.includes(match.mode) || (otherModes && isMultiplayer(match)))
+    && (match.date ?? '') >= from);
 }
 
 // Le partite senza screenshot da contare: quelle della modalità scelta e, se richieste, le altre.
-// Quad, Duo e Trio non si mescolano mai fra loro.
-export function filterOthers(records = [], { mode, days, otherModes }) {
-  return filterMatches(records, { days }).filter((record) => record.mode === mode
+// Quad, Duo e Trio non si mescolano mai fra loro; le ranked non hanno totali ufficiali a parte.
+export function filterOthers(records = [], { mode, ranked, days, otherModes }) {
+  const modes = chosenModes({ mode, ranked });
+  return filterMatches(records, { days }).filter((record) => modes.includes(record.mode)
     || (otherModes && !SCREENSHOT_MODES.includes(record.mode)));
 }
 

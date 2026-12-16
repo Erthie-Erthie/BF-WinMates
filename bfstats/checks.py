@@ -1,7 +1,7 @@
 """Controlli sulla completezza e la coerenza delle partite lette."""
 from .columns import (
-    BATTLE_ROYALE_FIELDS, BY_KEY, CONFIRMED, MULTIPLAYER_FIELDS, PLAYER_FIELDS, RANKED, SQUAD_SIZE, is_multiplayer,
-    player_key, slots_used)
+    BATTLE_ROYALE_FIELDS, BY_KEY, CONFIRMED, MULTIPLAYER_FIELDS, PLAYER_FIELDS, PLAYER_NUMBERS, RANKED, SQUAD_SIZE,
+    is_multiplayer, player_key, slots_used)
 
 
 def find_issues(matches, my_name=""):
@@ -32,7 +32,6 @@ def _is_missing(match, key):
     return match.get(key) in (None, "")
 
 
-NUMBERS = ("score", "kills", "deaths", "assists")
 WEAPONS_VIEW = ('Screenshot fatto con le armi al posto dei numeri: mancano punteggio, kill, morti, assist e specialità. '
                 'I tuoi arrivano dai totali ufficiali, se il programma era aperto mentre giocavi. La prossima volta premi '
                 'F ("View stats") prima dello screenshot; se ti va bene così, conferma la partita.')
@@ -43,7 +42,7 @@ def weapons_view_slots(match):
     le armi: una scheda vuota ha comunque i suoi numeri (100, 0, 2, 0)."""
     slots = [slot for slot in range(1, slots_used(match) + 1)
              if not all(_is_missing(match, player_key(slot, field)) for field in ("name", "level"))
-             and all(_is_missing(match, player_key(slot, field)) for field in NUMBERS)]
+             and all(_is_missing(match, player_key(slot, field)) for field in PLAYER_NUMBERS)]
     return slots if len(slots) >= 2 else []
 
 

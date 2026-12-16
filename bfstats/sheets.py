@@ -11,17 +11,12 @@ from .sheet_client import MATCHES
 def synchronize(client, storage, nickname, restore=False):
     """Allinea tutte le tabelle del foglio. Restituisce quante partite ha ripristinato."""
     remote = client.read([MATCHES, NICKNAMES, ALIASES, RANKED_POINTS, OTHER_MATCHES, OFFICIAL])
-    if NICKNAMES.name in remote:
-        sync_nicknames(client, storage, remote[NICKNAMES.name])
-    if ALIASES.name in remote:
-        sync_aliases(client, storage, remote[ALIASES.name])
-    if RANKED_POINTS.name in remote:
-        sync_ranked_points(client, storage, remote[RANKED_POINTS.name])
+    sync_nicknames(client, storage, remote[NICKNAMES.name])
+    sync_aliases(client, storage, remote[ALIASES.name])
+    sync_ranked_points(client, storage, remote[RANKED_POINTS.name])
     restored = _sync_matches(client, storage, nickname, remote[MATCHES.name], restore)
-    if OTHER_MATCHES.name in remote:
-        sync_other_matches(client, storage, nickname, remote[OTHER_MATCHES.name])
-    if OFFICIAL.name in remote:
-        sync_official(client, storage, remote[OFFICIAL.name])
+    sync_other_matches(client, storage, nickname, remote[OTHER_MATCHES.name])
+    sync_official(client, storage, remote[OFFICIAL.name])
     return restored
 
 

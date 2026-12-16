@@ -1,89 +1,46 @@
-// Ranked: le battle royale ranked della stagione in corso. Il rank e gli RP dell'utente, i teammates con cui ne
-// guadagna di più, l'andamento e le partite. Gli RP si calcolano da posizione, kill e assist (stats.js) e si
-// rimettono a posto con i valori letti nel gioco.
-import { chartGrid, columnChart, lineChart } from '../charts.js';
-import { readOnly, send } from '../data.js';
+// Le ranked della stagione in corso: il rank e gli RP dell'utente. Non hanno una scheda: rank e andamento degli RP
+// sono in Personal Stats, gli RP di ogni partita in Partite, i valori letti nel gioco in Controlli.
+// Gli RP si calcolano da posizione, kill e assist (stats.js) e si rimettono a posto con i valori letti nel gioco.
+import { columnChart, lineChart } from '../charts.js';
+import { send } from '../data.js';
 import { card, el, table } from '../dom.js';
 import * as format from '../format.js';
 import { t, translated } from '../i18n.js';
-import {
-  average, filterMatches, frequentTeammates, gamesOf, isRanked, nextDivision, RANKED, rankedProgress, rankTeammates,
-  seasonOf, summarize,
-} from '../stats.js';
-import { comparison, tile } from '../tiles.js';
-import { matchList } from './matches.js';
-import { placementChart } from './overview.js';
+import { average, gamesOf, isRanked, nextDivision, rankedProgress, seasonOf } from '../stats.js';
+import { tile } from '../tiles.js';
 
 const LAST_DAYS = 30;
 const byTime = (a, b) => `${a.date}${a.time}`.localeCompare(`${b.date}${b.time}`);
 
-export function ranked(context) {
-  const { allMatches, filters, config, refresh, ranked_points: allReadings = [] } = context;
-  const me = config.nickname;
+// Gli RP dell'utente nella stagione in corso; null se non c'è una stagione.
+// points: gli RP di ogni partita per id, ricevuti se i conti partono da un valore letto, altrimenti senza costo d'ingresso.
+// known: ci sono valori letti nel gioco, quindi si conoscono rank e RP totali.
+export function rankedSeason(allMatches, me, allReadings = []) {
   const season = seasonOf(new Date().toLocaleDateString('sv'));
-  if (!season) return el('p', { class: 'empty' }, t('Nessuna stagione ranked in corso.'));
+  if (!season) return null;
   const inSeason = (date) => Boolean(date) && date >= season.start && (!season.end || date < season.end);
-  const seasonMatches = allMatches.filter((match) => isRanked(match) && inSeason(match.date)).sort(byTime);
+  const games = gamesOf(me, allMatches.filter((match) => isRanked(match) && inSeason(match.date)).sort(byTime));
   const readings = allReadings.filter(({ at }) => inSeason(at.slice(0, 10)));
-  const readingsPanel = readOnly ? null : readingsCard(readings, refresh);
-  const intro = el('p', { class: 'note' }, t('{season}, dal {date}', { season: season.name, date: format.date(season.start) }));
-  if (!seasonMatches.length && !readings.length) {
-    return el('div', { class: 'stack' }, intro,
-      el('p', { class: 'empty' }, t('Nessuna partita ranked in questa stagione. Le ranked si riconoscono dal titolo della schermata di fine partita; se una è finita fra le Quad, scrivi Ranked come modalità nella finestra di correzione.')),
-      readingsPanel);
-  }
-
-  const progress = rankedProgress(season, gamesOf(me, seasonMatches), readings);
+  const progress = rankedProgress(season, games, readings);
   const known = progress.length > 0;
   const steps = new Map(progress.filter(({ match }) => match).map((step) => [step.match.id, step]));
-  // Gli RP di ogni partita dell'utente: ricevuti se i conti partono da un valore letto, altrimenti senza costo d'ingresso
-  const points = new Map(gamesOf(me, seasonMatches).map(({ match, player }) => [
+  const points = new Map(games.map(({ match, player }) => [
     match.id, known ? steps.get(match.id)?.gained ?? null : player.rankedPoints]));
-  const matches = filterMatches(seasonMatches, { days: filters.days });
-  const games = gamesOf(me, matches);
-  const summary = summarize(games);
-
-  return el('div', { class: 'stack' },
-    intro,
-    known ? null : readingsPanel,
-    results(season, summary, matches.map(({ id }) => points.get(id)).filter(Number.isFinite), progress.at(-1)),
-    teammatesCard(me, matches, allMatches, summary),
-    chartGrid('ranked', [
-      ...(known ? [pointsChart(season, progress)] : []),
-      dailyPoints(matches, points, known),
-      placementChart(games),
-    ]),
-    matchList({
-      ...context, matches, others: [],
-      filters: { ...filters, mode: RANKED, otherModes: false, rankedPoints: points },
-    }),
-    known ? readingsPanel : null);
+  return { season, readings, progress, known, points };
 }
 
-// latest: l'ultimo passo di rankedProgress; manca se non ci sono valori letti nel gioco
-function results(season, summary, gained, latest) {
+// Riquadri di rank e RP nel periodo, da mettere accanto agli altri. matches: le partite del periodo
+export function rankedTiles({ season, progress, known, points }, matches) {
+  const gained = matches.map(({ id }) => points.get(id)).filter(Number.isFinite);
   const total = gained.reduce((all, value) => all + value, 0);
-  return el('div', { class: 'tiles' },
-    latest ? rankTile(season, latest) : null,
+  return [
+    known ? rankTile(season, progress.at(-1)) : null,
     tile({
-      icon: 'score', label: latest ? t('RP nel periodo') : t('RP nel periodo, senza costo d’ingresso'),
+      icon: 'score', label: known ? t('RP nel periodo') : t('RP nel periodo, senza costo d’ingresso'),
       value: format.signed(total),
       detail: gained.length ? t('{n} a partita', { n: format.signed(total / gained.length) }) : null,
     }),
-    tile({
-      icon: 'trophy', label: t('Vittorie'), value: format.percent(summary.winRate), rate: summary.winRate,
-      detail: t('{wins} su {matches} partite', { wins: summary.wins, matches: summary.matches }),
-    }),
-    tile({
-      icon: 'podium', label: 'Top 3', value: format.percent(summary.top3Rate), rate: summary.top3Rate,
-      detail: t('{top3} su {ranked}', { top3: summary.top3, ranked: summary.ranked }),
-    }),
-    tile({ icon: 'position', label: t('Posizione media'), value: format.decimal(summary.placement) }),
-    // Kill e assist insieme: valgono gli stessi RP
-    tile({
-      icon: 'kills', label: t('Kill a partita'), value: format.decimal(summary.kills),
-      detail: t('{n} assist a partita', { n: format.decimal(summary.assists) }),
-    }));
+  ];
 }
 
 // Il rank attuale, con quanto manca alla divisione successiva
@@ -100,30 +57,9 @@ function rankTile(season, { total, division }) {
   });
 }
 
-// Con chi l'utente guadagna più RP. Si confrontano gli RP prima del costo d'ingresso: quello dei teammates dipende
-// dal loro rank, che non si conosce.
-function teammatesCard(me, matches, allMatches, summary) {
-  const mates = frequentTeammates(me, matches, allMatches);
-  if (!mates.length) return null;
-  const rows = rankTeammates(mates, summary, 'rankedPoints');
-  const mean = summary.rankedPoints;
-  return card(t('Teammates in ranked'),
-    t('I teammates abituali nelle partite ranked giocate insieme. RP di posizione, kill e assist di ogni partita, prima del costo d’ingresso, che dipende dal rank di ognuno. In alto chi ne guadagna di più e con cui ne guadagni di più anche tu; chi ha poche partite viene avvicinato alla media.'),
-    el('div', { class: 'ranking' }, table([
-      {
-        label: t('Teammate'), text: true, get: (row) => row.name,
-        show: (name, { matches: count }) => [name, count
-          ? el('small', {}, count === 1 ? t('{n} partita', { n: count }) : t('{n} partite', { n: count })) : null],
-      },
-      { label: t('Vittorie insieme'), get: (row) => row.winRate, show: format.percent },
-      { label: t('RP suoi a partita'), get: (row) => row.theirs, show: format.whole },
-      {
-        label: t('RP tuoi insieme'), get: (row) => row.mine,
-        show: (value, row) => [format.whole(value), row.matches
-          ? comparison(value, mean, { show: format.whole }) : el('small', {}, t('la tua media con chiunque'))],
-      },
-    ], rows, { id: 'teammates-ranked', pinned: { name: me, mine: mean } })),
-    el('p', { class: 'note' }, t('▲ e ▼ dicono quanto fai in più o in meno rispetto alla tua media con chiunque.')));
+// I grafici degli RP: andamento nella stagione (solo con valori letti) e media giornaliera nel periodo
+export function rankedCharts({ season, progress, known, points }, matches) {
+  return [...(known ? [pointsChart(season, progress)] : []), dailyPoints(matches, points, known)];
 }
 
 const stepDate = ({ match, reading }) => (match ? match.date : reading.at.slice(0, 10));
@@ -161,14 +97,15 @@ function pointsChart(season, progress) {
 // Gli RP medi a partita di ogni giorno, con il numero di partite nella barra
 function dailyPoints(matches, points, known) {
   const counted = matches.filter(({ id }) => Number.isFinite(points.get(id)));
-  const days = [...Map.groupBy(counted, ({ date }) => date)].slice(-LAST_DAYS).map(([date, played]) => {
-    const value = average(played.map(({ id }) => points.get(id)));
-    return {
-      label: format.shortDate(date), tableLabel: format.date(date), value, count: played.length,
-      title: t('{gain} RP a partita', { gain: format.signed(value) }),
-      lines: [format.date(date), played.length === 1 ? t('{n} partita', { n: 1 }) : t('{n} partite', { n: played.length })],
-    };
-  });
+  const days = [...Map.groupBy(counted, ({ date }) => date)].sort(([a], [b]) => a.localeCompare(b)).slice(-LAST_DAYS)
+    .map(([date, played]) => {
+      const value = average(played.map(({ id }) => points.get(id)));
+      return {
+        label: format.shortDate(date), tableLabel: format.date(date), value, count: played.length,
+        title: t('{gain} RP a partita', { gain: format.signed(value) }),
+        lines: [format.date(date), played.length === 1 ? t('{n} partita', { n: 1 }) : t('{n} partite', { n: played.length })],
+      };
+    });
   return {
     key: 'rp-giorno', title: t('RP a partita: media giornaliera'),
     note: known
@@ -182,7 +119,7 @@ function dailyPoints(matches, points, known) {
 }
 
 // Gli RP letti nel gioco, con il momento: da lì ripartono i conti. Si aggiungono e si tolgono qui.
-function readingsCard(readings, refresh) {
+export function readingsCard({ season, readings }, refresh) {
   const now = new Date();
   const points = el('input', { inputmode: 'numeric', placeholder: 'RP', 'aria-label': 'RP', required: true });
   const date = el('input', { type: 'date', value: now.toLocaleDateString('sv'), 'aria-label': t('Data'), required: true });
@@ -198,6 +135,7 @@ function readingsCard(readings, refresh) {
   };
   return card(t('I tuoi RP nel gioco'),
     t('Scrivi gli RP che vedi nel gioco e quando li hai letti. Servono a cominciare a stagione già iniziata e a rimettere a posto i conti dopo una partita senza screenshot o con RP diversi da quelli calcolati: da quel momento si riparte da questo valore, e le partite prima si ricavano andando all’indietro. Se il gioco ha dato a una partita RP diversi, puoi anche scriverli in quella partita, nel campo RP ricevuti.'),
+    el('p', { class: 'note' }, t('{season}, dal {date}', { season: season.name, date: format.date(season.start) })),
     el('form', { onsubmit: (event) => { event.preventDefault(); save(`${date.value}T${time.value}`, points.value); } },
       el('div', { class: 'field group' }, points, date, time, el('button', { class: 'primary' }, t('Salva')))),
     error,
