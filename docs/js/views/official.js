@@ -26,11 +26,7 @@ export function officialView({ allMatches, official, config }) {
         { label: t('Modalità'), text: true, get: (row) => row.mode },
         ...OFFICIAL_COLUMNS,
       ], seasons.flatMap((season) => SCREENSHOT_MODES.filter((mode) => totals[season][mode]?.matches)
-        .map((mode) => ({ season, mode, ...perGame(totals[season][mode]) }))), { id: 'storico' })),
-    config.persona_id ? el('p', {}, el('a', {
-      href: `https://tracker.gg/bf6/profile/${encodeURIComponent(config.persona_id)}/overview`,
-      target: '_blank', rel: 'noopener',
-    }, t('Apri il tuo profilo su tracker.gg'))) : null);
+        .map((mode) => ({ season, mode, ...perGame(totals[season][mode]) }))), { id: 'storico' })));
 }
 
 const OFFICIAL_COLUMNS = [

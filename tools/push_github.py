@@ -23,7 +23,7 @@ PUBLISHED = [
     "bfstats", "docs", "google", "tests", "tools",
 ]
 EXCLUDED_DIRS = {"__pycache__", "local"}
-PRIVATE_SETTINGS = ("sheet_id", "sheet_script_url", "sheet_token", "persona_id", "nucleus_id")
+PRIVATE_SETTINGS = ("sheet_id", "sheet_script_url", "sheet_token", "nucleus_id")
 
 
 def main():

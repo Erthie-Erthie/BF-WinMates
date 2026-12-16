@@ -79,9 +79,7 @@ export function settings({ config, version, capture, folder: usage, refresh }) {
         el('label', {}, t('Nome del tuo account EA (EA ID)'), el('div', { class: 'row' }, eaId,
           el('button', { type: 'button', onclick: findUser }, t('Trova il numero')))),
         el('label', {}, t('Numero utente EA'), userId),
-        eaMessage,
-        el('label', {}, t('Numero del profilo tracker.gg (solo per avere il link nella scheda Dati ufficiali)'),
-          input('persona_id', { inputmode: 'numeric' })))),
+        eaMessage)),
     card(t('Pagina per gli amici'), t('Sola lettura: mostra i dati del foglio Google anche quando questo PC è spento.'),
       friendsLink(config)),
     version ? card(t('Versione del programma'), null, ...versionInfo(version).map((text) => el('p', {}, text)),
@@ -155,8 +153,7 @@ function officialGuide() {
         { link: externalLink('https://myaccount.ea.com/', 'myaccount.ea.com') })),
       el('li', {}, t('Se giochi da Steam la procedura è la stessa: Battlefield 6 richiede comunque un account EA collegato. Scrivi il nome dell’account EA, non quello di Steam.')),
       el('li', {}, t('Il numero utente EA identifica il tuo account. Premi "Trova il numero" e viene compilato da solo.')),
-      el('li', {}, t('Se la ricerca non riesce, apri nel browser ea.com/games/battlefield/battlefield-6/player-stats/ seguito dal tuo EA ID, premi Ctrl+U, cerca "userId" con Ctrl+F e copia il numero che segue.')),
-      el('li', {}, t('Il numero di tracker.gg si trova nel link del tuo profilo: tracker.gg/bf6/profile/NUMERO/overview.'))));
+      el('li', {}, t('Se la ricerca non riesce, apri nel browser ea.com/games/battlefield/battlefield-6/player-stats/ seguito dal tuo EA ID, premi Ctrl+U, cerca "userId" con Ctrl+F e copia il numero che segue.'))));
 }
 
 // Il link si mostra solo se funziona davvero: pagina online e foglio leggibile da chiunque abbia il link
