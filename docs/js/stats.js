@@ -78,6 +78,10 @@ export function chosenModes({ mode, ranked }) {
   return ranked === 'ranked' ? [RANKED] : [RANKED_BASE, RANKED];
 }
 export const modeLabel = (filters) => chosenModes(filters).join(' + ');
+// "Conta anche le altre modalità" vale con le Quad, non con le sole ranked: sarebbero partite di altre modalità
+// contate come ranked
+export const onlyRanked = (filters) => hasRankedChoice(filters) && filters.ranked === 'ranked';
+const countsOtherModes = (filters) => Boolean(filters.otherModes) && !onlyRanked(filters);
 
 // Le stagioni ranked di docs/ranked-seasons.json, in ordine di inizio. Una stagione finisce quando inizia la
 // successiva (end escluso). Le divisioni vanno dalla più bassa: [{ name: 'Gold II', threshold, shields, cost }]
@@ -170,18 +174,21 @@ function startingPoints(season, events) {
 
 // Senza "mode" restano tutte le modalità; con la Quad "ranked" dice se contare anche, o solo, le ranked; otherModes
 // aggiunge il multiplayer, i cui screenshot hanno preso il posto delle partite registrate
-export function filterMatches(matches, { mode, ranked, days, otherModes }, today = new Date()) {
+export function filterMatches(matches, filters, today = new Date()) {
+  const { mode, days } = filters;
   const from = days ? daysBefore(today, days - 1) : '';
-  const modes = mode ? chosenModes({ mode, ranked }) : null;
+  const modes = mode ? chosenModes(filters) : null;
+  const otherModes = countsOtherModes(filters);
   return matches.filter((match) => (!modes || modes.includes(match.mode) || (otherModes && isMultiplayer(match)))
     && (match.date ?? '') >= from);
 }
 
 // Le partite senza screenshot da contare: quelle della modalità scelta e, se richieste, le altre.
 // Quad, Duo e Trio non si mescolano mai fra loro; le ranked non hanno totali ufficiali a parte.
-export function filterOthers(records = [], { mode, ranked, days, otherModes }) {
-  const modes = chosenModes({ mode, ranked });
-  return filterMatches(records, { days }).filter((record) => modes.includes(record.mode)
+export function filterOthers(records = [], filters) {
+  const modes = chosenModes(filters);
+  const otherModes = countsOtherModes(filters);
+  return filterMatches(records, { days: filters.days }).filter((record) => modes.includes(record.mode)
     || (otherModes && !SCREENSHOT_MODES.includes(record.mode)));
 }
 

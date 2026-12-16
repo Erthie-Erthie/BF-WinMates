@@ -3,7 +3,7 @@ import { readOnly, screenshotUrl, send } from '../data.js';
 import { card, el, table } from '../dom.js';
 import * as format from '../format.js';
 import { t, translated } from '../i18n.js';
-import { chosenModes, filterOthers, isRanked, isWin, players, RANKED, SQUAD_SIZE } from '../stats.js';
+import { chosenModes, filterOthers, isRanked, isWin, onlyRanked, players, RANKED, SQUAD_SIZE } from '../stats.js';
 import { matchBadge, playedOn } from './overview.js';
 import { rankedSeason } from './ranked.js';
 
@@ -37,7 +37,7 @@ export function matchList({
   table([
     { label: t('Data'), text: true, get: dayOf, show: (_, match) => playedOn(match) },
     column('time', t('Ora'), format.hour, { text: true }),
-    ...(filters.showMode ?? (filters.otherModes || modes.length > 1)
+    ...(filters.showMode ?? ((filters.otherModes && !onlyRanked(filters)) || modes.length > 1)
       ? [column('mode', t('Modalità'), (value) => value, { text: true })] : []),
     multiplayer ? {
       label: t('Risultato'), get: (match) => (match.official ? match.official.wins / match.official.matches : Number(isWin(match))),

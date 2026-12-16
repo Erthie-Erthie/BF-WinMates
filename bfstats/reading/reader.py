@@ -259,7 +259,11 @@ def _read_name(screen, region):
     if len(lines) != 1:
         lines = next((read for white_above in WHITE_LEVELS[1:]
                       if len(read := screen.lines(region, white_above)) == 1), lines)
-    return " ".join(lines) or None
+    return " ".join(lines).translate(_DASHES) or None
+
+
+# L'OCR allunga il trattino dei nick ("Nome—X"): nei nomi dei giocatori c'è sempre quello normale
+_DASHES = str.maketrans({"—": "-", "–": "-"})
 
 
 def _known_highlight(text):

@@ -6,7 +6,7 @@ import { language, t, translated } from './i18n.js';
 import { languagePicker, themeButton } from './preferences.js';
 import {
   FREQUENT_MATCHES, RANKED_CHOICES, SCREENSHOT_MODES, chosenModes, filterMatches, filterOthers, hasRankedChoice,
-  modeLabel, playerNames, RANKED, withAliases,
+  modeLabel, onlyRanked, playerNames, RANKED, withAliases,
 } from './stats.js';
 import { checks } from './views/checks.js';
 import { matchList } from './views/matches.js';
@@ -221,8 +221,8 @@ function filterControls(view, allMatches) {
         onclick: () => { localStorage.setItem(RANKED_KEY, choice); change('ranked', choice); },
       }, RANKED_LABELS[choice])))] : []),
     ...(view.player ? [select(t('Giocatore'), 'player', names.map(({ name, matches }) => [name, `${name} (${matches})`]))] : []),
-    // Dei compagni si conoscono solo le partite con lo screenshot
-    ...(view.others && (!view.player || filters.player === state.config.nickname) ? [otherModesControl((checked) => {
+    // Dei compagni si conoscono solo le partite con lo screenshot; alle sole ranked non si aggiunge altro
+    ...(view.others && !onlyRanked(filters) && (!view.player || filters.player === state.config.nickname) ? [otherModesControl((checked) => {
       localStorage.setItem(OTHER_MODES_KEY, String(checked));
       change('otherModes', checked);
     })] : []),

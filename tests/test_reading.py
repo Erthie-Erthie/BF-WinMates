@@ -8,7 +8,7 @@ from PIL import Image
 from bfstats.columns import NAME_KEYS
 from bfstats.names import skeleton
 from bfstats.reading import layout
-from bfstats.reading.reader import NotAMatchScreenshot, _battle_royale, read_match
+from bfstats.reading.reader import NotAMatchScreenshot, _battle_royale, _read_name, read_match
 from tests.local_data import load_verified
 
 VERIFIED = load_verified()
@@ -133,3 +133,12 @@ class TitleTest(unittest.TestCase):
         self.assertEqual(_battle_royale("RANKED BATTLE ROYALE"), "Ranked")
         self.assertEqual(_battle_royale("BATTLE ROYALE CLASSIFICATA"), "Ranked")
         self.assertEqual(_battle_royale("UNRANKED QUAD"), "Quad")
+
+
+class NameTest(unittest.TestCase):
+    def test_long_dash_is_a_hyphen(self):
+        class Screen:
+            def lines(self, region, white_above=None):
+                return ["Nome—X"]
+
+        self.assertEqual(_read_name(Screen(), None), "Nome-X")
