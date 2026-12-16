@@ -144,7 +144,8 @@ dall'utente).
   (`group: 'main'` in `main.js`); Controlli, Dati ufficiali e Impostazioni sono di servizio, piccole e a destra
   (`group: 'tools'`). Lingua e tema sono solo simboli (bandiera con la V, ☾/☀), così tutto sta su una riga a 1280 px.
   **Icona** (16/12, da un'immagine dell'utente: mirino arancione, tre colonne
-  blu/arancione/bianca, stretta di mano, fondo scuro consumato):
+  blu/arancione/bianca, stretta di mano; le coordinate dell'SVG sono quelle della sua immagine, 445×445, perché le mani
+  disegnate a occhio non gli piacevano. L'icona sul desktop cambia solo rieseguendo `installa.bat`):
   il disegno è solo in `docs/icon.svg`, che è anche l'icona della scheda del browser. `tools/build_icon.py` lo trasforma
   in `docs/icon.png` con Edge senza finestra (Pillow non legge gli SVG) e `shortcut.py` ne fa `data/icon.ico` per il
   desktop. È il primo file binario pubblicato: `push_github` carica i binari come blob in base64. Nei riquadri confronto e andamento
