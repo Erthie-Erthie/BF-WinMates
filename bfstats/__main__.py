@@ -15,7 +15,7 @@ import traceback
 import urllib.request
 
 from . import updates
-from .config import PORT, PROJECT_DIR
+from .config import NAME, PORT, PROJECT_DIR
 
 RUNNING_TIMEOUT = 20    # secondi concessi al programma già attivo per aggiornarsi
 
@@ -63,7 +63,7 @@ def _update_running_program():
 
 def _show_error():
     """Senza terminale un errore all'avvio passerebbe inosservato."""
-    ctypes.windll.user32.MessageBoxW(None, traceback.format_exc(), "Battlefield Stats", 0x10)
+    ctypes.windll.user32.MessageBoxW(None, traceback.format_exc(), NAME, 0x10)
 
 
 if __name__ == "__main__":

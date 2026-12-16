@@ -36,7 +36,7 @@ _kernel32.GetModuleHandleW.restype = wintypes.HMODULE
 _EX_STYLE = 0x8 | 0x80 | 0x80000 | 0x20 | 0x8000000      # in primo piano, senza icona, trasparente, mai attiva
 _POPUP, _SHOW_NO_ACTIVATE = 0x80000000, 4
 _WM_DESTROY, _WM_PAINT, _WM_TIMER, _WM_CLOSE = 0x2, 0xF, 0x113, 0x10
-_CLASS_NAME = "BattlefieldStatsToast"
+_CLASS_NAME = "BFWinMatesToast"
 
 
 class _PaintStruct(ctypes.Structure):

@@ -1,9 +1,9 @@
 @echo off
-rem Disinstalla Battlefield Stats: chiude il programma, toglie l'icona e la cartella del programma.
+rem Disinstalla BF WinMates: chiude il programma, toglie l'icona e la cartella del programma.
 rem Chiede se tenere la cartella degli screenshot e Python. La parte in PowerShell e' in fondo,
 rem dopo :powershell. Prima si esce dalla cartella, altrimenti Windows non la lascia cancellare;
 rem alla fine "(goto)" chiude il .bat senza rileggerlo, perche' non esiste piu'.
-title Battlefield Stats - disinstallazione
+title BF WinMates - disinstallazione
 set "BF_SELF=%~f0"
 cd /d "%TEMP%"
 powershell -NoProfile -Command "$text = [IO.File]::ReadAllText($env:BF_SELF); Invoke-Expression ($text -split '(?m)^:powershell\r?$', 2)[1]" & (goto) 2>nul
@@ -138,10 +138,10 @@ $configPath = Join-Path $root 'data\config.json'
 if (Test-Path -LiteralPath $configPath) {
     $config = Get-Content -LiteralPath $configPath -Raw -Encoding UTF8 | ConvertFrom-Json
 }
-$screenshots = Join-Path ([Environment]::GetFolderPath('MyDocuments')) 'Battlefield6_Stats'
+$screenshots = Join-Path ([Environment]::GetFolderPath('MyDocuments')) 'BF WinMates'     # come config.py
 if ($config -and $config.screenshots_dir) { $screenshots = $config.screenshots_dir }
 
-Write-Host 'Disinstallazione di Battlefield Stats'
+Write-Host 'Disinstallazione di BF WinMates'
 Write-Host ''
 Write-Host "Programma: $root"
 Write-Host 'Si cancellano il programma, l''icona sul desktop e i dati salvati su questo PC (partite e impostazioni).'

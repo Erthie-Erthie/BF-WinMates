@@ -247,7 +247,7 @@ def _read_card(screen, offset, drop, with_numbers=True):
 
 
 def _read_name(screen, region):
-    """Il nome è una riga sola. Sullo sfondo chiaro di alcuni stemmi l'OCR lo spezza ("ius" "29" per Giuspy_29):
+    """Il nome è una riga sola. Sullo sfondo chiaro di alcuni stemmi l'OCR lo spezza (un nick con il trattino basso diventava due pezzi):
     allora si riprova tenendo solo il bianco del testo, come per la testata."""
     lines = screen.lines(region)
     if len(lines) != 1:

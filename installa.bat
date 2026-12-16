@@ -1,8 +1,8 @@
 @echo off
-rem Prepara Battlefield Stats e crea l'icona sul desktop. Si usa una volta sola,
+rem Prepara BF WinMates e crea l'icona sul desktop. Si usa una volta sola,
 rem oppure di nuovo se la cartella viene spostata o copiata su un altro PC.
 cd /d "%~dp0"
-title Battlefield Stats - installazione
+title BF WinMates - installazione
 
 call :trova_python
 if defined PYTHON goto prepara

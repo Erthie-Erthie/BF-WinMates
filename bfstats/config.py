@@ -5,15 +5,18 @@ import secrets
 from dataclasses import asdict, dataclass, field, fields
 from pathlib import Path
 
+NAME = "BF WinMates"
+USER_AGENT = "BFWinMates/1.0"     # gametools e GitHub rifiutano le richieste senza un nome
 PROJECT_DIR = Path(__file__).resolve().parent.parent
 DATA_DIR = PROJECT_DIR / "data"
 CONFIG_PATH = DATA_DIR / "config.json"
 PORT = 8626
-SCREENSHOTS_FOLDER_NAME = "Battlefield6_Stats"
+# Solo per le installazioni nuove: le altre hanno la cartella salvata in config.json (prima era Battlefield6_Stats)
+SCREENSHOTS_FOLDER_NAME = NAME
 
 
 def default_screenshots_dir():
-    """Documenti\\Battlefield6_Stats. Documenti si chiede a Windows: può essere spostata, per esempio in OneDrive."""
+    """Documenti\\BF WinMates. Documenti si chiede a Windows: può essere spostata, per esempio in OneDrive."""
     buffer = ctypes.create_unicode_buffer(260)
     found = ctypes.windll.shell32.SHGetFolderPathW(None, 5, None, 0, buffer) == 0      # 5: Documenti
     documents = Path(buffer.value) if found and buffer.value else Path.home() / "Documents"

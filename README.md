@@ -1,4 +1,6 @@
-# Battlefield Stats
+# BF WinMates
+
+*Good teammates, great times.*
 
 Legge gli screenshot di fine partita di Battlefield REDSEC (Quad, Duo e Trio), salva i
 dati in un foglio Google e mostra le statistiche in una pagina web locale.
@@ -19,7 +21,7 @@ Windows 10 o 11. Serve anche Python 3.10 o successivo: se manca, lo installa `in
 
 1. Scarica il progetto (**Code > Download ZIP**) ed estrailo.
 2. Fai doppio clic su `installa.bat`, una volta sola. Dopo circa un minuto crea l'icona
-   **Battlefield Stats** sul desktop e apre il programma.
+   **BF WinMates** sul desktop e apre il programma.
 3. Nella pagina che si apre vai in **Impostazioni**, scegli la cartella degli screenshot e scrivi il tuo nickname.
 
 Da lì in poi basta l'icona. Il programma si chiude da solo 30 secondi dopo aver chiuso la pagina.

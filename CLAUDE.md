@@ -1,4 +1,4 @@
-# Battlefield Stats: informazioni per Claude
+# BF WinMates: informazioni per Claude
 
 Questo file lo mantiene Claude: aggiornalo quando cambiano struttura, decisioni o stato.
 Con l'utente si parla in italiano. Il repository è **pubblico**: non scrivere qui (né in
@@ -29,7 +29,7 @@ altri file pubblicati) ID, token, link del foglio o nickname dei compagni. Stann
 ```
 installa.bat                                   una volta sola: installa Python se manca, crea .venv e l'icona
 disinstalla.bat                                toglie programma, dati e icona; chiede per screenshot e Python
-icona "Battlefield Stats" sul desktop          avvio normale, senza terminale (pythonw -m bfstats)
+icona "BF WinMates" sul desktop                avvio normale, senza terminale (pythonw -m bfstats)
 .venv\Scripts\python -m bfstats --no-browser   avvio senza aprire il browser (porta 8626)
 .venv\Scripts\python -m unittest               test
 .venv\Scripts\python -m tools.build_digits     ricrea i modelli delle cifre
@@ -222,6 +222,14 @@ dall'utente).
   `--resumed` e la pagina si ricarica quando `version.started` cambia. Anche l'icona, se trova il programma ancora attivo,
   gli chiede di aggiornarsi (`_update_running_program`): prima apriva solo la pagina e restava la versione vecchia
   (segnalato dall'utente il 14/12, causa non verificata sul suo PC).
+- **Nome: BF WinMates**, sottotitolo "Good teammates, great times." (16/12, scelti dall'utente; prima "Battlefield
+  Stats"). Il nome sta in `config.NAME`. Cambiati solo i nomi visibili: restano `bfstats` (l'aggiornamento non cancella
+  i file vecchi e l'icona lancia `-m bfstats`), `data/bfstats.db`, schede del foglio, chiavi del browser, porta, il
+  commento di `Code.gs` (cambiarlo obbliga a ricopiare lo script) e la repository `Battlefield-Stats` (cambiarla
+  romperebbe la pagina per gli amici: GitHub Pages non reindirizza). L'icona vecchia la rinomina il programma
+  (`shortcut.rename_old`), solo se punta alla sua cartella. Sottotitolo (cercato online: sotto il nome, più piccolo)
+  sotto il nome in alto a sinistra, sotto il titolo del README e nell'anteprima del link (`og:description`); in
+  inglese in tutte le lingue. Nome in maiuscole e minuscole, non in maiuscolo: "WinMates" = win + teammates.
 - **Installazione e disinstallazione con i .bat** (16/12): l'utente ha scartato un installer vero (Inno Setup) e la firma
   con SignPath Foundation (servono licenza OSI, compilazione su GitHub Actions, reputazione, approvazione di ogni versione).
   `disinstalla.bat` è un file solo: in cima poche righe ASCII per cmd, dopo `:powershell` il resto, che PowerShell legge
@@ -344,8 +352,8 @@ dall'utente).
   a sua insaputa. Nomi con `{year} {month} {day} {week} {hour}
   {minute} {second} {number}` (`{week}` = settimana ISO con il suo anno, `{number}` = screenshot già nella cartella + 1);
   predefiniti: sottocartella settimanale, nome come quello di ShareX dell'utente, che `importer.played_at` sa leggere.
-  L'esempio nella pagina rifà gli stessi calcoli in JS. Cartella predefinita: Documenti\Battlefield6_Stats
-  (`config.default_screenshots_dir`, creata alla prima importazione).
+  L'esempio nella pagina rifà gli stessi calcoli in JS. Cartella predefinita: Documenti\BF WinMates
+  (`config.default_screenshots_dir`, creata alla prima importazione; fino al 16/12 era Battlefield6_Stats).
 
 ## Stato (14/12/2026)
 

@@ -12,10 +12,11 @@ import urllib.parse
 import urllib.request
 from datetime import datetime, timedelta
 
+from .config import USER_AGENT
+
 URL = "https://api.gametools.network/bf6/multiple/?raw=true"
 PROFILE_URL = "https://www.ea.com/games/battlefield/battlefield-6/player-stats/"
-# Il servizio rifiuta i programmi che non si presentano con un nome
-HEADERS = {"Content-Type": "application/json", "User-Agent": "BattlefieldStats/1.0"}
+HEADERS = {"Content-Type": "application/json", "User-Agent": USER_AGENT}
 COMPRESSED = {**HEADERS, "Accept-Encoding": "gzip"}     # 0,3 MB invece di 5
 TIMEOUT = 60
 MIN_INTERVAL = timedelta(minutes=4)

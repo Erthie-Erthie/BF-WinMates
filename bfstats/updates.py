@@ -15,13 +15,14 @@ import urllib.request
 import zipfile
 from pathlib import Path
 
-from .config import DATA_DIR, PROJECT_DIR
+from .config import DATA_DIR, PROJECT_DIR, USER_AGENT
 
+# Il nome della repository è ancora quello di prima di BF WinMates: cambiarlo romperebbe aggiornamenti e pagina per gli amici
 REPOSITORY = "Erthie-Erthie/Battlefield-Stats"
 BRANCH = "main"
 LATEST_URL = f"https://api.github.com/repos/{REPOSITORY}/commits/{BRANCH}"
 ARCHIVE_URL = f"https://codeload.github.com/{REPOSITORY}/zip/"
-HEADERS = {"User-Agent": "BattlefieldStats/1.0"}
+HEADERS = {"User-Agent": USER_AGENT}
 TIMEOUT = 10
 
 INSTALLED_PATH = DATA_DIR / "version.json"
