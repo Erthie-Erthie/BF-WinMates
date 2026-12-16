@@ -1,4 +1,6 @@
-"""Aggiorna il programma alla versione pubblicata su GitHub, senza bisogno di Git.
+"""Aggiorna il programma all'ultima release pubblicata su GitHub, senza bisogno di Git.
+
+Le pubblicazioni fra una release e l'altra non arrivano agli utenti: la versione la decide chi crea la release.
 
 Dipende solo da config e dalla libreria standard: se una versione pubblicata ha un
 errore altrove, quella corretta deve comunque poter arrivare.
@@ -19,8 +21,8 @@ from .config import DATA_DIR, PROJECT_DIR, USER_AGENT
 
 REPOSITORY = "Erthie-Erthie/BF-WinMates"
 BRANCH = "main"
-LATEST_URL = f"https://api.github.com/repos/{REPOSITORY}/commits/{BRANCH}"
-ARCHIVE_URL = f"https://codeload.github.com/{REPOSITORY}/zip/"
+LATEST_URL = f"https://api.github.com/repos/{REPOSITORY}/releases/latest"
+ARCHIVE_URL = f"https://codeload.github.com/{REPOSITORY}/zip/refs/tags/"
 HEADERS = {"User-Agent": USER_AGENT}
 TIMEOUT = 10
 
@@ -45,9 +47,9 @@ def install_latest():
         return False
     try:
         latest = _latest()
-        if latest["sha"] == _installed().get("sha"):
+        if latest["version"] == _installed().get("version"):
             return False
-        _install(_download(ARCHIVE_URL + latest["sha"]))
+        _install(_download(ARCHIVE_URL + latest["tag"]))
         # Per ultimo: se qualcosa si interrompe prima, al prossimo avvio si riprova
         INSTALLED_PATH.write_text(json.dumps(latest, ensure_ascii=False), encoding="utf-8")
         return True
@@ -69,8 +71,8 @@ def _installed():
 
 def _latest():
     answer = json.loads(_download(LATEST_URL))
-    commit = answer["commit"]
-    return {"sha": answer["sha"], "date": commit["committer"]["date"], "message": commit["message"]}
+    return {"version": answer["tag_name"].removeprefix("v"), "tag": answer["tag_name"],
+            "date": answer["published_at"], "url": answer["html_url"]}
 
 
 def _download(url):

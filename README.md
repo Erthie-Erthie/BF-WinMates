@@ -19,7 +19,8 @@ Windows 10 o 11. Serve anche Python 3.10 o successivo: se manca, lo installa `in
 
 ## Installazione e avvio
 
-1. Scarica il progetto (**Code > Download ZIP**) ed estrailo.
+1. Scarica l'ultima versione dalla pagina [Releases](https://github.com/Erthie-Erthie/BF-WinMates/releases/latest)
+   (**Source code (zip)**) ed estraila.
 2. Fai doppio clic su `installa.bat`, una volta sola. Dopo circa un minuto crea l'icona
    **BF WinMates** sul desktop e apre il programma.
 3. Nella pagina che si apre vai in **Impostazioni**, scegli la cartella degli screenshot e scrivi il tuo nickname.
@@ -45,7 +46,8 @@ Le partite restano nel foglio Google, se è collegato.
 
 ## Aggiornamenti
 
-A ogni avvio il programma controlla se qui c'è una versione nuova e la installa da solo.
+A ogni avvio il programma controlla se c'è una versione nuova fra le
+[Releases](https://github.com/Erthie-Erthie/BF-WinMates/releases) e la installa da solo.
 Impostazioni, partite e screenshot non vengono toccati. Senza connessione parte con la
 versione che ha già. In **Impostazioni > Versione del programma** si vede quella installata, e il pulsante
 **Aggiorna all'ultima versione** la installa subito, senza chiudere il programma.

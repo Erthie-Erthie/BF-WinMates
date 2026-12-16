@@ -93,7 +93,9 @@ function versionInfo({ installed, development, problem }) {
   if (development) return [t('Su questo PC il programma viene modificato: gli aggiornamenti da GitHub sono disattivati.')];
   const published = new Date(installed.date).toLocaleString(locale, { dateStyle: 'short', timeStyle: 'short' });
   return [
-    installed.sha ? t('Versione del {date}: {message}', { date: published, message: installed.message }) : t('Nessun aggiornamento ancora installato.'),
+    installed.version
+      ? [t('Versione {version} del {date}.', { version: installed.version, date: published }), ' ', externalLink(installed.url, t('Novità'))]
+      : t('Nessun aggiornamento ancora installato.'),
     problem ? t('⚠ Ultimo controllo non riuscito: {problem}', { problem: translated(problem) }) : t('Gli aggiornamenti vengono installati a ogni avvio, oppure subito con il pulsante.'),
   ];
 }

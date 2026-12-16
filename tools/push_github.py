@@ -1,7 +1,8 @@
 """Pubblica il progetto su GitHub senza bisogno di Git: basta GitHub CLI (gh).
 
 Uso:  .venv\\Scripts\\python -m tools.push_github "Descrizione della modifica"
-Carica solo ciò che è elencato in PUBLISHED, in un unico commit.
+Carica solo ciò che è elencato in PUBLISHED, in un unico commit. Agli utenti arriva solo con la
+release successiva (tools.release).
 """
 import base64
 import json
@@ -27,20 +28,28 @@ PRIVATE_SETTINGS = ("sheet_id", "sheet_script_url", "sheet_token", "persona_id",
 def main():
     if len(sys.argv) != 2:
         sys.exit(__doc__)
+    tree, parent = local_tree(), published_commit()
+    if tree == api(f"git/commits/{parent}")["tree"]["sha"]:
+        print("Nessuna modifica da pubblicare.")
+        return
+    commit = api("git/commits", message=sys.argv[1], tree=tree, parents=[parent], author=AUTHOR)
+    api(f"git/refs/heads/{BRANCH}", "PATCH", sha=commit["sha"])
+    print(f"Pubblicato: https://github.com/{REPOSITORY}/commit/{commit['sha']}")
+
+
+def published_commit():
+    return api(f"git/ref/heads/{BRANCH}")["object"]["sha"]
+
+
+def local_tree():
+    """Carica i file su GitHub, ancora fuori da ogni commit, e restituisce l'albero che li contiene.
+    Se coincide con quello dell'ultimo commit, sul PC non c'è niente di non pubblicato."""
     files = {path: (PROJECT_DIR / path).read_bytes() for path in _published_files()}
     texts = {path: _text(content) for path, content in files.items()}
     _refuse_private_data({path: text for path, text in texts.items() if text is not None})
-
-    parent = _api(f"git/ref/heads/{BRANCH}")["object"]["sha"]
-    tree = _api("git/trees", tree=[
+    return api("git/trees", tree=[
         {"path": path, "mode": "100644", "type": "blob", **_blob(files[path], text)}
-        for path, text in texts.items()])
-    if tree["sha"] == _api(f"git/commits/{parent}")["tree"]["sha"]:
-        print("Nessuna modifica da pubblicare.")
-        return
-    commit = _api("git/commits", message=sys.argv[1], tree=tree["sha"], parents=[parent], author=AUTHOR)
-    _api(f"git/refs/heads/{BRANCH}", "PATCH", sha=commit["sha"])
-    print(f"Pubblicati {len(files)} file: https://github.com/{REPOSITORY}/commit/{commit['sha']}")
+        for path, text in texts.items()])["sha"]
 
 
 def _published_files():
@@ -63,7 +72,7 @@ def _blob(content, text):
     """Il testo va direttamente nell'albero; un file binario si carica prima a parte, in base64."""
     if text is not None:
         return {"content": text}
-    return {"sha": _api("git/blobs", content=base64.b64encode(content).decode("ascii"), encoding="base64")["sha"]}
+    return {"sha": api("git/blobs", content=base64.b64encode(content).decode("ascii"), encoding="base64")["sha"]}
 
 
 def _refuse_private_data(files):
@@ -76,7 +85,8 @@ def _refuse_private_data(files):
             if value and value.lower() in content.lower():
                 sys.exit(f"Annullato: {path} contiene un dato privato ({what}).")
 
-def _api(path, method=None, **body):
+
+def api(path, method=None, **body):
     command = ["gh", "api", f"repos/{REPOSITORY}/{path}", "--method", method or ("POST" if body else "GET")]
     if body:
         command += ["--input", "-"]

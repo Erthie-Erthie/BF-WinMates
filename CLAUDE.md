@@ -34,15 +34,22 @@ icona "BF WinMates" sul desktop                avvio normale, senza terminale (p
 .venv\Scripts\python -m unittest               test
 .venv\Scripts\python -m tools.build_digits     ricrea i modelli delle cifre
 .venv\Scripts\python -m tools.build_icon       ricrea docs/icon.png da docs/icon.svg
-.venv\Scripts\python -m tools.push_github "messaggio"   pubblica su GitHub
+.venv\Scripts\python -m tools.push_github "messaggio"   pubblica su GitHub (commit sul ramo main)
+.venv\Scripts\python -m tools.release 1.2.3 "novità"    crea la release: è ciò che arriva agli utenti
 ```
 
 Git non è installato e non serve: `push_github` usa `gh` (già autenticato con `GH_TOKEN`)
 e pubblica solo i percorsi elencati in `PUBLISHED`.
 
+**Release** (dal 16/12/2026, prima release 1.0.0): **prima di ogni release chiedere all'utente il numero di versione**,
+ogni volta, anche se sembra ovvio. Di massima il secondo numero è per i cambiamenti maggiori e il terzo per i minori,
+ma decide lui. Le novità si scrivono in italiano, brevi, per chi usa il programma. `tools.release` rifiuta numeri non
+più alti dell'ultima release e modifiche non ancora pubblicate con `push_github`.
+
 **Due PC**: Claude lavora su una macchina virtuale, l'utente gioca sul suo PC. Il programma sul
-suo PC si aggiorna da GitHub a ogni avvio (`updates.py`), quindi ogni pubblicazione arriva
-subito a lui: prima di `push_github` eseguire i test e provare l'interfaccia. Il file `.dev`
+suo PC installa a ogni avvio l'ultima **release** (`updates.py`), non l'ultimo commit: un `push_github` non gli arriva
+finché non si crea una release. La pagina per gli amici (GitHub Pages) invece segue il ramo main, quindi cambia a ogni
+`push_github`. Prima di `push_github` e di una release eseguire i test e provare l'interfaccia. Il file `.dev`
 (contiene il nome del PC, non è pubblicato) disattiva gli aggiornamenti sulla macchina virtuale,
 dove cancellerebbero il lavoro non pubblicato: non toglierlo. I dati (`data/`) dei due PC sono separati.
 
@@ -71,7 +78,7 @@ dove cancellerebbero il lavoro non pubblicato: non toglierlo. I dati (`data/`) d
 | `bfstats/damage.py` | Danni di ogni giocatore nelle singole partite, dalla crescita dei totali del suo account |
 | `bfstats/app.py`, `server.py` | Operazioni disponibili; server HTTP locale |
 | `bfstats/__main__.py`, `program.py` | Avvio: prima l'aggiornamento, poi il programma vero e proprio |
-| `bfstats/updates.py` | Installa la versione pubblicata su GitHub. Dipende solo da `config` |
+| `bfstats/updates.py` | Installa l'ultima release di GitHub. Dipende solo da `config` |
 | `bfstats/presence.py` | Chiude il programma 30 secondi dopo che l'ultima pagina è stata chiusa. Una connessione per browser, non per scheda (`keepProgramOpen` in `data.js`, con `navigator.locks`): Chrome ed Edge ne permettono 6 per indirizzo e dalla settima scheda la pagina restava bianca (provato il 15/12) |
 | `bfstats/shortcut.py` | Icona e collegamento sul desktop |
 | `docs/` | Interfaccia (JS senza librerie). È in `docs` per poterla pubblicare con GitHub Pages |

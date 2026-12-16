@@ -31,7 +31,7 @@ class UpdatesTest(unittest.TestCase):
         self.write("requirements.txt", "pillow")
         self.write("data/config.json", "mio")
         self.published = {"bfstats/app.py": "nuovo", "docs/js/extra.js": "aggiunto", "requirements.txt": "pillow"}
-        self.sha, self.requests = "abc", []
+        self.tag, self.requests = "v1.0.0", []
         for name, value in {
             "PROJECT_DIR": self.project, "DATA_DIR": self.project / "data",
             "INSTALLED_PATH": self.project / "data" / "version.json",
@@ -51,8 +51,9 @@ class UpdatesTest(unittest.TestCase):
     def download(self, url):
         self.requests.append(url)
         if url == updates.LATEST_URL:
-            return json.dumps({"sha": self.sha, "commit": {
-                "message": "Novità", "committer": {"date": "2026-01-02T10:00:00Z"}}}).encode()
+            return json.dumps({"tag_name": self.tag, "published_at": "2026-01-02T10:00:00Z",
+                               "html_url": f"https://github.com/x/y/releases/tag/{self.tag}"}).encode()
+        self.assertEqual(url, updates.ARCHIVE_URL + self.tag)      # la release, non l'ultimo commit
         return make_archive(self.published)
 
     def test_new_version_replaces_the_program_but_not_the_data(self):
@@ -60,7 +61,7 @@ class UpdatesTest(unittest.TestCase):
         self.assertEqual(self.read("bfstats/app.py"), "nuovo")
         self.assertEqual(self.read("docs/js/extra.js"), "aggiunto")
         self.assertEqual(self.read("data/config.json"), "mio")
-        self.assertEqual(updates.status()["installed"]["message"], "Novità")
+        self.assertEqual(updates.status()["installed"]["version"], "1.0.0")
         self.assertEqual({path.name for path in (self.project / "data").iterdir()}, {"config.json", "version.json"})
 
     def test_same_version_is_not_downloaded_again(self):
@@ -68,6 +69,9 @@ class UpdatesTest(unittest.TestCase):
         self.requests.clear()
         self.assertFalse(updates.install_latest())
         self.assertEqual(self.requests, [updates.LATEST_URL])
+        self.tag = "v1.1.0"
+        self.assertTrue(updates.install_latest())
+        self.assertEqual(updates.status()["installed"]["version"], "1.1.0")
 
     def test_development_pc_is_never_updated(self):
         self.write(".dev", platform.node())
