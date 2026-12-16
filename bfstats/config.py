@@ -11,7 +11,6 @@ PROJECT_DIR = Path(__file__).resolve().parent.parent
 DATA_DIR = PROJECT_DIR / "data"
 CONFIG_PATH = DATA_DIR / "config.json"
 PORT = 8626
-# Solo per le installazioni nuove: le altre hanno la cartella salvata in config.json (prima era Battlefield6_Stats)
 SCREENSHOTS_FOLDER_NAME = NAME
 
 

@@ -17,8 +17,7 @@ from pathlib import Path
 
 from .config import DATA_DIR, PROJECT_DIR, USER_AGENT
 
-# Il nome della repository è ancora quello di prima di BF WinMates: cambiarlo romperebbe aggiornamenti e pagina per gli amici
-REPOSITORY = "Erthie-Erthie/Battlefield-Stats"
+REPOSITORY = "Erthie-Erthie/BF-WinMates"
 BRANCH = "main"
 LATEST_URL = f"https://api.github.com/repos/{REPOSITORY}/commits/{BRANCH}"
 ARCHIVE_URL = f"https://codeload.github.com/{REPOSITORY}/zip/"

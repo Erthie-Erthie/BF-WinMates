@@ -2,7 +2,7 @@
 import threading
 import webbrowser
 
-from . import config, shortcut
+from . import config
 from .app import App
 from .presence import Presence
 from .server import create_server
@@ -24,7 +24,6 @@ def run(open_browser, stay_open):
     app.updater.start()
     app.capturer.apply()
     threading.Thread(target=app.updater.watch, args=(app.restart_requested,), daemon=True).start()
-    threading.Thread(target=shortcut.rename_old, daemon=True).start()
     print(f"{config.NAME} è attivo su {address}")
     if open_browser:
         webbrowser.open(address)

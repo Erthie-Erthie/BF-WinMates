@@ -4,7 +4,7 @@ import { locale, t, tParts, translated } from '../i18n.js';
 import { captureCard } from './capture.js';
 import { backupNotice, restoreFromSheet, sheetGuide } from './sheet.js';
 
-const FRIENDS_PAGE = 'https://erthie-erthie.github.io/Battlefield-Stats/';
+const FRIENDS_PAGE = 'https://erthie-erthie.github.io/BF-WinMates/';
 
 // Si salva solo l'ID, ma nella pagina si mostra sempre il link completo
 const sheetIdFrom = (text) => text.match(/\/d\/([\w-]+)/)?.[1] ?? text.trim();

@@ -1,4 +1,4 @@
-// Battlefield Stats - da incollare in Estensioni > Apps Script del foglio Google.
+// BF WinMates - da incollare in Estensioni > Apps Script del foglio Google.
 // Ogni scheda del foglio è una tabella decisa dal programma: aggiungerne una non richiede
 // di cambiare questo script. Riga 1 (nascosta): chiavi. Riga 2: intestazioni. Dalla 3: dati.
 /**

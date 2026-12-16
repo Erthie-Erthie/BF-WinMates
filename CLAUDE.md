@@ -223,11 +223,10 @@ dall'utente).
   gli chiede di aggiornarsi (`_update_running_program`): prima apriva solo la pagina e restava la versione vecchia
   (segnalato dall'utente il 14/12, causa non verificata sul suo PC).
 - **Nome: BF WinMates**, sottotitolo "Good teammates, great times." (16/12, scelti dall'utente; prima "Battlefield
-  Stats"). Il nome sta in `config.NAME`. Cambiati solo i nomi visibili: restano `bfstats` (l'aggiornamento non cancella
-  i file vecchi e l'icona lancia `-m bfstats`), `data/bfstats.db`, schede del foglio, chiavi del browser, porta, il
-  commento di `Code.gs` (cambiarlo obbliga a ricopiare lo script) e la repository `Battlefield-Stats` (cambiarla
-  romperebbe la pagina per gli amici: GitHub Pages non reindirizza). L'icona vecchia la rinomina il programma
-  (`shortcut.rename_old`), solo se punta alla sua cartella. Sottotitolo (cercato online: sotto il nome, più piccolo)
+  Stats"). Il nome sta in `config.NAME`; la repository è `Erthie-Erthie/BF-WinMates` (rinominata dall'utente, pagina per
+  gli amici `erthie-erthie.github.io/BF-WinMates/`). L'utente ha disinstallato la versione vecchia e reinstalla da zero:
+  **niente codice per far funzionare le installazioni con il nome vecchio** (chiesto dall'utente). Restano `bfstats`,
+  `data/bfstats.db`, schede del foglio, chiavi del browser e porta: sono nomi interni. Sottotitolo (cercato online: sotto il nome, più piccolo)
   sotto il nome in alto a sinistra, sotto il titolo del README e nell'anteprima del link (`og:description`); in
   inglese in tutte le lingue. Nome in maiuscole e minuscole, non in maiuscolo: "WinMates" = win + teammates.
 - **Installazione e disinstallazione con i .bat** (16/12): l'utente ha scartato un installer vero (Inno Setup) e la firma
@@ -353,7 +352,7 @@ dall'utente).
   {minute} {second} {number}` (`{week}` = settimana ISO con il suo anno, `{number}` = screenshot già nella cartella + 1);
   predefiniti: sottocartella settimanale, nome come quello di ShareX dell'utente, che `importer.played_at` sa leggere.
   L'esempio nella pagina rifà gli stessi calcoli in JS. Cartella predefinita: Documenti\BF WinMates
-  (`config.default_screenshots_dir`, creata alla prima importazione; fino al 16/12 era Battlefield6_Stats).
+  (`config.default_screenshots_dir`, creata alla prima importazione).
 
 ## Stato (14/12/2026)
 
@@ -361,8 +360,9 @@ Funzionano lettura, controlli, interfaccia, correzioni e confronto ufficiale.
 Verificati 9 screenshot reali: 8 in 21:9 e 1 in 16:9, tutti Quad.
 
 Da fare:
-- [ ] Il foglio è collegato dal PC dell'utente e contiene le sue partite. Con l'aggiornamento del 14/12 deve
-      ricopiare lo script una volta (compare l'avviso): prima di allora si salvano solo le partite con screenshot.
+- [ ] Il foglio contiene le partite dell'utente. Il 16/12 ha disinstallato il programma per reinstallarlo da zero
+      (BF WinMates): deve rifare la procedura guidata del foglio, ricopiare lo script (token nuovo) e premere
+      "Ripristina le partite dal foglio". Chiedergli se è andato tutto bene.
       Il nuovo `Code.gs` è stato eseguito solo con servizi Google simulati.
 - [ ] Verificare uno screenshot **Duo** reale: finora solo simulato con due schede centrate. La Trio con un
       giocatore crashato è simulata allo stesso modo (due schede centrate), non ancora vista.

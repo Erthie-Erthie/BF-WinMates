@@ -16,7 +16,7 @@ def make_archive(files):
     buffer = io.BytesIO()
     with zipfile.ZipFile(buffer, "w") as archive:
         for path, text in files.items():
-            archive.writestr(f"battlefield-stats-abc/{path}", text)
+            archive.writestr(f"bf-winmates-abc/{path}", text)
     return buffer.getvalue()
 
 
