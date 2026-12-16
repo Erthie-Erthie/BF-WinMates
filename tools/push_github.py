@@ -16,7 +16,7 @@ from bfstats.updates import BRANCH, REPOSITORY
 AUTHOR = {"name": "Erthie-Erthie", "email": "Erthie-Erthie@users.noreply.github.com"}
 
 PUBLISHED = [
-    ".gitignore", "CLAUDE.md", "README.md", "installa.bat", "requirements.txt",
+    ".gitignore", "CLAUDE.md", "README.md", "installa.bat", "disinstalla.bat", "requirements.txt",
     "bfstats", "docs", "google", "tests", "tools",
 ]
 EXCLUDED_DIRS = {"__pycache__", "local"}

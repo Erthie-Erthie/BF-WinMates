@@ -31,6 +31,16 @@ La schermata giusta è **Your squad**, dopo che sono comparsi tutti i numeri.
 Data e ora si ricavano da nomi come `3 - 2026-12-13 - 16h.png`. Per gli altri
 file si usa la data di modifica.
 
+## Disinstallazione
+
+Fai doppio clic su `disinstalla.bat`, nella cartella del programma. Chiude il programma e cancella
+l'icona sul desktop, la cartella del programma e i dati salvati sul PC. Prima chiede:
+
+- se tenere la cartella degli screenshot (se la cancelli finisce nel Cestino);
+- se tenere Python, che può servire anche ad altri programmi.
+
+Le partite restano nel foglio Google, se è collegato.
+
 ## Aggiornamenti
 
 A ogni avvio il programma controlla se qui c'è una versione nuova e la installa da solo.

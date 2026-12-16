@@ -28,6 +28,7 @@ altri file pubblicati) ID, token, link del foglio o nickname dei compagni. Stann
 
 ```
 installa.bat                                   una volta sola: installa Python se manca, crea .venv e l'icona
+disinstalla.bat                                toglie programma, dati e icona; chiede per screenshot e Python
 icona "Battlefield Stats" sul desktop          avvio normale, senza terminale (pythonw -m bfstats)
 .venv\Scripts\python -m bfstats --no-browser   avvio senza aprire il browser (porta 8626)
 .venv\Scripts\python -m unittest               test
@@ -221,6 +222,15 @@ dall'utente).
   `--resumed` e la pagina si ricarica quando `version.started` cambia. Anche l'icona, se trova il programma ancora attivo,
   gli chiede di aggiornarsi (`_update_running_program`): prima apriva solo la pagina e restava la versione vecchia
   (segnalato dall'utente il 14/12, causa non verificata sul suo PC).
+- **Installazione e disinstallazione con i .bat** (16/12): l'utente ha scartato un installer vero (Inno Setup) e la firma
+  con SignPath Foundation (servono licenza OSI, compilazione su GitHub Actions, reputazione, approvazione di ogni versione).
+  `disinstalla.bat` è un file solo: in cima poche righe ASCII per cmd, dopo `:powershell` il resto, che PowerShell legge
+  dal file stesso in UTF-8 (così può cancellare la cartella in cui si trova; `(goto) 2>nul` chiude il .bat senza
+  rileggerlo). Ferma i processi avviati da `.venv` della cartella, toglie le icone del desktop che puntano lì, chiede se
+  tenere screenshot (cancellati nel Cestino; mai se sono una cartella di Windows o contengono il programma; se stanno
+  dentro la cartella del programma restano solo loro) e Python (quello di `pyvenv.cfg`, tolto con il `QuietUninstallString`
+  del suo programma di installazione; il Python Launcher solo se non resta nessun Python). Rifiuta di partire con `.dev`.
+  I .bat vanno salvati con CRLF (`tests/test_batch.py`). Provato su copie nel scratchpad, senza togliere davvero Python.
 - **Le partite non si eliminano** (deciso dall'utente: sono statistiche), né dal programma né dal foglio: una
   riga tolta dal foglio viene riscritta. `deleteRows` in `Code.gs` serve solo per le copie della stessa partita.
 - **Versione dello script** (chiesta dall'utente): lo script nel foglio non si può aggiornare da qui. La sua
