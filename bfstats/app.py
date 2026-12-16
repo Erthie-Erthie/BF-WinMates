@@ -2,6 +2,7 @@
 import subprocess
 import sys
 import threading
+from datetime import datetime
 
 from . import config as config_module
 from . import damage, official, recorder, sheet_client, sheets, updates
@@ -50,6 +51,7 @@ class App:
             "renames": self.storage.renames(),
             "aliases": self.storage.aliases(),
             "accounts": self.storage.accounts(),
+            "ranked_points": self.storage.ranked_points(),
             "official": {
                 "latest": snapshots[-1] if snapshots else None,
                 "comparison": official.compare(snapshots, matches),
@@ -136,6 +138,19 @@ class App:
         if language in ("it", "en", "es") and language != self.config.language:
             self.config.language = language
             config_module.save(self.config)
+
+    def set_ranked_points(self, at, points):
+        """Gli RP letti nel gioco in un momento (AAAA-MM-GGTHH:MM): da lì l'interfaccia ricalcola rank e RP.
+        Senza valore la lettura si toglie."""
+        try:
+            datetime.strptime(at, "%Y-%m-%dT%H:%M")
+        except (TypeError, ValueError):
+            raise ValueError("Scegli il giorno e l'ora in cui hai letto gli RP") from None
+        text = str(points).strip().replace(".", "")
+        if text and not text.isdigit():
+            raise ValueError("Scrivi gli RP che vedi nel gioco, per esempio 3100")
+        self.storage.save_ranked_points(at, int(text) if text else None)
+        self.updater.start(only_sheet=True)
 
     def restore_from_sheet(self):
         """Recupera le partite che sono solo nel foglio. Restituisce quante ne ha aggiunte."""

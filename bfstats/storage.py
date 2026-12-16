@@ -55,6 +55,11 @@ CREATE TABLE IF NOT EXISTS damage_events (
     id TEXT PRIMARY KEY,
     data TEXT NOT NULL          -- i danni di una partita, in JSON (vedi damage.py)
 );
+CREATE TABLE IF NOT EXISTS ranked_points (
+    at TEXT PRIMARY KEY,        -- quando l'utente li ha letti nel gioco: AAAA-MM-GGTHH:MM
+    points INTEGER,             -- gli RP; NULL se l'utente ha tolto la lettura
+    changed_at TEXT NOT NULL
+);
 """
 
 
@@ -170,6 +175,19 @@ class Storage:
 
     def save_alias(self, name, alias, changed_at=None):
         self._execute("INSERT OR REPLACE INTO aliases VALUES (?, ?, ?)", name, alias, changed_at or _now())
+
+    # RP delle ranked letti nel gioco: come per i soprannomi, una lettura tolta resta senza valore
+    def ranked_point_entries(self):
+        rows = self._query("SELECT at, points, changed_at FROM ranked_points ORDER BY at")
+        return [{"id": at, "points": points, "changed_at": changed_at} for at, points, changed_at in rows]
+
+    def ranked_points(self):
+        """[{"at", "points"}], dalla più vecchia."""
+        return [{"at": entry["id"], "points": entry["points"]}
+                for entry in self.ranked_point_entries() if entry["points"] is not None]
+
+    def save_ranked_points(self, at, points, changed_at=None):
+        self._execute("INSERT OR REPLACE INTO ranked_points VALUES (?, ?, ?)", at, points, changed_at or _now())
 
     # Fotografie dei totali ufficiali
     def snapshots(self):

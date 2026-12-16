@@ -14,7 +14,7 @@ from urllib.error import HTTPError
 from bfstats import damage, official, recorder, sheet_client, sheets
 from bfstats.app import App
 from bfstats.checks import find_issues
-from bfstats.columns import COLUMNS, CONFIRMED, MULTIPLAYER_MODES, SQUAD_SIZE, parse_value
+from bfstats.columns import COLUMNS, CONFIRMED, MULTIPLAYER_MODES, RANKED, SQUAD_SIZE, parse_value
 from bfstats.config import Config
 from bfstats.importer import import_folder, played_at
 from bfstats.names import NameBook, rename, skeleton
@@ -79,6 +79,11 @@ class ChecksTest(unittest.TestCase):
     def test_trio_has_three_players(self):
         self.assertEqual(messages(make_match(mode="Trio")), {})       # il terzo è crashato
         self.assertEqual(messages(make_match(mode="Trio", squad_kills=9))["p-1"][-1], "Manca il giocatore 3 su 3")
+
+    def test_ranked_is_a_known_quad(self):
+        self.assertEqual(messages(make_match(mode="Ranked")), {})
+        self.assertIn("Manca il giocatore 4 su 4", messages(make_match(mode="Ranked", squad_kills=9))["p-1"])
+        self.assertIn("Modalità non riconosciuta", messages(make_match(mode="Ranked Royale"))["p-1"][0])
 
     def test_confirmed_match_has_no_issues(self):
         self.assertEqual(messages(make_match(squad_kills=9, confirmed="Sì")), {})
@@ -372,6 +377,18 @@ class SheetBackupTest(unittest.TestCase):
         self.new.save_alias("Amico", "", "2026-01-02T10:00:00")
         self.sync(self.new, self.old)
         self.assertEqual(self.old.aliases(), {})
+        writes = self.sheet.writes
+        self.sync(self.old, self.new)
+        self.assertEqual(self.sheet.writes, writes)
+
+    def test_ranked_points_reach_the_other_computer_and_can_be_removed(self):
+        self.old.save_ranked_points("2026-12-16T21:30", 7302, "2026-12-16T21:31:00")
+        self.sync(self.old, self.new)
+        self.assertEqual(self.new.ranked_points(), [{"at": "2026-12-16T21:30", "points": 7302}])
+        self.new.save_ranked_points("2026-12-16T21:30", None, "2026-12-17T10:00:00")
+        self.sync(self.new, self.old)
+        self.assertEqual(self.old.ranked_points(), [])
+        self.assertEqual(self.sheet.tables["RP ranked"]["2026-12-16T21:30"]["points"], "")
         writes = self.sheet.writes
         self.sync(self.old, self.new)
         self.assertEqual(self.sheet.writes, writes)
@@ -736,6 +753,10 @@ class RecorderTest(unittest.TestCase):
         self.assertEqual(list(official.MODES.values()), list(SQUAD_SIZE))
         self.assertTrue(all(recorder.mode_label(name) == mode for name, mode in official.MODES.items()))
 
+    def test_the_interface_knows_the_ranked_mode(self):
+        script = (Path(__file__).parent.parent / "docs/js/stats.js").read_text(encoding="utf-8")
+        self.assertEqual(re.search(r"export const RANKED = '([^']+)'", script)[1], RANKED)
+
     def test_a_screenshot_is_taken_out_of_the_sum(self):
         self.play_two_duos()
         [left] = self.without_screenshot(make_match())
@@ -782,6 +803,45 @@ class ConfigTest(unittest.TestCase):
         config.update({"screenshots_dir": ' "C:\\Giochi\\Screenshot" ', "sheet_token": "altro"})
         self.assertEqual(config.screenshots_dir, "C:\\Giochi\\Screenshot")
         self.assertNotEqual(config.sheet_token, "altro")
+
+
+
+class RankedTest(unittest.TestCase):
+    SEASONS = Path(__file__).parent.parent / "docs/ranked-seasons.json"
+
+    def test_ranked_points_read_in_the_game(self):
+        with tempfile.TemporaryDirectory() as folder:
+            app = App(Config(), Storage(Path(folder) / "t.db"))
+            with patch.object(app.updater, "start") as start:
+                app.set_ranked_points("2026-12-16T21:30", " 7.302 ")
+                start.assert_called_once_with(only_sheet=True)
+                self.assertEqual(app.state()["ranked_points"], [{"at": "2026-12-16T21:30", "points": 7302}])
+                for at, points in (("2026-12-16T21:30", "tanti"), ("2026-12-16T21:30", "-5"), ("ieri", "100"), ("", "1")):
+                    with self.subTest(at=at, points=points), self.assertRaises(ValueError):
+                        app.set_ranked_points(at, points)
+                app.set_ranked_points("2026-12-16T21:30", "")      # vuoto: la lettura si toglie
+                self.assertEqual(app.state()["ranked_points"], [])
+
+    def test_the_season_values_are_complete(self):
+        """Il file lo si modifica a mano a ogni stagione: un errore lì sbaglierebbe gli RP di tutti."""
+        seasons = json.loads(self.SEASONS.read_text(encoding="utf-8"))["seasons"]
+        starts = [season["start"] for season in seasons]
+        self.assertEqual(starts, sorted(starts))
+        self.assertEqual(len({season["name"] for season in seasons}), len(seasons))
+        for season in seasons:
+            with self.subTest(season["name"]):
+                datetime.strptime(season["start"], "%Y-%m-%d")
+                thresholds = [value for rank in season["ranks"] for value in rank["thresholds"]]
+                self.assertTrue(all(len(rank["thresholds"]) == 5 for rank in season["ranks"]))
+                self.assertEqual(thresholds[0], 0)
+                self.assertEqual(thresholds, sorted(set(thresholds)))
+                self.assertTrue(all(isinstance(rank[key], int) and rank[key] >= 0
+                                    for rank in season["ranks"] for key in ("shields", "entryCost")))
+                self.assertEqual([row["place"] for row in season["placements"]],
+                                 list(range(1, len(season["placements"]) + 1)))
+                self.assertTrue(all(isinstance(row[key], int) and row[key] >= 0 for row in season["placements"]
+                                    for key in ("points", "kill", "killAfterCap", "assist", "assistAfterCap")))
+                self.assertGreater(season["fullValueUpTo"], 0)
 
 
 class PresenceTest(unittest.TestCase):

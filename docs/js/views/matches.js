@@ -3,7 +3,7 @@ import { readOnly, screenshotUrl, send } from '../data.js';
 import { card, el, table } from '../dom.js';
 import * as format from '../format.js';
 import { t, translated } from '../i18n.js';
-import { filterOthers, isWin, players, SQUAD_SIZE, VICTORY } from '../stats.js';
+import { filterOthers, isRanked, isWin, players, SQUAD_SIZE, VICTORY } from '../stats.js';
 import { placeBadge, playedOn, resultBadge } from './overview.js';
 
 // Una riga ricavata dai totali ufficiali, con le chiavi usate dalla tabella
@@ -13,7 +13,8 @@ const officialRow = (record, name) => ({
 });
 const dayOf = ({ date, official }) => date ?? official?.until.slice(0, 10) ?? '';
 
-// filters.multiplayer: al posto della posizione c'è il risultato, e non ci sono i totali di squadra
+// filters.multiplayer: al posto della posizione c'è il risultato, e non ci sono i totali di squadra.
+// filters.rankedPoints: gli RP dell'utente per id della partita, in una colonna in più
 export function matchList({ matches, savedMatches, others, filters, config, issues, columns, refresh }) {
   const { multiplayer } = filters;
   const rows = [...matches, ...filterOthers(others, filters).map((record) => officialRow(record, config.nickname))]
@@ -44,6 +45,10 @@ export function matchList({ matches, savedMatches, others, filters, config, issu
         return outcome ? outcomeBadge(outcome) : placeBadge(value);
       },
     },
+    // Nelle ranked, gli RP dell'utente in ogni partita
+    ...(filters.rankedPoints ? [{
+      label: 'RP', get: (match) => filters.rankedPoints.get(match.id), show: format.signed, best: 'max',
+    }] : []),
     column('duration', t('Durata'), (value) => value),
     ...(multiplayer ? [column('map', t('Mappa'), (value) => value, { text: true })] : [
       column('squad_kills', t('Kill squadra'), format.whole, { best: 'max' }),
@@ -113,7 +118,8 @@ export function editMatch(match, { issues, columns, refresh }) {
     found.length ? el('ul', {}, found.map(({ message }) => el('li', {}, translated(message)))) : null,
     el('img', { src: screenshotUrl(match.id), alt: t('Screenshot della partita'), loading: 'lazy', onerror: noScreenshot }),
     el('form', { onsubmit: (event) => { event.preventDefault(); save(); } },
-      group(t('Partita'), editable.filter(({ key }) => !/^p\d_/.test(key))),
+      // Gli RP ricevuti servono solo nelle ranked
+      group(t('Partita'), editable.filter(({ key }) => !/^p\d_/.test(key) && (key !== 'ranked_points' || isRanked(match)))),
       slots.map(playerGroup),
       error,
       el('div', { class: 'actions' },

@@ -8,6 +8,7 @@ from dataclasses import dataclass
 
 SQUAD_SIZE = {"Quad": 4, "Duo": 2, "Trio": 3}      # le battle royale con lo screenshot, come in stats.js
 MAX_PLAYERS = 4
+RANKED = "Ranked"       # battle royale Quad con la sua scheda nell'interfaccia, come in stats.js
 CONFIRMED = "Sì"
 # Le modalità multiplayer, scritte come in recorder.mode_label: così screenshot e totali ufficiali si uniscono
 MULTIPLAYER_MODES = [
@@ -81,7 +82,10 @@ def _player_columns(fields):
 
 # Le colonne nuove vanno sempre in fondo: il foglio scrive le celle per posizione
 COLUMNS = (_MATCH_START + _player_columns(PLAYER_FIELDS) + _MATCH_END + _player_columns(OFFICIAL_PLAYER_FIELDS)
-           + [Column("outcome", "Risultato", "text")])
+           + [Column("outcome", "Risultato", "text"),
+              # Nelle ranked: gli RP che il gioco ha dato all'utente, costo d'ingresso compreso, se l'utente li ha
+              # scritti perché diversi da quelli calcolati (docs/js/stats.js)
+              Column("ranked_points", "RP ricevuti", "number")])
 # Dati della squadra che si leggono dallo screenshot: nelle battle royale e nel multiplayer
 MATCH_FIELDS = ["mode", "map", "duration", "placement", "squad_kills", "squad_damage", "outcome"]
 BATTLE_ROYALE_FIELDS = ["mode", "map", "duration", "placement", "squad_kills", "squad_damage"]

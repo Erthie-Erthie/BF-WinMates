@@ -1,5 +1,5 @@
-"""Nel foglio, oltre alle partite con screenshot: nickname controllati, soprannomi, storico dei totali
-ufficiali e partite senza screenshot.
+"""Nel foglio, oltre alle partite con screenshot: nickname controllati, soprannomi, RP delle ranked letti nel
+gioco, storico dei totali ufficiali e partite senza screenshot.
 
 Servono a non rifare il lavoro su un altro PC. Le righe che qui mancano vengono prese dal foglio.
 """
@@ -20,6 +20,13 @@ NICKNAMES = Table("Nickname", [
 ALIASES = Table("Soprannomi", [
     Column("id", "Nickname", "text"),
     Column("alias", "Soprannome", "text"),
+    Column("changed_at", "Modificato il", "text"),
+])
+
+# Gli RP delle ranked letti nel gioco. La pagina per gli amici riconosce la tabella da "Letti il" (docs/js/data.js)
+RANKED_POINTS = Table("RP ranked", [
+    Column("id", "Letti il", "text"),
+    Column("points", "RP", "number"),
     Column("changed_at", "Modificato il", "text"),
 ])
 
@@ -86,6 +93,16 @@ def sync_aliases(client, storage, remote):
         if row["changed_at"] > local.get(name, ""):
             storage.save_alias(name, row["alias"], row["changed_at"])
     client.write_changes(ALIASES, storage.alias_entries(), remote)
+
+
+def sync_ranked_points(client, storage, remote):
+    """Come per i soprannomi, vale la modifica più recente; una lettura tolta resta con il valore vuoto."""
+    local = {entry["id"]: entry["changed_at"] for entry in storage.ranked_point_entries()}
+    for at, row in remote.items():
+        if row["changed_at"] > local.get(at, ""):
+            points = row["points"]
+            storage.save_ranked_points(at, int(points) if points.isdigit() else None, row["changed_at"])
+    client.write_changes(RANKED_POINTS, storage.ranked_point_entries(), remote)
 
 
 def sync_official(client, storage, remote):

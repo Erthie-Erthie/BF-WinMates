@@ -1,0 +1,46 @@
+{
+  "info": "Valori delle stagioni ranked, uguali per tutti. EA non li pubblica: si copiano dalla pagina Regole e punti del gioco. Per una stagione nuova si aggiunge un blocco in fondo, con la data di inizio.",
+  "seasons": [
+    {
+      "name": "Season 5",
+      "start": "2026-10-13",
+      "fullValueUpTo": 8,
+      "ranks": [
+        { "rank": "Rookie", "thresholds": [0, 150, 300, 450, 600], "shields": 1, "entryCost": 0 },
+        { "rank": "Bronze", "thresholds": [800, 1000, 1200, 1400, 1600], "shields": 1, "entryCost": 20 },
+        { "rank": "Silver", "thresholds": [1850, 2100, 2350, 2600, 2850], "shields": 1, "entryCost": 30 },
+        { "rank": "Gold", "thresholds": [3100, 3600, 4100, 4600, 5100], "shields": 2, "entryCost": 40 },
+        { "rank": "Platinum", "thresholds": [5600, 6350, 7100, 7850, 8600], "shields": 2, "entryCost": 50 },
+        { "rank": "Diamond", "thresholds": [9350, 10350, 11350, 12350, 13350], "shields": 2, "entryCost": 60 },
+        { "rank": "Master", "thresholds": [14550, 15750, 16950, 18150, 19350], "shields": 3, "entryCost": 90 }
+      ],
+      "placements": [
+        { "place": 1, "points": 100, "kill": 24, "killAfterCap": 3, "assist": 24, "assistAfterCap": 3 },
+        { "place": 2, "points": 60, "kill": 20, "killAfterCap": 2, "assist": 20, "assistAfterCap": 2 },
+        { "place": 3, "points": 50, "kill": 18, "killAfterCap": 2, "assist": 18, "assistAfterCap": 2 },
+        { "place": 4, "points": 50, "kill": 18, "killAfterCap": 2, "assist": 18, "assistAfterCap": 2 },
+        { "place": 5, "points": 40, "kill": 16, "killAfterCap": 2, "assist": 16, "assistAfterCap": 2 },
+        { "place": 6, "points": 40, "kill": 16, "killAfterCap": 2, "assist": 16, "assistAfterCap": 2 },
+        { "place": 7, "points": 30, "kill": 14, "killAfterCap": 2, "assist": 14, "assistAfterCap": 2 },
+        { "place": 8, "points": 30, "kill": 14, "killAfterCap": 2, "assist": 14, "assistAfterCap": 2 },
+        { "place": 9, "points": 30, "kill": 14, "killAfterCap": 2, "assist": 14, "assistAfterCap": 2 },
+        { "place": 10, "points": 30, "kill": 14, "killAfterCap": 2, "assist": 14, "assistAfterCap": 2 },
+        { "place": 11, "points": 20, "kill": 12, "killAfterCap": 2, "assist": 12, "assistAfterCap": 2 },
+        { "place": 12, "points": 20, "kill": 12, "killAfterCap": 2, "assist": 12, "assistAfterCap": 2 },
+        { "place": 13, "points": 20, "kill": 12, "killAfterCap": 2, "assist": 12, "assistAfterCap": 2 },
+        { "place": 14, "points": 20, "kill": 12, "killAfterCap": 2, "assist": 12, "assistAfterCap": 2 },
+        { "place": 15, "points": 10, "kill": 12, "killAfterCap": 2, "assist": 12, "assistAfterCap": 2 },
+        { "place": 16, "points": 10, "kill": 12, "killAfterCap": 2, "assist": 12, "assistAfterCap": 2 },
+        { "place": 17, "points": 10, "kill": 12, "killAfterCap": 2, "assist": 12, "assistAfterCap": 2 },
+        { "place": 18, "points": 10, "kill": 12, "killAfterCap": 2, "assist": 12, "assistAfterCap": 2 },
+        { "place": 19, "points": 10, "kill": 12, "killAfterCap": 2, "assist": 12, "assistAfterCap": 2 },
+        { "place": 20, "points": 10, "kill": 12, "killAfterCap": 2, "assist": 12, "assistAfterCap": 2 },
+        { "place": 21, "points": 10, "kill": 10, "killAfterCap": 2, "assist": 10, "assistAfterCap": 2 },
+        { "place": 22, "points": 10, "kill": 10, "killAfterCap": 2, "assist": 10, "assistAfterCap": 2 },
+        { "place": 23, "points": 0, "kill": 10, "killAfterCap": 2, "assist": 10, "assistAfterCap": 2 },
+        { "place": 24, "points": 0, "kill": 10, "killAfterCap": 2, "assist": 10, "assistAfterCap": 2 },
+        { "place": 25, "points": 0, "kill": 10, "killAfterCap": 2, "assist": 10, "assistAfterCap": 2 }
+      ]
+    }
+  ]
+}

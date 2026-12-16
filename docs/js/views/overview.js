@@ -74,11 +74,12 @@ export function overview({ matches, allMatches, others, filters, config }) {
         bestCard(t('Questa settimana'), best.week, filters.player),
         bestCard(t('Di sempre'), best.ever, filters.player))),
     chartGrid('panoramica', [
-      levelChart(levels(gamesOf(filters.player, filterMatches(allMatches, { days: filters.days })))),
       dailyChart(t('Kill: media giornaliera'), days, 'kills', format.decimal, summary.kills),
       dailyChart(t('Punteggio: media giornaliera'), days, 'score', format.whole, summary.score),
       dailyChart(t('Assist: media giornaliera'), days, 'assists', format.decimal, summary.assists),
       placementChart(games),
+      // In fondo: interessa meno delle statistiche di gioco (chiesto dall'utente)
+      levelChart(levels(gamesOf(filters.player, filterMatches(allMatches, { days: filters.days })))),
     ]));
 }
 

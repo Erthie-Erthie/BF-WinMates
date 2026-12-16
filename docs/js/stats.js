@@ -1,5 +1,7 @@
 // Calcolo delle statistiche, senza nulla di grafico.
 // "match" è una partita con le chiavi di bfstats/columns.py (p1_name, p1_kills, ...).
+// I valori delle ranked sono in un file a parte, uguale per tutti: EA non li pubblica, si copiano dal gioco
+import SEASON_FILE from '../ranked-seasons.json' with { type: 'json' };
 
 const SLOTS = [1, 2, 3, 4];
 
@@ -11,17 +13,22 @@ export function average(values) {
 }
 
 export function players(match) {
-  return SLOTS.filter((slot) => match[`p${slot}_name`]).map((slot) => ({
-    name: match[`p${slot}_name`],
-    level: match[`p${slot}_level`],
-    score: match[`p${slot}_score`],
-    kills: match[`p${slot}_kills`],
-    deaths: match[`p${slot}_deaths`],
-    assists: match[`p${slot}_assists`],
-    highlight: match[`p${slot}_highlight`],
-    highlightValue: match[`p${slot}_highlight_value`],
-    damage: match[`p${slot}_damage`],     // dai totali ufficiali: solo in alcune partite
-  }));
+  return SLOTS.filter((slot) => match[`p${slot}_name`]).map((slot) => {
+    const [kills, assists] = [match[`p${slot}_kills`], match[`p${slot}_assists`]];
+    return {
+      name: match[`p${slot}_name`],
+      level: match[`p${slot}_level`],
+      score: match[`p${slot}_score`],
+      kills,
+      deaths: match[`p${slot}_deaths`],
+      assists,
+      highlight: match[`p${slot}_highlight`],
+      highlightValue: match[`p${slot}_highlight_value`],
+      damage: match[`p${slot}_damage`],     // dai totali ufficiali: solo in alcune partite
+      // Solo nelle ranked: gli RP della partita, prima del costo d'ingresso
+      rankedPoints: isRanked(match) ? matchRankedPoints(match, kills, assists) : null,
+    };
+  });
 }
 
 // Le stesse partite con i soprannomi al posto dei nickname. Solo da mostrare: non vanno salvate.
@@ -56,6 +63,99 @@ function daysBefore(today, days) {
 // In ordine di arrivo nel gioco: la Trio è venuta molto dopo
 export const SQUAD_SIZE = { Quad: 4, Duo: 2, Trio: 3 };
 export const SCREENSHOT_MODES = Object.keys(SQUAD_SIZE);
+
+// Le ranked: battle royale Quad, con la loro scheda (come RANKED in bfstats/columns.py)
+export const RANKED = 'Ranked';
+export const isRanked = ({ mode }) => mode === RANKED;
+
+// Le stagioni ranked di docs/ranked-seasons.json, in ordine di inizio. Una stagione finisce quando inizia la
+// successiva (end escluso). Le divisioni vanno dalla più bassa: [{ name: 'Gold II', threshold, shields, cost }]
+const ROMAN = ['I', 'II', 'III', 'IV', 'V'];
+export const RANKED_SEASONS = SEASON_FILE.seasons.map((season, i, all) => ({
+  name: season.name,
+  start: season.start,
+  end: all[i + 1]?.start ?? null,
+  fullValueUpTo: season.fullValueUpTo,
+  placements: season.placements,
+  divisions: season.ranks.flatMap(({ rank, thresholds, shields, entryCost }) => thresholds.map((threshold, j) => ({
+    name: `${rank} ${ROMAN[j]}`, threshold, shields, cost: entryCost,
+  }))),
+}));
+
+// La stagione di un giorno (AAAA-MM-GG); null prima della prima
+export const seasonOf = (date) => (date ? RANKED_SEASONS.findLast(({ start }) => date >= start) ?? null : null);
+const divisionIndex = (season, points) => Math.max(0, season.divisions.findLastIndex(({ threshold }) => points >= threshold));
+export const divisionOf = (season, points) => season.divisions[divisionIndex(season, points)];
+// La divisione successiva: null nell'ultima
+export const nextDivision = (season, division) => season.divisions[season.divisions.indexOf(division) + 1] ?? null;
+
+// Gli RP che una partita dà prima del costo d'ingresso, che dipende dal rank: posizione, poi kill e assist, al
+// valore pieno fino a fullValueUpTo e ridotto dopo. null se manca un dato o la stagione non è nel file.
+export function matchRankedPoints(match, kills, assists) {
+  const season = seasonOf(match.date);
+  const row = season?.placements.find(({ place }) => place === match.placement);
+  if (!row || !isNumber(kills) || !isNumber(assists)) return null;
+  const actions = (count, full, reduced) => Math.min(count, season.fullValueUpTo) * full
+    + Math.max(count - season.fullValueUpTo, 0) * reduced;
+  return row.points + actions(kills, row.kill, row.killAfterCap) + actions(assists, row.assist, row.assistAfterCap);
+}
+
+const instant = ({ date, time }) => `${date}T${(time ?? '00:00').padStart(5, '0')}`;
+// Gli RP ricevuti in una partita: quelli scritti a mano (costo compreso), altrimenti calcolati togliendo "cost"
+const receivedPoints = (match, player, cost) => (isNumber(match.ranked_points) ? match.ranked_points : player.rankedPoints - cost);
+
+// Gli RP dell'utente nella stagione, dalle partite e dai valori letti nel gioco (readings: [{ at: 'AAAA-MM-GGTHH:MM',
+// points }]). Ogni valore letto vale da quel momento in poi: così si comincia a stagione già iniziata e si rimettono
+// a posto i conti dopo una partita senza screenshot o con RP diversi da quelli calcolati. Prima del primo valore
+// letto si torna indietro partita per partita. Il costo d'ingresso è quello del rank prima della partita; scendendo
+// sotto la soglia uno scudo evita la retrocessione, finché ce ne sono. Senza valori letti non si sa nulla: [].
+// games: [{ match, player }] della stagione. Restituisce, in ordine di tempo,
+// [{ match, gained, cost, total, division }] per le partite e [{ reading, total, division }] per i valori letti.
+export function rankedProgress(season, games, readings) {
+  if (!readings.length) return [];
+  const events = [
+    ...games.filter(({ match, player }) => isNumber(match.ranked_points) || isNumber(player.rankedPoints))
+      .map((game) => ({ at: instant(game.match), game })),
+    ...readings.map((reading) => ({ at: reading.at, reading })),
+  ].sort((a, b) => a.at.localeCompare(b.at) || (a.game ? -1 : 1));       // alla stessa ora prima la partita
+
+  let total = startingPoints(season, events);
+  let current = divisionIndex(season, total);
+  let { shields } = season.divisions[current];
+  const moveTo = (points) => {
+    total = Math.max(0, points);
+    const reached = divisionIndex(season, total);
+    if (reached > current || (reached < current && !shields)) {
+      current = reached;
+      ({ shields } = season.divisions[current]);
+    } else if (reached < current) {
+      shields -= 1;
+    }
+  };
+  return events.map(({ game, reading }) => {
+    if (reading) {
+      moveTo(reading.points);
+      return { reading, total, division: season.divisions[current] };
+    }
+    const { match, player } = game;
+    const cost = isNumber(match.ranked_points) ? null : season.divisions[current].cost;
+    const gained = receivedPoints(match, player, cost);
+    moveTo(total + gained);
+    return { match, gained, cost, total, division: season.divisions[current] };
+  });
+}
+
+// Gli RP prima della prima partita: dal primo valore letto, all'indietro. Il costo d'ingresso di ogni partita è
+// quello del rank prima, che si stima da quello dopo.
+function startingPoints(season, events) {
+  const first = events.findIndex(({ reading }) => reading);
+  let points = events[first].reading.points;
+  for (const { game: { match, player } } of events.slice(0, first).reverse()) {
+    const guess = points - receivedPoints(match, player, divisionOf(season, points).cost);
+    points -= receivedPoints(match, player, divisionOf(season, guess).cost);
+  }
+  return points;
+}
 
 // Senza "mode" restano tutte le modalità
 export function filterMatches(matches, { mode, days }, today = new Date()) {
@@ -130,6 +230,7 @@ export function summarize(games) {
     assists: mean('assists'),
     score: mean('score'),
     damage: mean('damage'),
+    rankedPoints: mean('rankedPoints'),
     damageMatches: games.filter(({ player }) => isNumber(player.damage)).length,
     killDeath: perDeath(sum(of('kills'))),
     kda: perDeath(sum(of('kills')) + sum(of('assists'))),

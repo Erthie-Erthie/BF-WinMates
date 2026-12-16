@@ -4,7 +4,7 @@ from difflib import SequenceMatcher, get_close_matches
 
 from PIL import Image, ImageStat
 
-from ..columns import DEFEAT, MAX_PLAYERS, MULTIPLAYER_MODES, SQUAD_SIZE, VICTORY, player_key
+from ..columns import DEFEAT, MAX_PLAYERS, MULTIPLAYER_MODES, RANKED, SQUAD_SIZE, VICTORY, player_key
 from . import layout
 from .digits import read_number, whiteness
 from .text import read_lines
@@ -34,6 +34,9 @@ _ITALIAN_HIGHLIGHTS = {
 }
 # La scritta sopra la scheda di chi ha fatto lo screenshot, in inglese e in italiano
 _YOU = re.compile(r"\b(YOU|TU)\b")
+# Il titolo delle ranked: supposto, finché non si vede uno screenshot ("Ranked Battle Royale" nelle pagine di EA;
+# CLASSIFICATA è un'ipotesi per il gioco in italiano)
+_RANKED_TITLE = re.compile(r"\b(RANKED|CLASSIFICAT[AE])\b")
 
 
 # Le letture da provare per i testi della testata: com'è, poi tenendo solo i pixel più bianchi di così
@@ -132,7 +135,10 @@ def _read_header(screen):
 
 
 def _battle_royale(title):
-    """Parole intere, anche al plurale ("BATTLE ROYALE QUADS"): "SQUAD DEATHMATCH" contiene QUAD."""
+    """Parole intere, anche al plurale ("BATTLE ROYALE QUADS"): "SQUAD DEATHMATCH" contiene QUAD.
+    Le ranked prima di tutto, perché il titolo può contenere anche QUAD."""
+    if re.search(_RANKED_TITLE, title):
+        return RANKED
     return next((mode for mode in SQUAD_SIZE if re.search(rf"\b{mode.upper()}S?\b", title)), None)
 
 

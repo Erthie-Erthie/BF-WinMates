@@ -1,7 +1,7 @@
 """Controlli sulla completezza e la coerenza delle partite lette."""
 from .columns import (
-    BATTLE_ROYALE_FIELDS, BY_KEY, CONFIRMED, MULTIPLAYER_FIELDS, PLAYER_FIELDS, SQUAD_SIZE, is_multiplayer, player_key,
-    slots_used)
+    BATTLE_ROYALE_FIELDS, BY_KEY, CONFIRMED, MULTIPLAYER_FIELDS, PLAYER_FIELDS, RANKED, SQUAD_SIZE, is_multiplayer,
+    player_key, slots_used)
 
 
 def find_issues(matches, my_name=""):
@@ -77,7 +77,7 @@ def _missing_values(match):
 
 
 def _unknown_mode(match):
-    if match.get("mode") and match["mode"] not in SQUAD_SIZE and not is_multiplayer(match):
+    if match.get("mode") and match["mode"] not in (*SQUAD_SIZE, RANKED) and not is_multiplayer(match):
         yield _issue("mode", f"Modalità non riconosciuta: {match['mode']}")
 
 

@@ -13,6 +13,7 @@ import { mates } from './views/mates.js';
 import { multiplayer } from './views/multiplayer.js';
 import { officialView } from './views/official.js';
 import { overview } from './views/overview.js';
+import { ranked } from './views/ranked.js';
 import { settings } from './views/settings.js';
 import { scriptNotice } from './views/sheet.js';
 import { specialties } from './views/specialties.js';
@@ -21,7 +22,8 @@ const POLL_MS = 700;
 const PERIODS = [[0, t('Sempre')], [1, t('Oggi')], [7, t('Ultimi 7 giorni')], [30, t('Ultimi 30 giorni')], [90, t('Ultimi 90 giorni')]];
 
 // filtered: la sezione usa i filtri; player: anche la scelta del giocatore;
-// others: anche le partite senza screenshot; local: solo nel programma
+// others: anche le partite senza screenshot; local: solo nel programma;
+// multiplayer, ranked: hanno le loro modalità, quindi dei filtri resta solo il periodo
 // group: 'main' le sezioni principali, più in evidenza; 'tools' quelle di servizio, più piccole e a destra
 const VIEWS = [
   {
@@ -44,6 +46,11 @@ const VIEWS = [
     // Ha la sua scelta della modalità: Quad, Duo e Trio non c'entrano
     id: 'multiplayer', label: t('Multiplayer'), draw: multiplayer, filtered: true, multiplayer: true,
     hero: { image: 'advance', title: t('Multiplayer'), text: t('Breakthrough, Conquest, King of the Hill e le altre modalità') },
+  },
+  {
+    // Le ranked restano fuori dalle Quad: hanno il loro rank e i loro RP
+    id: 'ranked', label: 'Ranked', draw: ranked, filtered: true, ranked: true,
+    hero: { image: 'squad', title: 'Ranked', text: t('Rank, RP e teammates nelle battle royale ranked') },
   },
   {
     id: 'controlli', label: t('Controlli'), group: 'tools', draw: checks, local: true,
@@ -134,7 +141,7 @@ function draw() {
   // filterBar: una sezione può aggiungere le sue scelte accanto ai filtri (il Multiplayer, la modalità)
   const context = { ...state, savedMatches: state.matches, allMatches, matches, filters, refresh, filterBar: find('filters') };
   const hasOthers = view.others && player === state.config.nickname && filterOthers(state.others, filters).length;
-  const isEmpty = view.filtered && !view.multiplayer && !hasOthers
+  const isEmpty = view.filtered && !view.multiplayer && !view.ranked && !hasOthers
     && !(view.id === 'partite' ? matches.length : playerNames(matches).some(({ name }) => name === player));
   find('view').replaceChildren(
     notices(),
@@ -190,7 +197,7 @@ function filterControls(view, allMatches) {
     onchange: (event) => change(name, name === 'days' ? Number(event.target.value) : event.target.value),
   }, options.map(([value, text]) => el('option', { value: String(value), selected: value === filters[name] }, text))));
 
-  if (view.multiplayer) return [select(t('Periodo'), 'days', PERIODS)];
+  if (view.multiplayer || view.ranked) return [select(t('Periodo'), 'days', PERIODS)];
   return [
     select(t('Periodo'), 'days', PERIODS),
     el('div', { class: 'segmented', role: 'group', 'aria-label': t('Modalità') }, SCREENSHOT_MODES.map((mode) => el('button', {

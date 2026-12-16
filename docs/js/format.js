@@ -17,6 +17,8 @@ export const whole = number(0);
 export const decimal = number(1);
 export const ratio = number(2);
 export const percent = number(0, 100, '%');
+// Una variazione, con il segno anche quando è positiva: "+86", "−30"
+export const signed = orDash((value) => `${value > 0 ? '+' : value < 0 ? '−' : ''}${whole(Math.abs(value))}`);
 
 // 1° in italiano e spagnolo, 1st in inglese
 const ORDINALS = new Intl.PluralRules('en', { type: 'ordinal' });

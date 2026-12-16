@@ -127,3 +127,9 @@ class TitleTest(unittest.TestCase):
         self.assertEqual(_battle_royale("BATTLE ROYALE QUADS"), "Quad")
         self.assertEqual(_battle_royale("BATTLE ROYALE DUO"), "Duo")
         self.assertIsNone(_battle_royale("SQUAD DEATHMATCH"))
+
+    def test_ranked_comes_before_the_squad_size(self):
+        self.assertEqual(_battle_royale("RANKED BATTLE ROYALE QUADS"), "Ranked")
+        self.assertEqual(_battle_royale("RANKED BATTLE ROYALE"), "Ranked")
+        self.assertEqual(_battle_royale("BATTLE ROYALE CLASSIFICATA"), "Ranked")
+        self.assertEqual(_battle_royale("UNRANKED QUAD"), "Quad")

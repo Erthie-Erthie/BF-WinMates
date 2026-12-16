@@ -12,7 +12,7 @@ CONTENT_TYPES = {
     ".html": "text/html; charset=utf-8", ".css": "text/css; charset=utf-8",
     ".js": "text/javascript; charset=utf-8", ".svg": "image/svg+xml",
     ".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".bmp": "image/bmp",
-    ".webp": "image/webp",
+    ".webp": "image/webp", ".json": "application/json",     # i valori delle ranked: il browser li vuole così
 }
 PRESENCE_SECONDS = 5
 
@@ -68,6 +68,7 @@ class _Handler(BaseHTTPRequestHandler):
             "/api/nickname/track": lambda data: self.app.track_account(data["name"], data["tracked"]),
             "/api/config": self.app.save_config,
             "/api/language": lambda data: self.app.set_language(data["language"]),
+            "/api/ranked-points": lambda data: self.app.set_ranked_points(data["at"], data["points"]),
             "/api/restore": lambda data: {"restored": self.app.restore_from_sheet()},
             "/api/update": lambda data: {"installed": self.app.update_program()},
             "/api/find-ea-user": lambda data: {"user_id": official.find_user_id(data["ea_id"])},

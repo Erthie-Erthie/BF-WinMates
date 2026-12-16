@@ -53,8 +53,9 @@ export const sheetUrl = (id) => sheetAddress(id, 'edit');
 export const sheetCsvUrl = (id) => sheetAddress(id, 'export?format=csv');
 
 async function loadFromSheet() {
-  const [response, aliases, others] = await Promise.all([
-    fetch(sheetCsvUrl(sheetId)), sheetRows('Soprannomi', 'Nickname'), sheetRows('Altre partite', 'Riferimento')]);
+  const [response, aliases, others, rankedPoints] = await Promise.all([
+    fetch(sheetCsvUrl(sheetId)), sheetRows('Soprannomi', 'Nickname'), sheetRows('Altre partite', 'Riferimento'),
+    sheetRows('RP ranked', 'Letti il')]);
   if (!response.ok) throw new Error(t('Foglio Google non accessibile: deve essere visibile a chiunque abbia il link'));
   // Riga 1: chiavi, riga 2: intestazioni, dalla 3: partite
   const [keys = [], , ...rows] = parseCsv(await response.text());
@@ -66,6 +67,9 @@ async function loadFromSheet() {
     matches,
     aliases: Object.fromEntries(aliases.filter(([, alias]) => alias)),
     others: others.map((row) => Object.fromEntries(OTHER_KEYS.map((key, i) => [key, toValue(key, row[i])]))),
+    // Gli RP letti nel gioco: senza valore sono quelli tolti dall'utente (RANKED_POINTS in bfstats/sheet_backup.py)
+    ranked_points: rankedPoints.filter(([, points]) => /^\d+$/.test(points))
+      .map(([at, points]) => ({ at, points: Number(points) })),
     issues: {},
     config: { nickname: mostFrequent(matches, 'p1_name') },
   };
