@@ -5,6 +5,7 @@ incolla nel foglio stesso: nessuna libreria Google e nessuna chiave da gestire.
 """
 import hashlib
 import json
+import urllib.error
 import urllib.request
 from dataclasses import dataclass
 
@@ -91,8 +92,11 @@ class SheetClient:
             with urllib.request.urlopen(request, timeout=TIMEOUT) as response:
                 answer = json.loads(response.read())
         except ValueError as error:
-            raise SheetError("Risposta non valida dal foglio Google: controlla l'indirizzo "
-                             "dello script e che l'accesso sia impostato su Chiunque") from error
+            raise SheetError("Risposta non valida dal foglio Google: ricontrolla i passaggi di "
+                             "\"Come collegarlo\" nelle Impostazioni") from error
+        except urllib.error.HTTPError as error:     # Google risponde ma rifiuta: script non autorizzato o indirizzo sbagliato
+            raise SheetError(f"Il foglio Google ha rifiutato la richiesta ({error.code}): ricontrolla i "
+                             "passaggi di \"Come collegarlo\" nelle Impostazioni") from error
         except OSError as error:
             raise SheetError(f"Foglio Google non raggiungibile: {error}") from error
         self.outdated = answer.get("version") != script_version()

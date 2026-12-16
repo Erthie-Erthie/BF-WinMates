@@ -46,8 +46,10 @@ export function sheetGuide(config) {
     el('ol', {},
       el('li', {}, tParts('Premi {button}', { button: copyButton() })),
       el('li', {}, tParts('Nel {sheet} apri Estensioni > Apps Script, cancella quello che c’è e incolla.', { sheet: sheetName(config) })),
-      el('li', {}, t('Salva, poi Esegui il deployment > Nuovo deployment > tipo "App web".')),
-      el('li', {}, t('Imposta "Esegui come: me" e "Chi può accedere: Chiunque", poi conferma e autorizza. Google avvisa che l’app non è verificata: è lo script appena incollato. Controlla che lo sviluppatore indicato sia il tuo account, poi premi Avanzate > Vai a…')),
+      // Il deployment non sempre chiede l'autorizzazione: senza, Google rifiuta le richieste del programma (403)
+      el('li', {}, t('Salva e premi Esegui, poi Rivedi autorizzazioni e scegli il tuo account. Google avvisa che l’app non è verificata: è lo script appena incollato. Controlla che lo sviluppatore indicato sia il tuo account, poi premi Avanzate > Vai a… > Consenti.')),
+      el('li', {}, t('Premi Esegui il deployment > Nuovo deployment > tipo "App web".')),
+      el('li', {}, t('Imposta "Esegui come: me" e "Chi può accedere: Chiunque", poi conferma.')),
       el('li', {}, t('Copia l’indirizzo dell’app web, incollalo qui sotto e salva.'))));
 }
 

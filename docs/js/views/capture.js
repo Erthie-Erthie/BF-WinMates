@@ -45,7 +45,8 @@ export function captureCard(config, status, folderInput) {
   showExample();
 
   return card(t('Screenshot con il tasto rapido'), t('Cattura la schermata di fine partita, la salva nella cartella degli screenshot e la legge subito.'),
-    el('div', { class: 'message info' },
+    el('details', { open: !config.capture_enabled },
+      el('summary', {}, t('Come funziona')),
       el('ul', {},
         el('li', {}, t('Esito con un suono e un breve avviso sullo schermo del gioco: due note acute, letto correttamente; una nota bassa, da controllare (con la schermata delle armi premi F e rifallo); due note basse, non è la schermata di fine partita e il file viene eliminato.')),
         el('li', {}, t('Attendi che l\'animazione finisca e compaiano Kill di squadra e Danni di squadra.')),

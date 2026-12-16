@@ -323,6 +323,11 @@ class RestoreTest(unittest.TestCase):
         with patch("urllib.request.urlopen", side_effect=OSError("rete")):
             with self.assertRaisesRegex(ValueError, "non raggiungibile"):
                 app.restore_from_sheet()
+        # Google risponde ma rifiuta (script non autorizzato): si rimanda alla guida
+        refused = HTTPError(app.config.sheet_script_url, 403, "Forbidden", {}, None)
+        with patch("urllib.request.urlopen", side_effect=refused):
+            with self.assertRaisesRegex(ValueError, r"rifiutato la richiesta \(403\): ricontrolla i passaggi"):
+                app.restore_from_sheet()
 
 
 class SheetBackupTest(unittest.TestCase):
