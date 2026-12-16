@@ -3,6 +3,7 @@
 Uso:  .venv\\Scripts\\python -m tools.push_github "Descrizione della modifica"
 Carica solo ciò che è elencato in PUBLISHED, in un unico commit.
 """
+import base64
 import json
 import subprocess
 import sys
@@ -26,13 +27,14 @@ PRIVATE_SETTINGS = ("sheet_id", "sheet_script_url", "sheet_token", "persona_id",
 def main():
     if len(sys.argv) != 2:
         sys.exit(__doc__)
-    files = {path: (PROJECT_DIR / path).read_bytes().decode("utf-8") for path in _published_files()}
-    _refuse_private_data(files)
+    files = {path: (PROJECT_DIR / path).read_bytes() for path in _published_files()}
+    texts = {path: _text(content) for path, content in files.items()}
+    _refuse_private_data({path: text for path, text in texts.items() if text is not None})
 
     parent = _api(f"git/ref/heads/{BRANCH}")["object"]["sha"]
     tree = _api("git/trees", tree=[
-        {"path": path, "mode": "100644", "type": "blob", "content": content}
-        for path, content in files.items()])
+        {"path": path, "mode": "100644", "type": "blob", **_blob(files[path], text)}
+        for path, text in texts.items()])
     if tree["sha"] == _api(f"git/commits/{parent}")["tree"]["sha"]:
         print("Nessuna modifica da pubblicare.")
         return
@@ -48,6 +50,20 @@ def _published_files():
             relative = file.relative_to(PROJECT_DIR)
             if file.is_file() and not EXCLUDED_DIRS & set(relative.parts):
                 yield relative.as_posix()
+
+
+def _text(content):
+    try:
+        return content.decode("utf-8")
+    except UnicodeDecodeError:
+        return None     # un'immagine
+
+
+def _blob(content, text):
+    """Il testo va direttamente nell'albero; un file binario si carica prima a parte, in base64."""
+    if text is not None:
+        return {"content": text}
+    return {"sha": _api("git/blobs", content=base64.b64encode(content).decode("ascii"), encoding="base64")["sha"]}
 
 
 def _refuse_private_data(files):

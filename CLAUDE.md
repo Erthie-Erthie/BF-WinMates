@@ -33,6 +33,7 @@ icona "BF WinMates" sul desktop                avvio normale, senza terminale (p
 .venv\Scripts\python -m bfstats --no-browser   avvio senza aprire il browser (porta 8626)
 .venv\Scripts\python -m unittest               test
 .venv\Scripts\python -m tools.build_digits     ricrea i modelli delle cifre
+.venv\Scripts\python -m tools.build_icon       ricrea docs/icon.png da docs/icon.svg
 .venv\Scripts\python -m tools.push_github "messaggio"   pubblica su GitHub
 ```
 
@@ -142,7 +143,10 @@ dall'utente).
 - **Barra in alto** (15/12, chiesto dall'utente): Panoramica e Teammates sono il cuore del programma e sono più grandi
   (`group: 'main'` in `main.js`); Controlli, Dati ufficiali e Impostazioni sono di servizio, piccole e a destra
   (`group: 'tools'`). Lingua e tema sono solo simboli (bandiera con la V, ☾/☀), così tutto sta su una riga a 1280 px.
-  Icona della scheda del browser: `docs/icon.svg`, uguale a quella del desktop. Nei riquadri confronto e andamento
+  **Icona** (16/12, da un'immagine dell'utente: mirino arancione, tre colonne, stretta di mano, fondo scuro consumato):
+  il disegno è solo in `docs/icon.svg`, che è anche l'icona della scheda del browser. `tools/build_icon.py` lo trasforma
+  in `docs/icon.png` con Edge senza finestra (Pillow non legge gli SVG) e `shortcut.py` ne fa `data/icon.ico` per il
+  desktop. È il primo file binario pubblicato: `push_github` carica i binari come blob in base64. Nei riquadri confronto e andamento
   stanno in fondo (`.foot` in `tiles.js`), alla stessa altezza in tutta la riga. La scelta del giocatore (Panoramica,
   Specialità) mostra solo chi ha almeno 5 partite nella modalità, più l'utente.
 - **Aspetto** (l'utente trovava la pagina "base e noiosa" e i numeri poco leggibili): tabelle ordinabili con
