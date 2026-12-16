@@ -65,6 +65,7 @@ class _Handler(BaseHTTPRequestHandler):
             "/api/nickname/confirm": lambda data: self.app.confirm_player(data["name"], data["confirmed"]),
             "/api/nickname/alias": lambda data: self.app.set_alias(data["name"], data["alias"]),
             "/api/nickname/account": lambda data: self.app.set_account(data["name"], data["ea_id"]),
+            "/api/nickname/track": lambda data: self.app.track_account(data["name"], data["tracked"]),
             "/api/config": self.app.save_config,
             "/api/language": lambda data: self.app.set_language(data["language"]),
             "/api/restore": lambda data: {"restored": self.app.restore_from_sheet()},

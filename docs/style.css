@@ -329,11 +329,20 @@ details > .scroll { margin-top: 8px; }
 .issue ul { margin: 2px 0 0; padding-left: 18px; }
 .issue .open-folder { display: inline-flex; align-items: center; gap: 6px; min-height: 36px; }
 .issue .grow { flex: 1 1 300px; overflow-wrap: anywhere; }
-/* Teammates in Controlli: una riga ciascuno, con le colonne allineate */
+/* Teammates in Controlli: una riga ciascuno, con le colonne allineate.
+   Gruppi separati da una linea: nickname e pulsante | partite | soprannome | spunta e account EA */
 .mate-row {
-  display: grid; grid-template-columns: minmax(140px, 1.2fr) 72px 130px minmax(170px, 1fr) 120px minmax(200px, 1.3fr);
+  /* Ogni riga è una griglia a sé: solo colonne di larghezza fissa o in fr restano allineate all'intestazione */
+  display: grid; grid-template-columns: minmax(140px, 1.2fr) 132px 84px minmax(170px, 1fr) 80px 110px minmax(190px, 1.3fr);
   align-items: center; gap: 8px 12px; padding: 6px 0; border-bottom: 1px solid var(--border);
 }
+.mate-row .group {
+  align-self: stretch; display: flex; align-items: center;
+  border-left: 1px solid var(--border); padding-left: 12px;
+}
+.mate-row .span-2 { grid-column: span 2; }
+.mate-row .off { opacity: .5; }
+.mate-row input[type="checkbox"] { width: 18px; height: 18px; margin: 0; cursor: pointer; }
 .mate-row > form, .mate-row > .cells { display: contents; }
 .mate-row input { min-width: 0; }
 .mate-row strong { overflow-wrap: anywhere; }
@@ -345,6 +354,7 @@ details > .scroll { margin-top: 8px; }
 @media (max-width: 760px) {
   .mate-row { grid-template-columns: 1fr auto auto; }
   .mate-row .field { grid-column: 1 / -1; }
+  .mate-row .group { border-left: none; padding-left: 0; }
   .mate-head { display: none; }
 }
 .form { display: grid; gap: 12px; }

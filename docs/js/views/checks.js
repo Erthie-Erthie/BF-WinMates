@@ -76,9 +76,17 @@ function teammatesCard({ config, allMatches, renames, aliases, accounts, refresh
       ? t('✓ Salvato: {old} ora è {corrected} in {matches} partita.', { old, corrected, matches })
       : t('✓ Salvato: {old} ora è {corrected} in {matches} partite.', { old, corrected, matches });
   });
+  const isTracked = (name) => accounts[name]?.tracked ?? true;
   const find = (name, eaId) => run(async () => {
     await send('nickname/account', { name, ea_id: eaId });
-    return t('✓ Trovato l’account EA {account}: da ora si registrano anche i danni di {name}.', { account: eaId || name, name });
+    const account = eaId || name;
+    return isTracked(name) ? t('✓ Trovato l’account EA {account}: da ora si registrano anche i danni di {name}.', { account, name })
+      : t('✓ Trovato l’account EA {account}.', { account });
+  });
+  const track = (name, tracked) => run(async () => {
+    await send('nickname/track', { name, tracked });
+    return tracked ? t('✓ Da ora si leggono i totali ufficiali di {name}.', { name })
+      : t('I totali ufficiali di {name} non vengono più letti. Le partite e i danni già registrati restano.', { name });
   });
   const saveAlias = (name, alias) => run(async () => {
     await send('nickname/alias', { name, alias });
@@ -86,12 +94,15 @@ function teammatesCard({ config, allMatches, renames, aliases, accounts, refresh
   });
   // Prima quelli da controllare
   const ordered = [...mates.filter((mate) => !isConfirmed(mate)), ...mates.filter(isConfirmed)];
+  // Le colonne sono in quattro gruppi separati da una linea: nickname, partite, soprannome, account EA
   const row = (mate) => el('div', { class: 'mate-row' },
     isConfirmed(mate) ? confirmedName(mate, confirm) : uncheckedName(mate, confirm, correct),
+    played(mate),
     aliasForm(mate.name, aliases[mate.name], saveAlias),
-    accountForm(mate.name, accounts[mate.name], find));
+    trackBox(mate.name, isTracked(mate.name), track),
+    accountForm(mate.name, accounts[mate.name], isTracked(mate.name), find));
   const unchecked = mates.length - mates.filter(isConfirmed).length;
-  const column = (text, explanation) => explained('span', text, explanation);
+  const column = (text, explanation, className) => explained('span', text, explanation, className);
 
   return card(t('I tuoi teammates'),
     t('Uno per riga: chi ha almeno {n} partite con te. Passa sulla "i" di ogni colonna per sapere a cosa serve.', { n: FREQUENT_MATCHES }),
@@ -99,20 +110,20 @@ function teammatesCard({ config, allMatches, renames, aliases, accounts, refresh
     mates.length ? el('div', { class: 'mates' },
       el('div', { class: 'mate-row mate-head' },
         column(unchecked ? t('Nickname ({n} da controllare)', { n: unchecked }) : t('✓ Nickname controllati'),
-          t('Il nome letto dagli screenshot. Nel font del gioco I, l e 1 sono uguali: controlla che sia scritto bene e premi "È giusto", oppure correggilo. Vale per tutte le partite, anche future.')),
-        column(t('Partite'), t('Le partite giocate insieme a te.')), el('span', {}),
-        column(t('Soprannome'), t('Il nome da mostrare al posto del nickname in tutte le statistiche e nella pagina per gli amici. Per toglierlo, svuota la casella e salva.')),
-        column(t('Account EA'), t('Serve per i suoi danni, che arrivano dai totali ufficiali del suo account: solo nelle partite giocate con il programma aperto. Se non viene trovato, scrivi il nome del suo account EA e premi Cerca.')),
-        el('span', {})),
+          t('Il nome letto dagli screenshot. Nel font del gioco I, l e 1 sono uguali: controlla che sia scritto bene e premi "È giusto", oppure correggilo. Vale per tutte le partite, anche future.'), 'span-2'),
+        column(t('Partite'), t('Le partite giocate insieme a te.'), 'group'),
+        column(t('Soprannome'), t('Il nome da mostrare al posto del nickname in tutte le statistiche e nella pagina per gli amici. Per toglierlo, svuota la casella e salva.'), 'group'),
+        column(t('Segui'), t('Con la spunta, mentre il programma è aperto, i totali ufficiali del suo account EA vengono letti ogni 5 minuti da gametools.network: da questi si ricavano i suoi danni in ogni partita. Toglila ai giocatori con cui non giochi più, per evitare richieste inutili: le partite e i danni già registrati restano. Chi raggiunge {n} partite con te è seguito automaticamente.', { n: FREQUENT_MATCHES }), 'group'),
+        column(t('Account EA'), t('Serve per i suoi danni, che arrivano dai totali ufficiali del suo account: solo nelle partite giocate con il programma aperto. Se non viene trovato, scrivi il nome del suo account EA e premi Cerca.'), 'span-2')),
       ordered.map(row)) : null,
     el('p', { class: 'note' }, mates.length ? t('Per correggere chi ha giocato con te meno spesso, apri la partita dalla scheda Partite.')
       : t('Compaiono i teammates con almeno {n} partite insieme.', { n: FREQUENT_MATCHES })),
     renameHistory(Object.entries(renames).filter(([old, corrected]) => old !== corrected)));
 }
 
-const played = ({ matches }) => el('span', { class: 'note' }, String(matches));
+const played = ({ matches }) => el('span', { class: 'note group' }, String(matches));
 
-// Le tre celle del nickname: nome (modificabile se da controllare), partite, pulsante
+// Le due celle del nickname: nome (modificabile se da controllare) e pulsante
 function uncheckedName(mate, confirm, correct) {
   const input = el('input', { value: mate.name, 'aria-label': t('Nickname giusto di {name}', { name: mate.name }) });
   const button = el('button', { class: 'primary' }, t('✓ È giusto'));
@@ -126,11 +137,11 @@ function uncheckedName(mate, confirm, correct) {
       if (name === mate.name) confirm(name, true);
       else correct(mate.name, name);
     },
-  }, input, played(mate), button);
+  }, input, button);
 }
 
 function confirmedName(mate, confirm) {
-  return el('div', { class: 'cells' }, el('strong', { class: 'ok' }, `✓ ${mate.name}`), played(mate),
+  return el('div', { class: 'cells' }, el('strong', { class: 'ok' }, `✓ ${mate.name}`),
     el('button', { type: 'button', onclick: () => confirm(mate.name, false) }, t('Ricontrolla')));
 }
 
@@ -138,11 +149,19 @@ function confirmedName(mate, confirm) {
 function aliasForm(name, alias, save) {
   const input = el('input', { value: alias ?? '', placeholder: t('Soprannome'), 'aria-label': t('Soprannome di {name}', { name }) });
   return el('form', { onsubmit: (event) => { event.preventDefault(); save(name, input.value.trim()); } },
-    el('div', { class: 'field' }, input, el('button', {}, t('Salva'))));
+    el('div', { class: 'field group' }, input, el('button', {}, t('Salva'))));
+}
+
+// La spunta che decide se leggere i suoi totali ufficiali
+function trackBox(name, tracked, track) {
+  return el('label', { class: 'group' }, el('input', {
+    type: 'checkbox', checked: tracked, 'aria-label': t('Segui {name} su gametools.network', { name }),
+    onchange: ({ target }) => track(name, target.checked),
+  }));
 }
 
 // Le due celle dell'account EA: lo stato della ricerca e una casella per scrivere quello giusto
-function accountForm(name, account, find) {
+function accountForm(name, account, tracked, find) {
   let status = el('span', { class: 'note' }, t('Da cercare'));
   if (account?.user_id) status = el('span', { class: 'ok' }, t('✓ Trovato'));
   else if (account) {
@@ -150,8 +169,10 @@ function accountForm(name, account, find) {
     attachTooltip(status, null, [t('Scrivi il nome del suo account EA e premi Cerca. Il nome che si vede nel gioco può essere diverso, o appartenere a un’altra persona: chiedigli quello del suo account EA (è nell’app EA, anche per chi gioca da Steam, o su ea.com).')]);
   }
   const input = el('input', { value: account?.ea_id ?? '', placeholder: name, 'aria-label': t('Account EA di {name}', { name }) });
-  return el('form', { onsubmit: (event) => { event.preventDefault(); find(name, input.value.trim()); } },
-    status, el('div', { class: 'field' }, input, el('button', {}, t('Cerca'))));
+  const field = el('div', { class: 'field' }, input, el('button', {}, t('Cerca')));
+  // Chi non è seguito resta modificabile, ma in secondo piano
+  if (!tracked) [status, field].forEach((cell) => cell.classList.add('off'));
+  return el('form', { onsubmit: (event) => { event.preventDefault(); find(name, input.value.trim()); } }, status, field);
 }
 
 function renameHistory(entries) {

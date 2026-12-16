@@ -115,6 +115,10 @@ class App:
         except official.OfficialError as error:
             raise ValueError(str(error)) from error
 
+    def track_account(self, name, tracked):
+        """Se leggere i totali ufficiali del compagno, da cui arrivano i suoi danni."""
+        self.storage.set_tracked(name, bool(tracked))
+
     def _move_alias(self, old, new):
         aliases = self.storage.aliases()
         if old in aliases:

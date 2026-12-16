@@ -2,8 +2,10 @@ import copy
 import json
 import os
 import re
+import sqlite3
 import tempfile
 import unittest
+from contextlib import closing
 from datetime import datetime
 from pathlib import Path
 from unittest.mock import patch
@@ -551,6 +553,33 @@ class DamageTest(unittest.TestCase):
             damage.find_account(self.storage, "Amico", "Amico_EA")
             self.assertEqual(damage.players(self.config, self.storage), {"7": "Amico", "42": "Io"})
         lookup.assert_called_once_with("Amico_EA")
+
+    def test_an_excluded_teammate_is_not_followed(self):
+        for i in range(5):
+            self.storage.save_match(make_match(f"p-{i}"))
+        with patch("bfstats.damage.find_user_id", return_value="7") as lookup:
+            self.storage.set_tracked("Amico", False)        # escluso prima ancora di cercarlo
+            self.assertEqual(damage.players(self.config, self.storage), {"42": "Io"})
+            lookup.assert_not_called()
+            self.storage.set_tracked("Amico", True)
+            self.assertEqual(damage.players(self.config, self.storage), {"7": "Amico", "42": "Io"})
+            self.storage.set_tracked("Amico", False)
+            damage.find_account(self.storage, "Amico", "Amico_EA")     # una ricerca non cambia la scelta
+            self.assertEqual(damage.players(self.config, self.storage), {"42": "Io"})
+        self.assertFalse(self.storage.accounts()["Amico"]["tracked"])
+
+    def test_accounts_saved_before_the_choice_are_followed(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "old.db"
+            with closing(sqlite3.connect(path)) as db, db:
+                db.execute("CREATE TABLE accounts (name TEXT PRIMARY KEY, ea_id TEXT NOT NULL, "
+                           "user_id TEXT NOT NULL, checked_at TEXT NOT NULL)")
+                db.execute("INSERT INTO accounts VALUES ('Amico', '', '7', '2026-01-01T00:00:00')")
+            self.assertTrue(Storage(path).accounts()["Amico"]["tracked"])
+
+    def test_an_account_is_followed_only_while_he_is_a_regular_teammate(self):
+        self.storage.save_account("Vecchio", "", "8", "2026-01-01T00:00:00")
+        self.assertEqual(damage.players(self.config, self.storage), {"42": "Io"})
 
     def test_the_damage_reaches_the_sheet(self):
         self.storage.save_match(make_match(p2_damage=1200))

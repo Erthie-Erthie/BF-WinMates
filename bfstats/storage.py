@@ -44,7 +44,8 @@ CREATE TABLE IF NOT EXISTS accounts (
     name TEXT PRIMARY KEY,      -- nickname di un compagno
     ea_id TEXT NOT NULL,        -- il nome del suo account EA, se l'utente l'ha scritto perché è diverso
     user_id TEXT NOT NULL,      -- il suo numero EA: vuoto se non è stato trovato
-    checked_at TEXT NOT NULL
+    checked_at TEXT NOT NULL,   -- quando è stato cercato: vuoto se non ancora
+    tracked INTEGER NOT NULL DEFAULT 1  -- 0: l'utente ha scelto di non leggere più i suoi totali ufficiali
 );
 CREATE TABLE IF NOT EXISTS damage_baseline (
     user_id TEXT PRIMARY KEY,
@@ -63,8 +64,11 @@ class Storage:
         self._path.parent.mkdir(parents=True, exist_ok=True)
         with closing(self._connect()) as db:
             db.executescript(_SCHEMA)
-            if "changed_at" not in {column[1] for column in db.execute("PRAGMA table_info(renames)")}:
-                db.execute("ALTER TABLE renames ADD COLUMN changed_at TEXT NOT NULL DEFAULT ''")
+            # Colonne aggiunte dopo: gli archivi creati prima non le hanno
+            for table, column in (("renames", "changed_at TEXT NOT NULL DEFAULT ''"),
+                                  ("accounts", "tracked INTEGER NOT NULL DEFAULT 1")):
+                if column.split()[0] not in {row[1] for row in db.execute(f"PRAGMA table_info({table})")}:
+                    db.execute(f"ALTER TABLE {table} ADD COLUMN {column}")
 
     def _connect(self):
         return sqlite3.connect(self._path, timeout=10)
@@ -197,13 +201,20 @@ class Storage:
 
     # Danni dei singoli giocatori
     def accounts(self):
-        """{nickname: {"ea_id", "user_id", "checked_at"}}"""
-        rows = self._query("SELECT name, ea_id, user_id, checked_at FROM accounts")
-        return {name: {"ea_id": ea_id, "user_id": user_id, "checked_at": checked_at}
-                for name, ea_id, user_id, checked_at in rows}
+        """{nickname: {"ea_id", "user_id", "checked_at", "tracked"}}"""
+        rows = self._query("SELECT name, ea_id, user_id, checked_at, tracked FROM accounts")
+        return {name: {"ea_id": ea_id, "user_id": user_id, "checked_at": checked_at, "tracked": bool(tracked)}
+                for name, ea_id, user_id, checked_at, tracked in rows}
 
     def save_account(self, name, ea_id, user_id, checked_at):
-        self._execute("INSERT OR REPLACE INTO accounts VALUES (?, ?, ?, ?)", name, ea_id, user_id, checked_at)
+        """L'esito di una ricerca: la scelta di seguirlo resta com'era."""
+        self._execute("INSERT INTO accounts (name, ea_id, user_id, checked_at) VALUES (?, ?, ?, ?) "
+                      "ON CONFLICT (name) DO UPDATE SET ea_id = excluded.ea_id, user_id = excluded.user_id, "
+                      "checked_at = excluded.checked_at", name, ea_id, user_id, checked_at)
+
+    def set_tracked(self, name, tracked):
+        self._execute("INSERT INTO accounts VALUES (?, '', '', '', ?) "
+                      "ON CONFLICT (name) DO UPDATE SET tracked = excluded.tracked", name, int(tracked))
 
     def damage_baseline(self, user_id):
         rows = self._query("SELECT data FROM damage_baseline WHERE user_id = ?", user_id)
