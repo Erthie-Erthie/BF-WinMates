@@ -70,7 +70,8 @@ const filters = {
   mode: 'Quad', ranked: RANKED_CHOICES.find((choice) => choice === localStorage.getItem(RANKED_KEY)) ?? 'quad',
   days: 0, player: '', otherModes: localStorage.getItem(OTHER_MODES_KEY) === 'true',
 };
-const RANKED_LABELS = { quad: 'Quad', ranked: 'Ranked', both: 'Quad + Ranked' };
+// Accanto al pulsante Quad: le Quad non classificate si chiamano Normal
+const RANKED_LABELS = { quad: 'Normal', ranked: 'Ranked', both: 'Normal + Ranked' };
 
 const find = (id) => document.getElementById(id);
 const currentView = () => VIEWS.find(({ id }) => id === location.hash.slice(1)) ?? VIEWS[0];

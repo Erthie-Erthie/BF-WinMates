@@ -211,6 +211,11 @@ h2.explained { width: fit-content; }
 .squad .grid h3 { margin-bottom: 8px; }
 .ranking.teams td { width: 22%; }
 .ranking.teams td:first-child { width: 34%; }
+/* Classifica dei teammates: una colonna per voce, sotto il valore del teammate quello dell'utente insieme a lui */
+.ranking.metrics td { width: 14%; font-size: 18px; }
+.ranking.metrics td:first-child { width: 22%; }
+.ranking.metrics td small.mine { display: block; margin: 4px 0 0; color: var(--text-2); }
+.ranking.metrics td small.mine .comparison { margin-left: 4px; }
 
 /* I giocatori di una squadra, nello stesso colore in tutti i grafici */
 .s1 { --mark: var(--s1); }
