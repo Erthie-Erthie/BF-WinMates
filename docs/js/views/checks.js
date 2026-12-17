@@ -15,23 +15,24 @@ export function checks({
   // Gli RP letti nel gioco servono solo a chi gioca le ranked
   const ranked = rankedSeason(allMatches, config.nickname, readings);
   const playsRanked = ranked && (ranked.readings.length || allMatches.some(isRanked));
-  return el('div', { class: 'stack' },
+  // I due elenchi affiancati in alto, ognuno scorre da solo; sotto teammates e RP
+  return el('div', { class: 'stack checks fill' }, el('div', { class: 'pair' },
     card(t('Partite da controllare'),
       t('Valori mancanti e totali che non tornano. Se i dati sono giusti così, puoi confermarli.'),
       wrong.length
-        ? wrong.map((match) => el('div', { class: 'issue' },
+        ? el('div', { class: 'list' }, wrong.map((match) => el('div', { class: 'issue' },
           el('div', { class: 'grow' },
             el('strong', {}, `⚠ ${match.file}`),
             el('span', { class: 'note' }, ` ${match.mode ?? ''}, ${format.date(match.date)}`),
             el('ul', {}, issues[match.id].map(({ message }) => el('li', {}, translated(message))))),
           folderButton(match.id),
-          el('button', { onclick: () => editMatch(match, { issues, columns, refresh }) }, t('Controlla'))))
+          el('button', { onclick: () => editMatch(match, { issues, columns, refresh }) }, t('Controlla')))))
         : el('p', {}, t('✓ Tutte le partite sono complete.'))),
     card(t('File non usati'), t('Immagini nella cartella che non vengono usate: non sembrano la schermata "Your squad", oppure sono di partite in cui non c’eri.'),
       rejected.length
-        ? rejected.map(({ file, error }) => el('div', { class: 'issue' },
-          el('div', { class: 'grow' }, file, el('div', { class: 'note' }, translated(error))), folderButton(file)))
-        : el('p', {}, t('✓ Nessuno.'))),
+        ? el('div', { class: 'list' }, rejected.map(({ file, error }) => el('div', { class: 'issue' },
+          el('div', { class: 'grow' }, file, el('div', { class: 'note' }, translated(error))), folderButton(file))))
+        : el('p', {}, t('✓ Nessuno.')))),
     teammatesCard({ config, allMatches, renames, aliases, accounts, refresh }),
     playsRanked ? readingsCard(ranked, refresh) : null);
 }

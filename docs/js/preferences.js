@@ -37,22 +37,20 @@ export function languagePicker() {
 
 export function themeButton() {
   const root = document.documentElement;
-  const system = matchMedia('(prefers-color-scheme: dark)');
-  const current = () => root.dataset.theme ?? (system.matches ? 'dark' : 'light');
+  const isDark = () => root.dataset.theme === 'dark';       // lo imposta theme.js
   const button = el('button', { type: 'button', class: 'theme' });
   // Solo il simbolo, come la bandiera della lingua: il nome compare passandoci sopra
   const label = () => {
-    const dark = current() === 'dark';
+    const dark = isDark();
     button.textContent = dark ? '☀' : '☾';
     button.title = dark ? t('Tema chiaro') : t('Tema scuro');
     button.setAttribute('aria-label', button.title);
   };
   button.addEventListener('click', () => {
-    root.dataset.theme = current() === 'dark' ? 'light' : 'dark';
+    root.dataset.theme = isDark() ? 'light' : 'dark';
     localStorage.setItem('theme', root.dataset.theme);
     label();
   });
-  system.addEventListener('change', label);
   label();
   return button;
 }

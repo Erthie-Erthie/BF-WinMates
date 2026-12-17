@@ -31,7 +31,8 @@ export function matchList({
     label, get: (match) => match[key], show: (value) => (value === null ? '–' : show(value)),
     cellClass: (match) => (wrong(match, key) ? 'wrong' : ''), ...options,
   });
-  return card(t('Partite'), readOnly
+  // fill: nella scheda Partite scorre solo la tabella
+  const section = card(t('Partite'), readOnly
     ? t('Dalla più recente. Clicca un’intestazione per ordinare. Le partite senza screenshot vengono dai totali ufficiali: si conoscono solo i tuoi dati, e quelle giocate fra due letture restano insieme.')
     : t('Dalla più recente. Clicca un’intestazione per ordinare, una riga per vedere lo screenshot e correggere i dati. Le partite senza screenshot vengono dai totali ufficiali: si conoscono solo i tuoi dati, e quelle giocate fra due letture restano insieme.'),
   table([
@@ -67,6 +68,8 @@ export function matchList({
   ], rows, {
     id: 'partite', onRowClick: readOnly ? null : edit, canClick: ({ official }) => !official,
   }));
+  section.classList.add('fill');
+  return section;
 }
 
 const ownFigures = ({ deaths, assists, score }) => t('{deaths} morti, {assists} assist, {score} punti · senza screenshot', {

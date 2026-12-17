@@ -1,13 +1,14 @@
 // Avvio, navigazione e filtri. I contenuti sono in views/.
 import { keepProgramOpen, loadState, readOnly, send } from './data.js';
 import { attachTooltip, el } from './dom.js';
-import { hero } from './hero.js';
+import { hero, joinTopbar, preload } from './hero.js';
 import { language, t, translated } from './i18n.js';
 import { languagePicker, themeButton } from './preferences.js';
 import {
   FREQUENT_MATCHES, RANKED_CHOICES, SCREENSHOT_MODES, chosenModes, filterMatches, filterOthers, hasRankedChoice,
   modeLabel, onlyRanked, playerNames, RANKED, withAliases,
 } from './stats.js';
+import { changePage } from './transitions.js';
 import { checks } from './views/checks.js';
 import { matchList } from './views/matches.js';
 import { mates } from './views/mates.js';
@@ -25,7 +26,7 @@ const PERIODS = [[0, t('Sempre')], [1, t('Oggi')], [7, t('Ultimi 7 giorni')], [3
 // others: anche le partite senza screenshot; local: solo nel programma;
 // multiplayer: ha le sue modalità, quindi dei filtri resta solo il periodo
 // group: 'main' le sezioni principali, più in evidenza; 'tools' quelle di servizio, più piccole e a destra,
-// dopo il pulsante Aggiorna
+// dopo il pulsante Aggiorna; fit: la pagina sta nella finestra e scorrono solo gli elenchi (classe "fill")
 const VIEWS = [
   {
     id: 'teammates', label: t('Teammates'), group: 'main', draw: mates, filtered: true,
@@ -46,11 +47,11 @@ const VIEWS = [
     hero: { image: 'advance', title: t('Multiplayer'), text: t('Breakthrough, Conquest, King of the Hill e le altre modalità') },
   },
   {
-    id: 'controlli', label: t('Controlli'), group: 'tools', draw: checks, local: true,
+    id: 'controlli', label: t('Controlli'), group: 'tools', draw: checks, local: true, fit: true,
     hero: { image: 'trench', title: t('Controlli'), text: t('Dati da verificare e nickname') },
   },
   {
-    id: 'partite', label: t('Partite'), group: 'tools', draw: matchList, filtered: true, others: true,
+    id: 'partite', label: t('Partite'), group: 'tools', draw: matchList, filtered: true, others: true, fit: true,
     hero: { image: 'assault', title: t('Partite'), text: t('Le partite importate e quelle registrate senza screenshot') },
   },
   {
@@ -64,6 +65,7 @@ const VIEWS = [
 ].filter((view) => !view.local || !readOnly);
 
 let state = null;
+let shownView = null;
 const OTHER_MODES_KEY = 'other-modes';      // la spunta resta salvata nel browser
 const RANKED_KEY = 'ranked-choice';        // anche Quad, ranked o tutte e due
 const filters = {
@@ -131,7 +133,9 @@ async function showNewMatches() {
 
 function draw() {
   const view = currentView();
+  shownView = view;
   find('tooltip').hidden = true;
+  document.body.classList.toggle('fit', Boolean(view.fit));
   drawTabs(view);
   drawStatus();
   // Le sezioni con i filtri mostrano i soprannomi, le altre i nickname del gioco, per poterli correggere
@@ -178,7 +182,7 @@ function drawTabs(current) {
   const problems = Object.keys(state.issues).length + (state.rejected?.length ?? 0);
   const tab = (view) => el('button', {
     class: view.group === 'main' ? 'main' : null, 'aria-current': view === current ? 'page' : null,
-    onclick: () => { location.hash = view.id; },
+    onclick: () => { location.hash = view.id; }, onpointerenter: () => preload(view.hero),
   }, view.label, view.id === 'controlli' && problems ? el('span', { class: 'badge' }, ` ${problems}`) : null);
   // Il pulsante Aggiorna sta fra le statistiche di gioco e le sezioni di servizio
   find('game-tabs').replaceChildren(...VIEWS.filter(({ group }) => group !== 'tools').map(tab));
@@ -242,6 +246,9 @@ find('preferences').replaceChildren(languagePicker(), themeButton());
 find('tabs').setAttribute('aria-label', t('Sezioni'));
 find('footer').replaceChildren(t('Progetto amatoriale, non affiliato a Electronic Arts né approvato da EA. Immagini di Battlefield 6 © Electronic Arts, dalla pagina Steam del gioco.'));
 document.addEventListener('visibilitychange', showNewMatches);
-window.addEventListener('hashchange', () => { if (state) draw(); });
+window.addEventListener('hashchange', () => {
+  if (state) changePage(draw, VIEWS.indexOf(currentView()) > VIEWS.indexOf(shownView));
+});
+joinTopbar(document.querySelector('.topbar'));
 keepProgramOpen();
 refresh();

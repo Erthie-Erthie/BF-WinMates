@@ -1,7 +1,7 @@
 /* Ogni colore è light-dark(chiaro, scuro): quale dei due vale lo decide color-scheme.
    Arancione per i comandi, blu per i dati; s1-s4 sono i giocatori, in un ordine leggibile dai daltonici. */
 :root {
-  color-scheme: light dark;
+  color-scheme: dark;
   --page: light-dark(#f3f4f5, #0b0c0e);
   --surface: light-dark(#ffffff, #191919);
   --raised: light-dark(#f6f7f8, #222324);
@@ -22,10 +22,13 @@
   --critical: #dc3c3d;
   --better: light-dark(#006c10, #53c556);
   --worse: light-dark(#b92021, #f28183);
+  --width: clamp(1320px, 62vw, 1800px);     /* larghezza della pagina: sugli schermi larghi si allarga */
+  --gutter: max(24px, (100vw - var(--width)) / 2 + 24px);     /* margine che allinea la barra in alto alla pagina */
+  --shadow: light-dark(0 1px 2px rgb(0 0 0 / 0.06), 0 1px 0 rgb(255 255 255 / 0.04) inset);
+  --ease: cubic-bezier(0.2, 0, 0, 1);
   --display: Bahnschrift, "DIN Alternate", "Roboto Condensed", "Segoe UI", system-ui, sans-serif;
 }
 :root[data-theme="light"] { color-scheme: light; }
-:root[data-theme="dark"] { color-scheme: dark; }
 
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
@@ -53,14 +56,28 @@ small { font-size: 12px; font-weight: 400; color: var(--text-2); }
 .topbar {
   position: sticky; top: 0; z-index: 5;
   display: flex; flex-wrap: wrap; align-items: center; gap: 0 16px;
-  padding: 0 24px; min-height: 56px; background: var(--surface); border-bottom: 1px solid var(--border);
+  padding: 0 var(--gutter); min-height: 56px; border-bottom: 1px solid transparent;
+  /* Sempre scura, in entrambi i temi: sta sopra l'immagine della sezione */
+  color-scheme: dark; color: var(--text); --text-2: #c6c9cd;
+  transition: background-color 200ms, border-color 200ms;
 }
+/* Scorrendo, l'immagine se ne va e sotto passano i contenuti: la barra diventa piena */
+.topbar.scrolled { background: rgb(20 21 23 / 0.94); backdrop-filter: blur(10px); border-bottom-color: var(--border); }
 nav { flex: 1; display: flex; flex-wrap: wrap; align-self: stretch; }
 /* Le schede, non il pulsante Aggiorna che sta fra loro */
 nav :is(.game, .tools) button {
-  border: 0; border-bottom: 3px solid transparent; border-radius: 0; background: none; color: var(--text-2); min-height: 56px;
+  position: relative; border: 0; border-radius: 0; background: none; color: var(--text-2); min-height: 56px;
+  transition: color 150ms;
 }
-nav button[aria-current="page"] { color: var(--text); border-bottom-color: var(--brand); font-weight: 600; }
+nav :is(.game, .tools) button:hover { background: none; color: #ffffff; }
+nav button[aria-current="page"] { color: var(--text); font-weight: 600; }
+/* La linea sotto la scheda aperta; passando col mouse su un'altra ne compare una più tenue */
+nav :is(.game, .tools) button::after {
+  content: ""; position: absolute; inset: auto 8px 0; height: 3px; border-radius: 3px 3px 0 0; background: var(--brand);
+  transform: scaleX(0); opacity: 0.5; transition: transform 200ms var(--ease);
+}
+nav :is(.game, .tools) button:hover::after { transform: none; }
+nav :is(.game, .tools) button[aria-current="page"]::after { transform: none; opacity: 1; }
 /* Teammates e Personal Stats sono il cuore del programma; Controlli, Partite, Dati ufficiali e Impostazioni sono di
    servizio. Fra i due gruppi, al centro, il pulsante Aggiorna con l'esito sotto */
 nav .game, nav .tools { display: flex; }
@@ -87,26 +104,65 @@ nav .tools button { font-size: 13px; padding-inline: 8px; white-space: nowrap; }
 .languages .menu button:hover { background: rgb(127 127 127 / 0.12); }
 .flag { display: block; width: 24px; height: 16px; border-radius: 2px; overflow: hidden; box-shadow: 0 0 0 1px var(--border); }
 .flag svg { display: block; width: 100%; height: 100%; }
-main { max-width: 1320px; margin: 0 auto; padding: 20px 24px 32px; }
-footer { max-width: 1320px; margin: 0 auto; padding: 0 24px 24px; color: var(--text-2); font-size: 12px; }
+main { position: relative; max-width: var(--width); margin: 0 auto; padding: 16px 24px 32px; }     /* relative: sopra l'immagine */
+footer { max-width: var(--width); margin: 0 auto; padding: 0 24px 24px; color: var(--text-2); font-size: 12px; }
 
 /* Immagine di sezione: sempre scura, in entrambi i temi */
-.hero { position: relative; overflow: hidden; background: linear-gradient(110deg, #14171a, #3a2a20); color: #ffffff; }
-.hero .picture { position: absolute; inset: 0; background-size: cover; background-position-x: center; }
+.hero { position: relative; color: #ffffff; }
+/* Parte dietro la barra in alto (--topbar: la sua altezza, da hero.js) e, nel tema scuro, sfuma sotto i filtri */
+.hero .picture {
+  position: absolute; inset: calc(-1 * var(--topbar, 57px)) 0 -170px; background: #0b0c0e center / cover no-repeat;
+  mask-image: linear-gradient(#000 35%, transparent);
+}
+:root[data-theme="light"] .hero .picture { bottom: 0; mask-image: none; }
 .hero .picture::after {
   content: ""; position: absolute; inset: 0;
-  background: linear-gradient(90deg, rgba(8, 9, 11, 0.88), rgba(8, 9, 11, 0.45) 45%, rgba(8, 9, 11, 0.05));
+  background: linear-gradient(rgb(8 9 11 / 0.72), rgb(8 9 11 / 0.5));     /* velo: le scritte si leggono su ogni immagine */
 }
-.hero .caption { position: relative; max-width: 1320px; margin: 0 auto; padding: 120px 24px 32px; }
-.hero h2 { font-size: 40px; line-height: 1.1; text-transform: uppercase; letter-spacing: 0.03em; }
-.hero h2::before { content: ""; display: block; width: 56px; height: 4px; margin-bottom: 12px; background: var(--brand); }
+/* Le immagini sono larghe 1920 px: sugli schermi più larghi non si ingrandiscono (i volti diventavano enormi), restano al
+   centro e sfumano ai lati */
+@media (min-width: 1921px) {
+  .hero .picture { background-size: 1920px auto; }
+  .hero .picture::after {
+    background: linear-gradient(90deg, #0b0c0e calc(50% - 955px), transparent calc(50% - 600px),
+      transparent calc(50% + 600px), #0b0c0e calc(50% + 955px)), linear-gradient(rgb(8 9 11 / 0.72), rgb(8 9 11 / 0.5));
+  }
+}
+/* Titolo e descrizione sulla stessa riga */
+.hero .caption { position: relative; max-width: var(--width); margin: 0 auto; padding: 10px 24px 12px; text-shadow: 0 1px 3px rgb(0 0 0 / 0.7);
+  display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 16px; }
+.hero h2 { font-size: 24px; line-height: 1.2; text-transform: uppercase; letter-spacing: 0.03em; white-space: nowrap; }
+.hero h2::before { content: ""; display: inline-block; width: 4px; height: 0.85em; margin-right: 12px; background: var(--brand); }
+.hero p { font-size: 14px; color: rgb(255 255 255 / 0.85); }
+
+/* Partite e Controlli (fit in main.js): la pagina sta nella finestra e scorrono solo gli elenchi. Le parti "fill"
+   prendono lo spazio rimasto, ma se hanno poche righe restano basse. Sui telefoni la pagina scorre come le altre */
+@media (min-width: 701px) {
+  body.fit { display: flex; flex-direction: column; height: 100vh; height: 100dvh; }
+  body.fit > :not(main) { flex-shrink: 0; }
+  body.fit > main { flex: 1; min-height: 0; width: 100%; display: flex; flex-direction: column; padding-bottom: 16px;
+    overflow: auto; }
+  body.fit :is(main, #view) > :not(#view, .fill) { flex-shrink: 0; }
+  body.fit #view { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+  body.fit footer { padding-bottom: 12px; }
+  body.fit .fill { flex: 0 1 auto; min-height: 0; display: flex; flex-direction: column; }
+  body.fit .fill > .scroll { flex: 1 1 auto; min-height: 0; max-height: none; }
+  /* Controlli: i due elenchi affiancati scorrono ognuno da solo, teammates e RP sotto restano interi.
+     Con una finestra molto bassa gli elenchi non scendono sotto i 220 px e scorre anche main (overflow sotto) */
+  body.fit .checks { gap: 16px; }
+  body.fit .checks > :not(.pair) { flex-shrink: 0; }
+  body.fit .checks .pair { flex: 0 1 auto; min-height: 220px; grid-template-columns: 3fr 2fr; grid-template-rows: minmax(0, 1fr); }
+  body.fit .pair > .card { display: flex; flex-direction: column; min-height: 0; }
+  body.fit .pair .list { flex: 1 1 auto; min-height: 0; overflow: auto; }
+}
+.pair { display: grid; gap: 16px; grid-template-columns: minmax(0, 1fr); }
 
 /* Controlli */
 button, select, input {
   font: inherit; color: inherit; border: 1px solid var(--axis); border-radius: 4px;
   background: var(--surface); padding: 6px 10px;
 }
-button { cursor: pointer; }
+button { cursor: pointer; transition: background-color 150ms, border-color 150ms, color 150ms; }
 button:hover:not(:disabled) { background: var(--grid); }
 button:disabled { opacity: 0.5; cursor: default; }
 button.primary { background: var(--brand); border-color: var(--brand); color: var(--on-brand); font-weight: 600; }
@@ -114,7 +170,7 @@ button.primary:hover:not(:disabled) { background: #ff8a4d; }
 :focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
 .filters { display: flex; flex-wrap: wrap; align-items: end; gap: 12px 16px; margin-bottom: 16px; }
 .filters:empty { display: none; }
-.filters label { display: grid; gap: 2px; font-size: 12px; color: var(--text-2); }
+.filters label { display: grid; gap: 2px; font-size: 12px; color: light-dark(#5f6266, #c6c9cd); }     /* più chiare: stanno sull'immagine */
 .filters label.check { display: flex; align-items: center; gap: 8px; padding: 7px 0; font-size: 14px; cursor: pointer; }
 .filters label.check input { width: 18px; height: 18px; margin: 0; accent-color: var(--brand); }
 .filters select { font-size: 15px; color: var(--text); }
@@ -127,9 +183,10 @@ button.primary:hover:not(:disabled) { background: #ff8a4d; }
 
 /* Schede */
 .stack { display: grid; gap: 20px; grid-template-columns: minmax(0, 1fr); }
-.grid { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); }
+.grid { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 600px), 1fr)); }
+.charts .grid { grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); }
 .grid > .wide { grid-column: 1 / -1; }
-.card { background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 18px; min-width: 0; }
+.card { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 18px; min-width: 0; box-shadow: var(--shadow); }
 .card > h2 { margin-bottom: 12px; }
 .card > .note { margin-bottom: 12px; }
 .card > h2 + .note { margin-top: -10px; }
@@ -146,11 +203,11 @@ h2.explained { width: fit-content; }
 
 /* Riquadri con un numero */
 .tiles { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); }
-.tiles:has(.lead) { grid-template-columns: repeat(auto-fit, minmax(min(100%, 250px), 1fr)); }
+.tiles:has(.lead) { grid-template-columns: repeat(auto-fit, minmax(min(100%, max(250px, (100% - 36px) / 4)), 1fr)); }     /* al massimo 4 per riga */
 .tile {
   position: relative; display: flex; flex-direction: column; gap: 6px;
   background: var(--surface); border: 1px solid var(--border); border-top: 3px solid var(--muted-mark);
-  border-radius: 8px; padding: 14px 16px;
+  border-radius: 10px; padding: 14px 16px; box-shadow: var(--shadow);
 }
 .tile .body { display: grid; align-content: start; gap: 4px; }
 .tile .foot { margin-top: auto; display: grid; gap: 4px; }
@@ -173,7 +230,7 @@ h2.explained { width: fit-content; }
 /* Partite migliori */
 .best-games { display: grid; gap: 12px; margin-top: 12px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); }
 .best-game {
-  display: grid; align-content: start; gap: 8px; padding: 16px; border-radius: 8px;
+  display: grid; align-content: start; gap: 8px; padding: 16px; border-radius: 10px; box-shadow: var(--shadow);
   border: 1px solid var(--border); border-left: 4px solid var(--brand); background: var(--surface);
 }
 .best-game .label .place { margin-left: auto; }
@@ -301,6 +358,7 @@ td:first-child { font-weight: 600; }
 tbody tr:last-child td { border-bottom: 0; }
 .pinned td { background: color-mix(in srgb, var(--brand) 12%, var(--surface)); border-bottom: 3px solid var(--brand); font-weight: 600; }
 tbody tr.clickable { cursor: pointer; }
+td { transition: background-color 120ms; }
 tbody tr:hover td { background: var(--raised); }
 tbody tr[aria-current] td { background: color-mix(in srgb, var(--brand) 12%, var(--surface)); }
 tbody tr[aria-current] td:first-child { box-shadow: inset 4px 0 0 var(--brand); }
@@ -401,12 +459,36 @@ dialog legend { font-weight: 600; margin-bottom: 4px; padding: 0; }
 .actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 
 @media (max-width: 700px) {
-  .topbar { position: static; padding: 8px 16px; }
+  .topbar { position: relative; padding: 8px 16px; }     /* relative: resta davanti all'immagine */
   nav :is(.game, .tools) button { min-height: 40px; }
   main { padding: 16px; }
-  .hero .caption { padding: 40px 16px 20px; }
-  .hero h2 { font-size: 30px; }
+  .hero .caption { padding: 10px 16px; }
+  .hero .picture { bottom: 0; mask-image: none; }
+  .hero h2 { font-size: 20px; }
   .ranking td { padding: 10px; font-size: 16px; }
   .ranking th button { padding: 9px 10px; }
   .ranking td small { display: block; margin-left: 0; }
+}
+
+/* Cambio di sezione (transitions.js). La barra resta ferma e la linea arancione scorre fino alla nuova scheda; le
+   immagini si dissolvono; il contenuto vecchio sfuma subito, il nuovo entra da destra o da sinistra secondo la
+   posizione della scheda. --direction: 1 o -1; --scrolled: di quanto era scesa la pagina vecchia */
+.topbar { view-transition-name: topbar; }
+nav button[aria-current="page"]::after { view-transition-name: tab-line; }
+.hero .picture { view-transition-name: picture; }
+.hero .caption { view-transition-name: caption; }
+main { view-transition-name: page; }
+::view-transition { pointer-events: none; }     /* si può già cliccare altro */
+::view-transition-group(*) { animation-duration: 320ms; animation-timing-function: var(--ease); }
+::view-transition-group(page), ::view-transition-group(caption), ::view-transition-group(picture) { animation: none; }
+::view-transition-old(picture), ::view-transition-new(picture) { animation-duration: 450ms; }
+::view-transition-old(page), ::view-transition-old(caption) { animation: page-out 110ms ease-in both; }
+::view-transition-new(page), ::view-transition-new(caption) { animation: page-in 300ms 70ms var(--ease) both; }
+@keyframes page-out {
+  from { transform: translateY(var(--scrolled, 0)); }
+  to { opacity: 0; transform: translate(calc(var(--direction, 1) * -16px), var(--scrolled, 0)); }
+}
+@keyframes page-in { from { opacity: 0; transform: translateX(calc(var(--direction, 1) * 36px)); } }
+@media (prefers-reduced-motion: reduce) {
+  *, ::before, ::after { transition: none !important; }
 }

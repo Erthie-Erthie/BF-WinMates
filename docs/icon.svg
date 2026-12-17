@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="34 30 370 370">
 <!-- Icona di BF WinMates: mirino, tre colonne e una stretta di mano. È anche l'icona del desktop:
-     dopo una modifica, ricreare docs/icon.png con  python -m tools.build_icon -->
+     dopo una modifica, ricreare docs/icon.png con  python -m tools.build_icon  e aumentare ?v= in index.html -->
 <defs>
   <linearGradient id="dark" x1="0" y1="0" x2="0" y2="1">
     <stop offset="0" stop-color="#23272e"/><stop offset="1" stop-color="#0c0e13"/>
