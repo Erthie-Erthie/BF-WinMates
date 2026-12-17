@@ -9,6 +9,7 @@ from bfstats.columns import NAME_KEYS
 from bfstats.names import skeleton
 from bfstats.reading import layout
 from bfstats.reading.reader import NotAMatchScreenshot, _battle_royale, _read_name, read_match
+from bfstats.reading.text import best_other_script
 from tests.local_data import load_verified
 
 VERIFIED = load_verified()
@@ -141,4 +142,18 @@ class NameTest(unittest.TestCase):
             def lines(self, region, white_above=None):
                 return ["Nome—X"]
 
+            def other_script(self, region):
+                return None
+
         self.assertEqual(_read_name(Screen(), None), "Nome-X")
+
+    def test_other_scripts(self):
+        # Gli ideogrammi senza gli spazi che l'OCR mette fra l'uno e l'altro
+        self.assertEqual(best_other_script(["Player1", "龍 之 介"]), "龍之介")
+        self.assertEqual(best_other_script(["김 철 수"]), "김철수")
+        self.assertEqual(best_other_script(["Дмитрий"]), "Дмитрий")
+        # Lettere cirilliche uguali a quelle latine: il nome è latino
+        self.assertIsNone(best_other_script(["ВОВ", "Player"]))
+        # Una lettera latina scambiata per un ideogramma non basta
+        self.assertIsNone(best_other_script(["Player丨"]))
+        self.assertIsNone(best_other_script([]))

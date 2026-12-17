@@ -72,6 +72,7 @@ function statusLine({ capture_enabled: enabled, capture_hotkey: key }, { active,
   if (last) {
     const result = {
       ok: () => t('✓ letto senza problemi'),
+      small: () => t('✓ letto senza problemi: {players} giocatori nella squadra', { players: last.message }),
       wrong: () => t('scartato: {reason}', { reason: translated(last.message) }),
     }[last.verdict]?.() ?? `⚠ ${translated(last.message)}`;
     lines.push(t('Ultimo screenshot alle {time}: {result}', { time: last.time, result }) + (last.file ? ` (${last.file})` : ''));

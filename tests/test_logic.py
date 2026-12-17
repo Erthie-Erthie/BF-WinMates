@@ -15,7 +15,7 @@ from urllib.request import urlopen
 
 from bfstats import damage, official, recorder, sheet_client, sheets
 from bfstats.app import App
-from bfstats.checks import find_issues
+from bfstats.checks import find_issues, small_squad
 from bfstats.columns import COLUMNS, CONFIRMED, MULTIPLAYER_MODES, PLAYER_NUMBERS, RANKED, SQUAD_SIZE, parse_value
 from bfstats.config import Config
 from bfstats.importer import import_folder, played_at
@@ -94,6 +94,16 @@ class ChecksTest(unittest.TestCase):
     def test_multiplayer_has_a_result_instead_of_placement_and_totals(self):
         self.assertEqual(messages(multiplayer_match()), {})
         self.assertEqual(messages(multiplayer_match(outcome=None)), {"m-1": ["Manca: Risultato"]})
+
+    def test_multiplayer_squad_can_have_fewer_players(self):
+        """Senza totale di squadra le schede lette sono tutta la squadra: tre giocatori non sono un errore."""
+        empty = {f"p4_{field}": None for field in (
+            "name", "level", "score", "kills", "deaths", "assists", "highlight", "highlight_value")}
+        three = multiplayer_match(**empty)
+        self.assertEqual(messages(three), {})
+        self.assertEqual(small_squad(three), 3)
+        self.assertEqual(small_squad(multiplayer_match()), 0)
+        self.assertEqual(small_squad(make_match(mode="Quad")), 0)      # le battle royale hanno il loro controllo
 
 
 class NamesTest(unittest.TestCase):

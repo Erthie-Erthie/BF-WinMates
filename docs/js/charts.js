@@ -20,6 +20,7 @@ function svg(tag, attributes = {}, ...children) {
 
 // data: [{ label, value, count?: numero scritto nella barra, muted?, title, lines }]
 // options: { format, axisFormat?, valueLabel, countLabel?, legend?: [evidenziate, altre], reference?: { label, value } }
+// Con reference le barre sopra sono verdi e quelle sotto rosse
 export function columnChart(data, options) {
   return el('div', {}, options.legend ? legend(options.legend) : null,
     responsive((width) => drawColumns(data, options, width)), dataTable(data, options));
@@ -126,7 +127,7 @@ function drawColumns(data, { format, axisFormat = format, reference, valueLabel 
     const bar = svg('g', { class: 'bar' });
     if (item.value) {
       bar.append(svg('path', {
-        class: item.muted ? 'mark muted' : 'mark',
+        class: `mark ${item.muted ? 'muted' : hasReference ? versus(item.value, reference.value, format) : ''}`,
         d: roundedBar(center - barWidth / 2, y(item.value), barWidth, y(0)),
       }));
       const count = String(item.count ?? '');
@@ -155,6 +156,12 @@ function drawColumns(data, { format, axisFormat = format, reference, valueLabel 
     );
   }
   return chart;
+}
+
+// Barra sopra la media verde, sotto rossa; uguale come appare (stesso arrotondamento) resta blu
+function versus(value, mean, format) {
+  if (format(value) === format(mean)) return '';
+  return value > mean ? 'above' : 'below';
 }
 
 // Dalla linea dello zero al valore, sopra o sotto, con gli angoli arrotondati dalla parte del valore

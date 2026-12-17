@@ -7,7 +7,7 @@ from PIL import Image, ImageStat
 from ..columns import DEFEAT, MAX_PLAYERS, MULTIPLAYER_MODES, RANKED, SQUAD_SIZE, VICTORY, player_key
 from . import layout
 from .digits import read_number, whiteness
-from .text import read_lines
+from .text import read_lines, read_other_script
 
 # Lettere che l'OCR confonde con cifre nel piazzamento ("IST PLACE" = 1ST)
 _LETTERS_TO_DIGITS = str.maketrans("IlLOoSBZ", "11100582")
@@ -91,6 +91,9 @@ class _Screen:
             stretch = 255 / (255 - white_above)
             image = whiteness(image).point(lambda value: max(0, round((value - white_above) * stretch))).convert("RGB")
         return read_lines(image)
+
+    def other_script(self, region):
+        return read_other_script(self._crop(region))
 
     def number(self, region):
         return read_number(self._crop(region))
@@ -254,7 +257,11 @@ def _read_card(screen, offset, drop, with_numbers=True):
 
 def _read_name(screen, region):
     """Il nome è una riga sola. Sullo sfondo chiaro di alcuni stemmi l'OCR lo spezza (un nick con il trattino basso diventava due pezzi):
-    allora si riprova tenendo solo il bianco del testo, come per la testata."""
+    allora si riprova tenendo solo il bianco del testo, come per la testata.
+    Un nome in cirillico, cinese, giapponese o coreano si legge solo con la sua lingua installata in Windows."""
+    other = screen.other_script(region)
+    if other:
+        return other
     lines = screen.lines(region)
     if len(lines) != 1:
         lines = next((read for white_above in WHITE_LEVELS[1:]

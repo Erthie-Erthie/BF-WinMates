@@ -46,9 +46,26 @@ def weapons_view_slots(match):
     return slots if len(slots) >= 2 else []
 
 
+def players_present(match):
+    """Quanti giocatori ha la partita: quelli con almeno un dato."""
+    return sum(any(not _is_missing(match, player_key(slot, field.key)) for field in PLAYER_FIELDS)
+               for slot in range(1, slots_used(match) + 1))
+
+
+def small_squad(match):
+    """In multiplayer la squadra può avere meno di quattro giocatori, e allora lo screenshot ha solo le loro schede
+    (il lettore le conta dalla loro posizione): non è un errore, ma l'avviso dello screenshot lo dice.
+    Restituisce quanti sono, o 0 se la squadra è al completo."""
+    count = players_present(match)
+    return count if is_multiplayer(match) and 0 < count < slots_used(match) else 0
+
+
 def _squad_complete(match):
     """La squadra può avere meno giocatori del solito (uno è uscito o il gioco è crashato): se le kill dei presenti
-    fanno già le kill di squadra, nella schermata non c'erano altre schede."""
+    fanno già le kill di squadra, nella schermata non c'erano altre schede. In multiplayer non c'è il totale di
+    squadra: le schede lette sono tutti i giocatori."""
+    if small_squad(match):
+        return True
     kills = [match.get(player_key(slot, "kills")) for slot in range(1, slots_used(match) + 1)]
     known = [value for value in kills if value not in (None, "")]
     return bool(known) and match.get("squad_kills") not in (None, "") and sum(known) == match["squad_kills"]

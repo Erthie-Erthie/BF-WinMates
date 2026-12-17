@@ -4,8 +4,9 @@ import tempfile
 import unittest
 from datetime import datetime
 from pathlib import Path
+from unittest.mock import patch
 
-from bfstats import hotkey
+from bfstats import capture, hotkey, toast
 from bfstats.capture import target_path
 from bfstats.importer import played_at
 
@@ -46,6 +47,22 @@ class Names(unittest.TestCase):
         path = target_path(self.root, "", "{number} - {year}-{month}-{day} - {hour}h", NIGHT)
         path.write_bytes(b"")
         self.assertEqual(("2026-12-31", "21"), (played_at(path)[0], played_at(path)[1][:2]))
+
+
+class Verdicts(unittest.TestCase):
+    def test_multiplayer_squad_of_three_is_accepted_with_a_note(self):
+        """Tre schede in multiplayer: avviso blu con il numero di giocatori, non "da controllare"."""
+        match = {"mode": "Rush", "date": "2026-12-17", "map": "Cairo", "duration": "20:10", "outcome": "Vittoria"}
+        for slot in (1, 2, 3):
+            match.update({f"p{slot}_name": f"Nome {slot}", f"p{slot}_level": 10, f"p{slot}_score": 100,
+                          f"p{slot}_kills": 1, f"p{slot}_deaths": 1, f"p{slot}_assists": 1,
+                          f"p{slot}_highlight": "Headshot kills", f"p{slot}_highlight_value": 1})
+        with patch.object(capture, "read_match", return_value=match):
+            self.assertEqual(("small", "3"), capture.judge("x.jpg", "Nome 1"))
+        self.assertEqual("note", capture._KINDS["small"])
+        title, detail = capture.MESSAGES["it"]["small"]
+        self.assertEqual("Letto senza problemi: 3 giocatori nella squadra", detail.format(error="3", players="3"))
+        toast.picture(title, detail, "note")
 
 
 class Hotkeys(unittest.TestCase):

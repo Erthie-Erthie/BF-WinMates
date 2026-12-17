@@ -1,5 +1,6 @@
 """Lettura dei testi con l'OCR integrato in Windows 10/11."""
 import asyncio
+import re
 from functools import lru_cache
 
 from PIL import Image, ImageOps
@@ -10,10 +11,39 @@ from winrt.windows.storage.streams import DataWriter
 TEXT_SCALE = 2
 PADDING = 20     # margine attorno al testo: l'OCR sbaglia se tocca il bordo
 
+# Lettere cirilliche (e greche) uguali a quelle latine: da sole non dicono che il nome è scritto in un altro alfabeto
+_LATIN_LOOKALIKES = set("АВЕЗКМНОРСТУХаеорсухіјѕІЈЅΑΒΕΗΙΚΜΝΟΡΤΥΧΖοκνρτυχ")
+# Cinese, giapponese e coreano: l'OCR separa ogni carattere con uno spazio
+_CJK = r"぀-ヿ㐀-鿿가-힯豈-﫿"
 
-def read_lines(image):
-    """Righe di testo trovate nel ritaglio, dall'alto in basso."""
-    return [line.text.strip() for line in asyncio.run(_recognize(_prepare(image))).lines]
+
+def read_lines(image, language=None):
+    """Righe di testo trovate nel ritaglio, dall'alto in basso. language: una lingua diversa da quella di Windows."""
+    return [line.text.strip() for line in asyncio.run(_recognize(_prepare(image), language)).lines]
+
+
+def read_other_script(image):
+    """Il testo, se è scritto in un altro alfabeto (cirillico, cinese, giapponese, coreano…) e la sua lingua ha il
+    riconoscimento del testo installato in Windows; altrimenti None. Senza altre lingue installate non legge nulla."""
+    readings = [" ".join(read_lines(image, language)) for language in _other_languages()]
+    return best_other_script(readings)
+
+
+def best_other_script(readings):
+    """La lettura con più caratteri di un altro alfabeto, se almeno metà dei suoi caratteri lo sono: il motore di una
+    lingua orientale può scambiare qualche lettera latina per un ideogramma."""
+    best, best_count = None, 0
+    for reading in readings:
+        text = re.sub(rf"(?<=[{_CJK}])\s+(?=[{_CJK}])", "", reading).strip()
+        letters = [char for char in text if not char.isspace()]
+        count = sum(_other_script(char) for char in letters)
+        if count > best_count and count * 2 >= len(letters):
+            best, best_count = text, count
+    return best
+
+
+def _other_script(char):
+    return char.isalpha() and ord(char) > 0x24F and char not in _LATIN_LOOKALIKES
 
 
 def _prepare(image):
@@ -24,19 +54,32 @@ def _prepare(image):
     return ImageOps.expand(dark_on_light, PADDING, background).convert("RGBA")
 
 
-async def _recognize(image):
+async def _recognize(image, language=None):
     writer = DataWriter()
     writer.write_bytes(image.tobytes())
     bitmap = SoftwareBitmap.create_copy_from_buffer(
         writer.detach_buffer(), BitmapPixelFormat.RGBA8, image.width, image.height)
-    return await _engine().recognize_async(bitmap)
+    return await _engine(language).recognize_async(bitmap)
 
 
-@lru_cache(maxsize=1)
-def _engine():
+@lru_cache(maxsize=None)
+def _engine(language=None):
+    """language: il tag di una delle lingue installate ("ja-JP"); senza, la prima lingua del profilo di Windows."""
+    if language:
+        return OcrEngine.try_create_from_language(_installed()[language])
     engine = OcrEngine.try_create_from_user_profile_languages()
     if engine is None:
         raise RuntimeError(
             "OCR di Windows non disponibile: aggiungi una lingua con riconoscimento "
             "del testo in Impostazioni > Data/ora e lingua > Lingua.")
     return engine
+
+
+@lru_cache(maxsize=1)
+def _installed():
+    return {language.language_tag: language for language in OcrEngine.available_recognizer_languages}
+
+
+def _other_languages():
+    usual = _engine().recognizer_language.language_tag
+    return [tag for tag in _installed() if tag != usual]

@@ -301,6 +301,9 @@ h2.explained { width: fit-content; }
 .chart .reference { stroke: var(--text-2); stroke-width: 1.5; stroke-dasharray: 6 4; }
 .chart .mark { fill: var(--s1); }
 .chart .mark.muted { fill: var(--muted-mark); }
+/* Rispetto alla linea della media; abbastanza scuri da leggere il numero bianco dentro la barra */
+.chart .mark.above { fill: light-dark(#1f8a3b, #27883d); }
+.chart .mark.below { fill: light-dark(#c62f2f, #c93a3a); }
 .chart .reference, .chart .inside { pointer-events: none; }
 .chart .line { fill: none; stroke: var(--s1); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .chart .point circle { fill: var(--s1); stroke: var(--surface); stroke-width: 2; }
@@ -470,7 +473,7 @@ dialog legend { font-weight: 600; margin-bottom: 4px; padding: 0; }
   .ranking td small { display: block; margin-left: 0; }
 }
 
-/* Cambio di sezione (transitions.js). La barra resta ferma e la linea arancione scorre fino alla nuova scheda; le
+/* Cambio di sezione (transitions.js). La barra non si anima, solo la linea arancione scorre fino alla nuova scheda; le
    immagini si dissolvono; il contenuto vecchio sfuma subito, il nuovo entra da destra o da sinistra secondo la
    posizione della scheda. --direction: 1 o -1; --scrolled: di quanto era scesa la pagina vecchia */
 .topbar { view-transition-name: topbar; }
@@ -480,7 +483,15 @@ nav button[aria-current="page"]::after { view-transition-name: tab-line; }
 main { view-transition-name: page; }
 ::view-transition { pointer-events: none; }     /* si può già cliccare altro */
 ::view-transition-group(*) { animation-duration: 320ms; animation-timing-function: var(--ease); }
+/* Chi sta sopra a chi, deciso qui: Firefox metteva l'immagine sopra il titolo, che spariva per tutto il passaggio */
+::view-transition-group(caption), ::view-transition-group(page) { z-index: 1; }
+::view-transition-group(topbar) { z-index: 2; }
+::view-transition-group(tab-line) { z-index: 3; }
 ::view-transition-group(page), ::view-transition-group(caption), ::view-transition-group(picture) { animation: none; }
+/* La barra cambia subito, senza dissolversi: quando c'è la barra di scorrimento da una parte sola (Partite e
+   Controlli non ce l'hanno) le due immagini hanno larghezze diverse e le scritte apparivano doppie e schiacciate */
+::view-transition-group(topbar), ::view-transition-new(topbar) { animation: none; }
+::view-transition-old(topbar) { display: none; }
 ::view-transition-old(picture), ::view-transition-new(picture) { animation-duration: 450ms; }
 ::view-transition-old(page), ::view-transition-old(caption) { animation: page-out 110ms ease-in both; }
 ::view-transition-new(page), ::view-transition-new(caption) { animation: page-in 300ms 70ms var(--ease) both; }

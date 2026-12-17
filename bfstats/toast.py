@@ -14,7 +14,8 @@ from PIL import Image, ImageDraw, ImageFont
 from . import screen
 
 SECONDS = 3.5
-COLORS = {"ok": "#2e9e5b", "problem": "#f5a524", "wrong": "#d9473f"}
+# note: accettato, ma qualcosa era diverso dal solito (il blu dei dati della pagina)
+COLORS = {"ok": "#2e9e5b", "note": "#338ced", "problem": "#f5a524", "wrong": "#d9473f"}
 _BACKGROUND, _TEXT, _DETAIL = "#16191d", "#ffffff", "#c9ced6"
 _TRANSPARENT = (255, 0, 255)        # gli angoli fuori dal bordo arrotondato
 _FONTS = Path(r"C:\Windows\Fonts")
