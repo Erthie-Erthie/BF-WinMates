@@ -10,7 +10,7 @@ import {
 } from './stats.js';
 import { changePage } from './transitions.js';
 import { checks } from './views/checks.js';
-import { matchList } from './views/matches.js';
+import { matchesPage } from './views/matches.js';
 import { mates } from './views/mates.js';
 import { multiplayer } from './views/multiplayer.js';
 import { officialView } from './views/official.js';
@@ -24,7 +24,7 @@ const PERIODS = [[0, t('Sempre')], [1, t('Oggi')], [7, t('Ultimi 7 giorni')], [3
 
 // filtered: la sezione usa i filtri; player: anche la scelta del giocatore;
 // others: anche le partite senza screenshot; local: solo nel programma;
-// multiplayer: ha le sue modalità, quindi dei filtri resta solo il periodo
+// ownModes: ha le sue scelte della modalità, quindi dei filtri resta solo il periodo
 // group: 'main' le sezioni principali, più in evidenza; 'tools' quelle di servizio, più piccole e a destra,
 // dopo il pulsante Aggiorna; fit: la pagina sta nella finestra e scorrono solo gli elenchi (classe "fill")
 const VIEWS = [
@@ -43,7 +43,7 @@ const VIEWS = [
   },
   {
     // Ha la sua scelta della modalità: Quad, Duo e Trio non c'entrano
-    id: 'multiplayer', label: t('Multiplayer'), draw: multiplayer, filtered: true, multiplayer: true,
+    id: 'multiplayer', label: t('Multiplayer'), draw: multiplayer, filtered: true, ownModes: true,
     hero: { image: 'advance', title: t('Multiplayer'), text: t('Breakthrough, Conquest, King of the Hill e le altre modalità') },
   },
   {
@@ -51,7 +51,8 @@ const VIEWS = [
     hero: { image: 'trench', title: t('Controlli'), text: t('Dati da verificare e nickname') },
   },
   {
-    id: 'partite', label: t('Partite'), group: 'tools', draw: matchList, filtered: true, others: true, fit: true,
+    // Di partenza tutte le partite, di ogni modalità: le scelte sono nella scheda (views/matches.js)
+    id: 'partite', label: t('Partite'), group: 'tools', draw: matchesPage, filtered: true, ownModes: true, fit: true,
     hero: { image: 'assault', title: t('Partite'), text: t('Le partite importate e quelle registrate senza screenshot') },
   },
   {
@@ -152,8 +153,9 @@ function draw() {
   // filterBar: una sezione può aggiungere le sue scelte accanto ai filtri (il Multiplayer, la modalità)
   const context = { ...state, savedMatches: state.matches, allMatches, matches, filters, refresh, filterBar: find('filters') };
   const hasOthers = view.others && player === state.config.nickname && filterOthers(state.others, filters).length;
-  const isEmpty = view.filtered && !view.multiplayer && !hasOthers
-    && !(view.id === 'partite' ? matches.length : playerNames(matches).some(({ name }) => name === player));
+  // Le sezioni con le loro modalità dicono da sole quando non c'è nulla da mostrare, tranne senza nessuna partita
+  const isEmpty = view.filtered && (view.ownModes ? !state.matches.length && !state.others?.length
+    : !hasOthers && !playerNames(matches).some(({ name }) => name === player));
   find('view').replaceChildren(
     notices(),
     isEmpty ? el('p', { class: 'empty' }, emptyText(player)) : view.draw(context));
@@ -213,7 +215,7 @@ function filterControls(view, allMatches) {
     onchange: (event) => change(name, name === 'days' ? Number(event.target.value) : event.target.value),
   }, options.map(([value, text]) => el('option', { value: String(value), selected: value === filters[name] }, text))));
 
-  if (view.multiplayer) return [select(t('Periodo'), 'days', PERIODS)];
+  if (view.ownModes) return [select(t('Periodo'), 'days', PERIODS)];
   return [
     select(t('Periodo'), 'days', PERIODS),
     el('div', { class: 'segmented', role: 'group', 'aria-label': t('Modalità') }, SCREENSHOT_MODES.map((mode) => el('button', {

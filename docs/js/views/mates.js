@@ -8,7 +8,8 @@ import {
   byWinRate, chosenModes, FREQUENT_MATCHES, frequentTeammates, gamesOf, PRIOR_MATCHES, RANKED, summarize,
 } from '../stats.js';
 import { ranking } from './ranking.js';
-import { damageColumn, damageNote, squads } from './team.js';
+import { damageColumns, damageNote } from './damage.js';
+import { squads } from './team.js';
 
 const CHART_ROWS = 12;
 
@@ -75,7 +76,7 @@ function statistics(me, others, mine) {
     { label: t('Assist'), get: (row) => row.assists, show: format.decimal, best: 'max' },
     { label: 'K/D', get: (row) => row.killDeath, show: format.ratio, best: 'max' },
     { label: 'KDA', get: (row) => row.kda, show: format.ratio, best: 'max' },
-    damageColumn,
+    ...damageColumns,
   ], others, { id: 'teammates', pinned: { name: me, ...mine } }),
   damageNote([mine, ...others]),
   el('p', { class: 'note' }, t('Le vittorie pesate tengono conto delle partite giocate insieme: con poche partite restano vicine alla tua media, con {prior} il risultato reale conta per metà, poi sempre di più. Compaiono solo i teammates con almeno {n} partite insieme in totale.', { prior: PRIOR_MATCHES, n: FREQUENT_MATCHES })));

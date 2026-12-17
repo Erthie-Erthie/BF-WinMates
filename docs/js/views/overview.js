@@ -10,6 +10,7 @@ import {
   players, RANKED, summarize, VICTORY,
 } from '../stats.js';
 import { comparison, tile } from '../tiles.js';
+import { damageTiles } from './damage.js';
 import { rankedCharts, rankedSeason, rankedTiles } from './ranked.js';
 
 const LAST_DAYS = 30;
@@ -71,13 +72,7 @@ export function overview({ matches, allMatches, others, filters, config, ranked_
       }),
       tile({ ...average('assists', format.decimal), icon: 'assists', label: t('Assist a partita') }),
       tile({ ...average('score', format.whole), icon: 'score', label: t('Punteggio medio') }),
-      // Si conoscono solo nelle partite giocate con il programma aperto: vedi bfstats/damage.py
-      summary.damageMatches ? tile({
-        value: format.whole(summary.damage), icon: 'damage', label: t('Danni a partita'),
-        detail: summary.damageMatches === 1
-          ? t('Noti in {n} partita', { n: summary.damageMatches })
-          : t('Noti in {n} partite', { n: summary.damageMatches }),
-      }) : null),
+      damageTiles(summary)),
     el('section', {},
       heading(t('Migliori partite'), t('Le partite {mode} di {player} con più kill. A parità contano K/D, KDA e punteggio', { mode: modeLabel(filters), player: filters.player }), 'section'),
       el('div', { class: 'best-games' },

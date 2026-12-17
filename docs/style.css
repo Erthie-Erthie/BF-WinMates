@@ -269,9 +269,12 @@ h2.explained { width: fit-content; }
 .ranking.teams td { width: 22%; }
 .ranking.teams td:first-child { width: 34%; }
 /* Classifica dei teammates: una colonna per voce, sotto il valore del teammate quello dell'utente insieme a lui */
-.ranking.metrics td { width: 14%; font-size: 18px; }
-.ranking.metrics td:first-child { width: 22%; }
-.ranking.metrics td small.mine { display: block; margin: 4px 0 0; color: var(--text-2); }
+/* Le voci sono sei, sette con le ranked: si dividono lo spazio secondo il contenuto */
+.ranking.metrics td { width: auto; padding-inline: 10px; font-size: 18px; }
+.ranking.metrics th button { padding-inline: 10px; }
+.ranking.metrics td:first-child { width: 20%; padding-inline: 16px; }
+.ranking.metrics th:first-child button { padding-inline: 16px; }
+.ranking.metrics td small.mine { display: block; margin: 4px 0 0; color: var(--text-2); white-space: nowrap; }
 .ranking.metrics td small.mine .comparison { margin-left: 4px; }
 
 /* I giocatori di una squadra, nello stesso colore in tutti i grafici */
@@ -493,6 +496,10 @@ main { view-transition-name: page; }
 ::view-transition-group(topbar), ::view-transition-new(topbar) { animation: none; }
 ::view-transition-old(topbar) { display: none; }
 ::view-transition-old(picture), ::view-transition-new(picture) { animation-duration: 450ms; }
+/* Firefox comprimeva in altezza l'immagine della pagina nuova (Personal Stats): la sua altezza naturale non era quella
+   della pagina. Il gruppo, che non si anima, è già grande come la pagina nuova: il 100% la riporta alle proporzioni
+   giuste. Non alla vecchia, che ha un'altra altezza e verrebbe stirata */
+::view-transition-new(page) { height: 100%; }
 ::view-transition-old(page), ::view-transition-old(caption) { animation: page-out 110ms ease-in both; }
 ::view-transition-new(page), ::view-transition-new(caption) { animation: page-in 300ms 70ms var(--ease) both; }
 @keyframes page-out {

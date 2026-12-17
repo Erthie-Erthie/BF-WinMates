@@ -6,7 +6,7 @@ import * as format from '../format.js';
 import { t, tParts } from '../i18n.js';
 import { PRIOR_MATCHES, rankTeammates } from '../stats.js';
 import { comparison, tile } from '../tiles.js';
-import { damageNote } from './team.js';
+import { DAMAGES, damageNote } from './damage.js';
 
 // count: in quante partite il valore è noto, da mostrare fra parentesi (i danni non si conoscono sempre)
 const METRICS = [
@@ -14,7 +14,7 @@ const METRICS = [
   { label: 'K/D', field: 'killDeath', show: format.ratio },
   { label: 'KDA', field: 'kda', show: format.ratio },
   { label: t('Punteggio'), field: 'score', show: format.whole },
-  { label: t('Danni'), field: 'damage', show: format.whole, count: 'damageMatches' },
+  ...DAMAGES.map(({ label, field, count }) => ({ label, field, count, show: format.whole })),
 ];
 
 // Solo con le ranked: gli RP prima del costo d'ingresso, che dipende dal rank di ognuno e dei teammates non si conosce

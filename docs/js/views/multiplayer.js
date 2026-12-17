@@ -8,6 +8,7 @@ import {
   filterMatches, FREQUENT_MATCHES, gamesOf, highlights, isMultiplayer, MULTIPLAYER_MODES, officialGames, summarize,
 } from '../stats.js';
 import { comparison, tile } from '../tiles.js';
+import { damageTiles } from './damage.js';
 import { matchList } from './matches.js';
 import { COLUMNS as HIGHLIGHT_COLUMNS } from './specialties.js';
 
@@ -58,10 +59,7 @@ export function multiplayer(context) {
       results(summarize(games), usual),
       Object.keys(lifetime).length ? modeTable(lifetime, allTotals, choose, toggle) : null,
       specialtyTable(games),
-      matchList({
-        ...context, matches: inMode(screenshots), others: inMode(records),
-        filters: { ...filters, otherModes: true, showMode: chosen === ALL, multiplayer: true },
-      }),
+      matchList({ ...context, matches: inMode(screenshots), others: inMode(records) }),
     ].filter(Boolean));
   }
   draw();
@@ -99,11 +97,7 @@ function results(summary, usual) {
       icon: 'clock', label: t('Punti al minuto'), value: format.whole(summary.scorePerMinute),
       comparison: versus('scorePerMinute', format.whole),
     }) : null,
-    summary.damageMatches ? tile({
-      icon: 'damage', label: t('Danni a partita'), value: format.whole(summary.damage),
-      detail: summary.damageMatches === 1
-        ? t('Noti in {n} partita', { n: summary.damageMatches }) : t('Noti in {n} partite', { n: summary.damageMatches }),
-    }) : null);
+    damageTiles(summary));
 }
 
 // "▲ sopra la tua media di sempre (5,2)"

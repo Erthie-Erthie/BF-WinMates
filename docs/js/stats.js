@@ -24,7 +24,9 @@ export function players(match) {
       assists,
       highlight: match[`p${slot}_highlight`],
       highlightValue: match[`p${slot}_highlight_value`],
-      damage: match[`p${slot}_damage`],     // dai totali ufficiali: solo in alcune partite
+      // Dai totali ufficiali, solo in alcune partite: i danni ai giocatori e, a parte, quelli ai veicoli
+      damage: match[`p${slot}_damage`],
+      vehicleDamage: match[`p${slot}_vehicle_damage`],
       // Solo nelle ranked: gli RP della partita, prima del costo d'ingresso
       rankedPoints: isRanked(match) ? matchRankedPoints(match, kills, assists) : null,
     };
@@ -254,6 +256,8 @@ export function summarize(games) {
     damage: mean('damage'),
     rankedPoints: mean('rankedPoints'),
     damageMatches: games.filter(({ player }) => isNumber(player.damage)).length,
+    vehicleDamage: mean('vehicleDamage'),
+    vehicleDamageMatches: games.filter(({ player }) => isNumber(player.vehicleDamage)).length,
     killDeath: perDeath(sum(of('kills'))),
     kda: perDeath(sum(of('kills')) + sum(of('assists'))),
     killsPerMinute: perMinute('kills'),

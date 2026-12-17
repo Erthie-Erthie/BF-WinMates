@@ -6,6 +6,7 @@ import * as format from '../format.js';
 import { t } from '../i18n.js';
 import { contributions, FREQUENT_MATCHES, players, SQUAD_SIZE, squad, teams } from '../stats.js';
 import { comparison, tile } from '../tiles.js';
+import { damageColumns, damageNote } from './damage.js';
 
 const TOP_SQUADS = 8;
 const COLORS = ['s1', 's2', 's3', 's4'];
@@ -113,19 +114,10 @@ function squadResult(me, current, mine) {
       { label: 'K/D', get: (row) => row.killDeath, show: format.ratio, best: 'max' },
       { label: 'KDA', get: (row) => row.kda, show: format.ratio, best: 'max' },
       { label: t('Punteggio'), get: (row) => row.score, show: format.whole, best: 'max' },
-      damageColumn,
+      ...damageColumns,
     ], people, { id: 'squadra-giocatori' }), damageNote(people)),
   ];
 }
-
-// I danni dei singoli giocatori si conoscono solo in alcune partite: vedi bfstats/damage.py
-export const damageColumn = {
-  label: t('Danni'), get: (row) => row.damage, best: 'max',
-  show: (value, row) => (row.damageMatches ? [format.whole(value), el('small', { class: 'count' }, ` (${row.damageMatches})`)] : '–'),
-};
-export const damageNote = (rows) => el('p', { class: 'note' }, rows.some((row) => row.damageMatches)
-  ? t('Danni: media a partita, fra parentesi in quante partite sono noti. Arrivano dai totali ufficiali, solo per le partite giocate con il programma aperto e solo per chi ha un profilo EA pubblico.')
-  : t('Danni: arriveranno dalle prossime partite giocate con il programma aperto, per chi ha un profilo EA pubblico.'));
 
 function versusUsual(value, usual, show) {
   const shownUsual = show(usual);

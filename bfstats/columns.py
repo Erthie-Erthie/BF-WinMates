@@ -52,6 +52,7 @@ PLAYER_FIELDS = [
 # Dati di ogni giocatore che non sono negli screenshot: vengono dai totali ufficiali (damage.py)
 OFFICIAL_PLAYER_FIELDS = [
     Column("damage", "Danni", "number"),
+    Column("vehicle_damage", "Danni ai veicoli", "number"),
 ]
 ALL_PLAYER_FIELDS = PLAYER_FIELDS + OFFICIAL_PLAYER_FIELDS
 PLAYER_NUMBERS = ("score", "kills", "deaths", "assists")      # i quattro numeri in fondo a ogni scheda
@@ -59,6 +60,7 @@ _MY_LABELS = {
     "name": "Il mio nickname", "level": "Il mio livello", "score": "Il mio punteggio",
     "kills": "Le mie kill", "deaths": "Le mie morti", "assists": "I miei assist",
     "highlight": "La mia specialità", "highlight_value": "Valore della mia specialità", "damage": "I miei danni",
+    "vehicle_damage": "I miei danni ai veicoli",
 }
 _MATCH_END = [
     Column("confirmed", "Confermata", "text"),
@@ -83,11 +85,12 @@ def _player_columns(fields):
 
 
 # Le colonne nuove vanno sempre in fondo: il foglio scrive le celle per posizione
-COLUMNS = (_MATCH_START + _player_columns(PLAYER_FIELDS) + _MATCH_END + _player_columns(OFFICIAL_PLAYER_FIELDS)
+COLUMNS = (_MATCH_START + _player_columns(PLAYER_FIELDS) + _MATCH_END + _player_columns(OFFICIAL_PLAYER_FIELDS[:1])
            + [Column("outcome", "Risultato", "text"),
               # Nelle ranked: gli RP che il gioco ha dato all'utente, costo d'ingresso compreso, se l'utente li ha
               # scritti perché diversi da quelli calcolati (docs/js/stats.js)
-              Column("ranked_points", "RP ricevuti", "number")])
+              Column("ranked_points", "RP ricevuti", "number")]
+           + _player_columns(OFFICIAL_PLAYER_FIELDS[1:]))
 # Dati della squadra che si leggono dallo screenshot: nelle battle royale, nel multiplayer e in tutte e due
 BATTLE_ROYALE_FIELDS = ["mode", "map", "duration", "placement", "squad_kills", "squad_damage"]
 MULTIPLAYER_FIELDS = ["mode", "map", "duration", "outcome"]

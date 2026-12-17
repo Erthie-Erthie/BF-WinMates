@@ -20,6 +20,10 @@ FIELDS = {
     "played_match_total": "matches", "Dmg_Dealt_Total": "damage", "human_kills_total": "kills",
     "deaths_total": "deaths", "assists_gm_official": "assists",
 }
+# I danni ai veicoli: l'API non dà il campo finché il giocatore non ne ha fatti nella modalità, quindi manca vale 0.
+# Dmg_Dealt_Total non li comprende: nella Season 5 coincide con i danni alla fanteria (Dmg_Dealt_human_Total).
+OPTIONAL_FIELDS = {"Dmg_Dealt_To_Veh_Total": "vehicle_damage"}
+DAMAGES = ("damage", "vehicle_damage")      # i dati che finiscono nella partita (OFFICIAL_PLAYER_FIELDS)
 COMPARED = ("kills", "deaths", "assists")
 FREQUENT_MATCHES = 5            # come i compagni abituali dell'interfaccia (FREQUENT_MATCHES in stats.js)
 RETRY = timedelta(days=7)       # dopo quanto si cerca di nuovo un account non trovato
@@ -85,8 +89,10 @@ def record(answers, players_, storage, now=None):
             for key, current in list(counts.items()):
                 before = base["counts"].get(key, {})
                 played = current["matches"] - before.get("matches", 0)
-                if played <= 0:     # una risposta incompleta non deve far ricomparire le partite vecchie
-                    counts[key] = before
+                # Una risposta incompleta non deve far ricomparire le partite vecchie: resta la lettura precedente,
+                # completata con i dati che non aveva (quelle salvate prima dei danni ai veicoli)
+                if played <= 0:
+                    counts[key] = {**current, **before}
                 elif played == 1 and before:
                     storage.save_damage_event(_event(user_id, name, key, before, current, since, now))
                     added += 1
@@ -97,12 +103,14 @@ def record(answers, players_, storage, now=None):
 
 def _read(answer):
     """{"Season5 Quad": {"matches": 327, "damage": 813000, ...}}: le modalità che hanno gli screenshot, se complete."""
-    counts = {}
+    counts, fields = {}, {**FIELDS, **OPTIONAL_FIELDS}
     for name, mode, season, value in season_stats(answer):
         label = mode_label(mode)
-        if name in FIELDS and (mode in MODES or label in MULTIPLAYER_MODES) and value is not None:
-            counts.setdefault(f"{season} {label}", {})[FIELDS[name]] = round(value)
-    return {key: values for key, values in counts.items() if len(values) == len(FIELDS)}
+        if name in fields and (mode in MODES or label in MULTIPLAYER_MODES) and value is not None:
+            counts.setdefault(f"{season} {label}", {})[fields[name]] = round(value)
+    optional = {field: 0 for field in OPTIONAL_FIELDS.values()}
+    return {key: {**optional, **values} for key, values in counts.items()
+            if all(field in values for field in FIELDS.values())}
 
 
 def _event(user_id, name, key, before, current, since, until):
@@ -113,8 +121,16 @@ def _event(user_id, name, key, before, current, since, until):
         "since": since.isoformat(timespec="minutes"),
         "until": until.isoformat(timespec="minutes"),
         **{field: current[field] - before[field] for field in ("damage", *COMPARED)},
+        # Le letture salvate prima che si leggessero i danni ai veicoli non li hanno: allora non si sanno
+        **{field: _growth(before, current, field) for field in OPTIONAL_FIELDS.values()},
         "match": None,      # la partita a cui è stato assegnato
     }
+
+
+def _growth(before, current, field):
+    if field not in before or field not in current or current[field] < before[field]:
+        return None
+    return current[field] - before[field]
 
 
 def fill(storage):
@@ -126,8 +142,10 @@ def fill(storage):
             continue
         found = _find(event, matches.values())
         if found:
-            match, key = found
-            match[key] = event["damage"]
+            match, slot = found
+            for field in DAMAGES:
+                if event.get(field) is not None:     # gli eventi salvati prima non hanno i danni ai veicoli
+                    match[player_key(slot, field)] = event[field]
             changed.add(match["id"])
             storage.save_damage_event({**event, "match": match["id"]})
     for match_id in changed:
@@ -136,7 +154,7 @@ def fill(storage):
 
 
 def _find(event, matches):
-    """(partita, chiave dei danni) dello screenshot più vicino all'evento, se ce n'è uno compatibile."""
+    """(partita, posto del giocatore) dello screenshot più vicino all'evento, se ce n'è uno compatibile."""
     since, until = datetime.fromisoformat(event["since"]), datetime.fromisoformat(event["until"])
     candidates = []
     for match in matches:
@@ -149,5 +167,5 @@ def _find(event, matches):
         for slot in range(1, MAX_PLAYERS + 1):
             if match.get(player_key(slot, "name")) == event["name"] and match.get(player_key(slot, "damage")) is None \
                     and sum(match.get(player_key(slot, field)) == event[field] for field in COMPARED) >= 2:
-                candidates.append((abs(moment - until), match, player_key(slot, "damage")))
+                candidates.append((abs(moment - until), match, slot))
     return min(candidates, key=lambda candidate: candidate[0])[1:] if candidates else None

@@ -505,7 +505,8 @@ class OfficialTest(unittest.TestCase):
 
 def official_answer(user="42", **modes):
     """La risposta di gametools.network: official_answer(Conquest0={"matches": 3, "kills": 20})."""
-    names = {**recorder.COUNTS, **recorder.PLACINGS, "damage": "Dmg_Dealt_Total"}
+    names = {**recorder.COUNTS, **recorder.PLACINGS, "damage": "Dmg_Dealt_Total",
+             "vehicle_damage": "Dmg_Dealt_To_Veh_Total"}
     return {"playerStats": [{"player": {"nucleusId": user, "platformId": 1}, "categories": [{"catFields": [
         {"name": names[field], "value": float(value),
          "fields": [{"name": "GameMode", "value": mode}, {"name": "Season", "value": "Season5"}]}
@@ -544,6 +545,31 @@ class DamageTest(unittest.TestCase):
         match = self.storage.match("p-1")
         self.assertEqual((match["p1_damage"], match["p2_damage"]), (2500, 1200))
         self.assertEqual(damage.fill(self.storage), 0)      # ogni partita una volta sola
+
+    def test_vehicle_damage_is_separate(self):
+        """Senza il campo nella risposta i danni ai veicoli sono zero: l'API lo dà solo dopo i primi."""
+        before = {"matches": 10, "damage": 20000, "kills": 30, "deaths": 10, "assists": 5}
+        self.read("15:00", **{"42": before})
+        self.read("15:30", **{"42": {**before, "matches": 11, "damage": 22500, "vehicle_damage": 800, "kills": 33}})
+        self.storage.save_match(make_match(mode="Quad", time="15:25"))
+        damage.fill(self.storage)
+        match = self.storage.match("p-1")
+        self.assertEqual((match["p1_damage"], match["p1_vehicle_damage"]), (2500, 800))
+
+    def test_readings_saved_before_vehicle_damage_are_completed(self):
+        before = {"matches": 10, "damage": 20000, "kills": 30, "deaths": 10, "assists": 5}
+        self.storage.save_damage_baseline("42", {"taken_at": "2026-01-02T14:00:00", "counts": {"Season5 Quad": before}})
+        played = {**before, "matches": 11, "damage": 22500, "vehicle_damage": 5000, "kills": 33}
+        self.read("15:00", **{"42": played})        # il totale dei danni ai veicoli non è di questa partita
+        self.read("15:30", **{"42": played})        # nessuna partita: la lettura vecchia prende i danni ai veicoli
+        self.read("16:00", **{"42": {**played, "matches": 12, "damage": 24000, "vehicle_damage": 5300, "kills": 35}})
+        events = sorted(self.storage.damage_events(), key=lambda event: event["until"])
+        self.assertEqual([event["vehicle_damage"] for event in events], [None, 300])
+        self.storage.save_match(make_match(mode="Quad", time="14:55"))
+        damage.fill(self.storage)
+        match = self.storage.match("p-1")
+        self.assertEqual(match["p1_damage"], 2500)
+        self.assertNotIn("p1_vehicle_damage", match)
 
     def test_two_matches_between_readings_are_not_split(self):
         before = {"matches": 10, "damage": 20000, "kills": 30, "deaths": 10, "assists": 5}
