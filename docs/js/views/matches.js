@@ -300,9 +300,13 @@ export function editMatch(match, { issues, columns, refresh }) {
       group(t('Partita'), editable.filter(({ key }) => !/^p\d_/.test(key) && (key !== 'ranked_points' || isRanked(match)))),
       slots.map(playerGroup),
       error,
+      // Con gli avvisi i pulsanti sono due: si spiega la differenza
+      found.length ? el('p', { class: 'note' }, t('«{save}» registra le modifiche: se qualcosa non torna ancora, la partita resta fra quelle da controllare. «{ignore}» la segna come corretta così com’è e non verrà più segnalata: usalo quando i valori corrispondono allo screenshot.', {
+        save: t('Salva'), ignore: t('Salva e ignora gli avvisi'),
+      })) : null,
       el('div', { class: 'actions' },
         el('button', { class: 'primary' }, t('Salva')),
-        found.length ? el('button', { type: 'button', onclick: () => save({ confirmed: 'Sì' }) }, t('Salva e conferma così')) : null,
+        found.length ? el('button', { type: 'button', onclick: () => save({ confirmed: 'Sì' }) }, t('Salva e ignora gli avvisi')) : null,
         el('button', { type: 'button', onclick: () => dialog.close() }, t('Annulla')))));
   document.body.append(dialog);
   dialog.showModal();

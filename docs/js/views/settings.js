@@ -89,7 +89,7 @@ export function settings({ config, version, capture, folder: usage, refresh }) {
       el('label', {}, t('Indirizzo dello script (finisce con /exec)'),
         input('sheet_script_url', { type: 'url', placeholder: 'https://script.google.com/macros/s/…/exec' }))),
       restoreFromSheet(config, refresh)),
-    card(t('Statistiche ufficiali'), t('Ogni 5 minuti, finché questa pagina è aperta, il programma legge i totali del tuo account: registra le partite senza screenshot, di ogni modalità, e confronta gli screenshot con i numeri ufficiali.'),
+    card(t('Statistiche ufficiali'), t('Mentre il programma è aperto, ogni 5 minuti legge i totali del tuo account: registra le partite senza screenshot, di ogni modalità, e confronta gli screenshot con i numeri ufficiali.'),
       officialGuide(), el('div', { class: 'form' },
         el('label', {}, t('Nome del tuo account EA (EA ID)'), el('div', { class: 'row' }, eaId,
           el('button', { type: 'button', onclick: findUser }, t('Trova il numero')))),
@@ -178,7 +178,7 @@ function teammateDamage({ teammate_damage: enabled }) {
   return el('div', {},
     el('label', { class: 'check' },
       el('input', { type: 'checkbox', name: 'teammate_damage', checked: Boolean(enabled) }), t('Registra i danni dei teammates')),
-    el('p', { class: 'note' }, t('Ogni 5 minuti, finché questa pagina è aperta, scarica i totali ufficiali di ogni teammate seguito (scheda Controlli): circa 300 KB per teammate a ogni lettura, quindi circa 3,5 MB l’ora per teammate. Sconsigliato con una connessione molto lenta. I tuoi danni vengono registrati comunque, senza dati aggiuntivi. Senza la spunta i danni dei teammates non compaiono nelle statistiche, nemmeno nella pagina per gli amici; quelli già registrati restano salvati e ricompaiono riattivandola.')));
+    el('p', { class: 'note' }, t('Mentre il programma è aperto, ogni 5 minuti scarica i totali ufficiali di ogni teammate seguito (scheda Controlli): circa 300 KB per teammate a ogni lettura, quindi circa 3,5 MB l’ora per teammate. Sconsigliato con una connessione molto lenta. I tuoi danni vengono registrati comunque, senza dati aggiuntivi. Senza la spunta i danni dei teammates non vengono né scaricati né mostrati nelle statistiche, nemmeno nella pagina per gli amici; quelli già registrati restano salvati e ricompaiono riattivandola.')));
 }
 
 // Il link si mostra solo se funziona davvero: pagina online e foglio leggibile da chiunque abbia il link
