@@ -313,8 +313,7 @@ export function editMatch(match, { issues, columns, refresh }) {
     closeButton(() => dialog.close()),
     el('h2', {}, `${match.file} – ${format.date(match.date)}, ${format.hour(match.time)}`),
     found.length ? el('ul', {}, found.map(({ message }) => el('li', {}, translated(message)))) : null,
-    el('div', { class: 'shot' },
-      el('img', { src: screenshotUrl(match.id), alt: t('Screenshot della partita'), loading: 'lazy', onerror: noScreenshot })),
+    magnified(el('img', { src: screenshotUrl(match.id), alt: t('Screenshot della partita'), loading: 'lazy', onerror: noScreenshot })),
     el('form', { onsubmit: (event) => { event.preventDefault(); save(); } },
       el('fieldset', {}, el('legend', {}, t('Partita')), el('div', { class: 'fields' },
         matchFields.map((column) => {
@@ -336,6 +335,28 @@ export function editMatch(match, { issues, columns, refresh }) {
 }
 
 // Succede con le partite recuperate dal foglio, che contiene solo i dati
+// Lo screenshot con una lente che segue il mouse, come quella di ShareX ma meno forte: ZOOM volte la misura mostrata
+// (con un 21:9 di 3440 px nella finestra larga 1200 è circa la risoluzione originale), per leggere cifre e nomi piccoli
+const ZOOM = 3;
+const LENS = 240;       // diametro in px, come in .lens di style.css
+function magnified(image) {
+  const lens = el('div', { class: 'lens', hidden: true });
+  const move = ({ clientX, clientY }) => {
+    const box = image.getBoundingClientRect();
+    const [x, y] = [clientX - box.left, clientY - box.top];
+    lens.hidden = false;
+    Object.assign(lens.style, {
+      left: `${image.offsetLeft + x - LENS / 2}px`, top: `${image.offsetTop + y - LENS / 2}px`,
+      backgroundImage: `url("${image.currentSrc || image.src}")`,
+      backgroundSize: `${box.width * ZOOM}px ${box.height * ZOOM}px`,
+      backgroundPosition: `${LENS / 2 - x * ZOOM}px ${LENS / 2 - y * ZOOM}px`,
+    });
+  };
+  image.addEventListener('mousemove', move);
+  image.addEventListener('mouseleave', () => { lens.hidden = true; });
+  return el('div', { class: 'shot' }, image, lens);
+}
+
 function noScreenshot({ target }) {
   target.replaceWith(el('p', { class: 'note' }, t('Lo screenshot di questa partita non è su questo PC.')));
 }
