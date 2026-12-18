@@ -521,7 +521,7 @@ class OfficialTest(unittest.TestCase):
 
 def official_answer(user="42", **modes):
     """La risposta di gametools.network: official_answer(Conquest0={"matches": 3, "kills": 20})."""
-    names = {**recorder.COUNTS, **recorder.PLACINGS, "damage": "Dmg_Dealt_Total",
+    names = {**recorder.COUNTS, **recorder.PLACINGS, **recorder.CONFIRMED_FIELDS, "damage": "Dmg_Dealt_Total",
              "vehicle_damage": "Dmg_Dealt_To_Veh_Total"}
     return {"playerStats": [{"player": {"nucleusId": user, "platformId": 1}, "categories": [{"catFields": [
         {"name": names[field], "value": float(value),
@@ -561,6 +561,16 @@ class DamageTest(unittest.TestCase):
         match = self.storage.match("p-1")
         self.assertEqual((match["p1_damage"], match["p2_damage"]), (2500, 1200))
         self.assertEqual(damage.fill(self.storage), 0)      # ogni partita una volta sola
+
+    def test_battle_royale_damage_is_matched_with_confirmed_kills(self):
+        before = {"matches": 10, "damage": 20000, "kills": 30, "confirmed_kills": 27, "deaths": 10, "assists": 5,
+                  "confirmed_assists": 4}
+        self.read("15:00", **{"42": before})
+        self.read("15:30", **{"42": {**before, "matches": 11, "damage": 22500, "kills": 35, "confirmed_kills": 31,
+                                     "deaths": 11, "assists": 7, "confirmed_assists": 5}})
+        self.storage.save_match(make_match(mode="Quad", time="15:25", p1_kills=4, p1_deaths=1, p1_assists=1))
+        self.assertEqual(damage.fill(self.storage), 1)
+        self.assertEqual(self.storage.match("p-1")["p1_damage"], 2500)
 
     def test_vehicle_damage_is_separate(self):
         """Senza il campo nella risposta i danni ai veicoli sono zero: l'API lo dà solo dopo i primi."""
@@ -728,6 +738,25 @@ class RecorderTest(unittest.TestCase):
     def test_names_of_the_modes(self):
         self.assertEqual([recorder.mode_label(name) for name in ("GraniteSolo0", "MP_CarrierStrike0", "Conquest0", None)],
                          ["Solo", "Carrier Strike", "Conquest", None])     # None: totali che non sono di una modalità
+
+    def test_battle_royale_counts_only_confirmed_kills_and_assists(self):
+        """Come la schermata di fine partita: i nemici abbattuti e poi rianimati non contano."""
+        quad = {"matches": 10, "kills": 50, "confirmed_kills": 45, "assists": 20, "confirmed_assists": 18}
+        rush = {"matches": 10, "kills": 50, "confirmed_kills": 45}
+        self.read("2026-01-02T14:30:00", GraniteSquad0=quad, Rush0=rush)
+        self.read("2026-01-02T15:00:00", Rush0={**rush, "matches": 11, "kills": 66, "confirmed_kills": 58},
+                  GraniteSquad0={**quad, "matches": 11, "kills": 66, "confirmed_kills": 58, "assists": 23,
+                                 "confirmed_assists": 20})
+        rows = {row["mode"]: row for row in self.storage.other_matches()}
+        self.assertEqual((rows["Quad"]["kills"], rows["Quad"]["assists"]), (13, 2))
+        self.assertEqual(rows["Rush"]["kills"], 16)     # nel multiplayer restano i totali di sempre
+
+    def test_readings_without_confirmed_kills_use_the_usual_totals_once(self):
+        self.read("2026-01-02T14:30:00", GraniteSquad0={"matches": 10, "kills": 50})     # salvata dalla versione prima
+        self.read("2026-01-02T15:00:00", GraniteSquad0={"matches": 11, "kills": 66, "confirmed_kills": 58})
+        self.read("2026-01-02T15:30:00", GraniteSquad0={"matches": 12, "kills": 70, "confirmed_kills": 61})
+        self.read("2026-01-02T16:00:00", GraniteDuo0={"matches": 1, "kills": 5, "confirmed_kills": 4})    # modalità nuova
+        self.assertEqual(sorted(row["kills"] for row in self.storage.other_matches()), [3, 4, 16])
 
     def test_a_screenshot_with_the_weapons_takes_my_numbers_from_the_recorded_match(self):
         self.read("2026-01-02T14:30:00", Rush0={"matches": 10})

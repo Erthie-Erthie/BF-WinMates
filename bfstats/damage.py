@@ -15,7 +15,7 @@ from datetime import datetime, timedelta
 
 from .columns import MAX_PLAYERS, MULTIPLAYER_MODES, player_key
 from .official import MODES, NoAccount, OfficialError, find_user_id, season_stats
-from .recorder import EARLY, LATE, mode_label
+from .recorder import CONFIRMED_FIELDS, EARLY, LATE, growth, mode_label
 
 FIELDS = {
     "played_match_total": "matches", "Dmg_Dealt_Total": "damage", "human_kills_total": "kills",
@@ -106,10 +106,12 @@ def record(answers, players_, storage, now=None):
 def _read(answer):
     """{"Season5 Quad": {"matches": 327, "damage": 813000, ...}}: le modalità che hanno gli screenshot, se complete."""
     counts, fields = {}, {**FIELDS, **OPTIONAL_FIELDS}
+    confirmed = {name: field for field, name in CONFIRMED_FIELDS.items()}      # solo nelle battle royale
     for name, mode, season, value in season_stats(answer):
         label = mode_label(mode)
-        if name in fields and (mode in MODES or label in MULTIPLAYER_MODES) and value is not None:
-            counts.setdefault(f"{season} {label}", {})[fields[name]] = round(value)
+        field = fields.get(name) or (mode in MODES and confirmed.get(name))
+        if field and (mode in MODES or label in MULTIPLAYER_MODES) and value is not None:
+            counts.setdefault(f"{season} {label}", {})[field] = round(value)
     optional = {field: 0 for field in OPTIONAL_FIELDS.values()}
     return {key: {**optional, **values} for key, values in counts.items()
             if all(field in values for field in FIELDS.values())}
@@ -122,7 +124,7 @@ def _event(user_id, name, key, before, current, since, until):
         "mode": key.split(" ", 1)[1],
         "since": since.isoformat(timespec="minutes"),
         "until": until.isoformat(timespec="minutes"),
-        **{field: current[field] - before[field] for field in ("damage", *COMPARED)},
+        **{field: growth(before, current, field) for field in ("damage", *COMPARED)},
         # Le letture salvate prima che si leggessero i danni ai veicoli non li hanno: allora non si sanno
         **{field: _growth(before, current, field) for field in OPTIONAL_FIELDS.values()},
         "match": None,      # la partita a cui è stato assegnato
