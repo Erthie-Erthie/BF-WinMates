@@ -64,6 +64,31 @@ class Verdicts(unittest.TestCase):
         self.assertEqual("Letto senza problemi: 3 giocatori nella squadra", detail.format(error="3", players="3"))
         toast.picture(title, detail, "note")
 
+    def test_a_name_in_another_script_is_accepted_with_a_note(self):
+        """Un nickname cinese rimasto vuoto: avviso blu, non "da controllare"."""
+        match = {"mode": "Rush", "date": "2026-12-17", "map": "Cairo", "duration": "20:10", "outcome": "Vittoria",
+                 "foreign_names": "4"}
+        for slot in (1, 2, 3, 4):
+            match.update({f"p{slot}_name": f"Nome {slot}" if slot < 4 else None, f"p{slot}_level": 10,
+                          f"p{slot}_score": 100, f"p{slot}_kills": 1, f"p{slot}_deaths": 1, f"p{slot}_assists": 1,
+                          f"p{slot}_highlight": "Headshot kills", f"p{slot}_highlight_value": 1})
+        with patch.object(capture, "read_match", return_value=match):
+            self.assertEqual(("foreign", ""), capture.judge("x.jpg", "Nome 1"))
+        unknown = {key: value for key, value in match.items() if key != "foreign_names"}
+        with patch.object(capture, "read_match", return_value=unknown):
+            self.assertEqual("problem", capture.judge("x.jpg", "Nome 1")[0])      # nome mancante e basta
+        self.assertEqual("note", capture._KINDS["foreign"])
+        for language in capture.MESSAGES.values():
+            title, detail = language["foreign"]
+            toast.picture(title, detail, "note")        # si disegna in ogni lingua
+
+
+    def test_errors_stay_longer_on_screen(self):
+        """Ogni avviso ha la sua durata; quelli da controllare e gli errori 6 secondi."""
+        for verdict, kind in capture._KINDS.items():
+            with self.subTest(verdict):
+                self.assertEqual(6 if kind in ("problem", "wrong") else 3.5, toast.SECONDS[kind])
+
 
 class Hotkeys(unittest.TestCase):
     def test_parse(self):

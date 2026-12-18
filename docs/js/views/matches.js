@@ -125,8 +125,9 @@ function playerSearch(poolOf, known, changed) {
     type: 'search', value: choice.search, autocomplete: 'off', spellcheck: false, role: 'combobox',
     'aria-autocomplete': 'list', 'aria-controls': list.id, 'aria-expanded': 'false',
     placeholder: t('Nickname, separati da virgole'),
-    title: t('Restano le partite in cui c’erano tutti i giocatori scritti. Basta una parte del nome.'),
+    title: t('Restano le partite in cui c’erano tutti i giocatori scritti. Basta una parte del nome. Il clic destro cancella i nomi.'),
     oninput: () => { choice.search = input.value; changed(); open(); },
+    oncontextmenu: (event) => { event.preventDefault(); clear(); },
     onfocus: () => open(),
     onblur: () => close(),
     onkeydown: keys,
@@ -163,6 +164,14 @@ function playerSearch(poolOf, known, changed) {
     choice.search = input.value;
     changed();
     close();
+  }
+
+  function clear() {
+    input.value = '';
+    choice.search = '';
+    changed();
+    input.focus();
+    open();
   }
 
   function keys(event) {
@@ -263,9 +272,12 @@ export function editMatch(match, { issues, columns, refresh }) {
   const error = el('p', { role: 'alert' });
 
   const wrong = (key) => (found.some((issue) => issue.field === key) ? 'wrong' : '');
+  // I nomi in cinese, giapponese o coreano che il programma ha riconosciuto ma non ha potuto leggere (foreign_names)
+  const foreign = String(match.foreign_names ?? '').split(',').map((slot) => `p${slot.trim()}_name`);
   const input = (column, label) => {
     const box = el('input', {
       value: String(match[column.key] ?? ''), inputmode: column.kind === 'number' ? 'numeric' : 'text', 'aria-label': label,
+      placeholder: foreign.includes(column.key) ? t('Alfabeto non latino') : '',
     });
     inputs.set(column.key, box);
     return box;
@@ -341,7 +353,7 @@ const ZOOM = 2.5;
 // La lente è fixed, rispetto alla finestra del browser, e sta fuori dal riquadro dello screenshot, direttamente nella
 // finestra di correzione: lì dentro (è sticky) in Firefox, usando la rotella, allungava il riquadro e lo screenshot
 // scendeva sopra le caselle (segnalato dall'utente)
-const LENS = 240;       // diametro in px, come in .lens di style.css
+const LENS = 288;      // diametro in px, come in .lens di style.css
 function magnified(image) {
   const lens = el('div', { class: 'lens', hidden: true });
   const move = ({ clientX, clientY }) => {

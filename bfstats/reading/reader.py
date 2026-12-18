@@ -1,5 +1,6 @@
 """Da screenshot della schermata "YOUR SQUAD" a dati della partita."""
 import re
+from collections import Counter
 from difflib import SequenceMatcher, get_close_matches
 
 from PIL import Image, ImageStat
@@ -7,7 +8,8 @@ from PIL import Image, ImageStat
 from ..columns import DEFEAT, MAX_PLAYERS, MULTIPLAYER_MODES, RANKED, SQUAD_SIZE, VICTORY, player_key
 from . import layout
 from .digits import read_number, whiteness
-from .text import read_lines, read_other_script
+from .east_asian import is_east_asian
+from .text import PADDING, WIDE_PADDING, read_lines, read_other_script
 
 # Lettere che l'OCR confonde con cifre nel piazzamento ("IST PLACE" = 1ST)
 _LETTERS_TO_DIGITS = str.maketrans("IlLOoSBZ", "11100582")
@@ -74,8 +76,13 @@ def read_match(path):
             raise NotAMatchScreenshot('È la schermata YOUR SQUAD con le armi, senza i numeri dei giocatori: '
                                       'nel gioco premi F ("View stats") prima di fare lo screenshot')
         raise NotAMatchScreenshot("Non sembra la schermata YOUR SQUAD di fine partita")
+    foreign = []
     for slot, player in enumerate(players, start=1):
+        if player.pop("foreign_name", False):
+            foreign.append(str(slot))
         match.update({player_key(slot, field): value for field, value in player.items()})
+    if foreign:
+        match["foreign_names"] = ", ".join(foreign)
     return match
 
 
@@ -83,17 +90,20 @@ class _Screen:
     def __init__(self, image):
         self._image = image
 
-    def lines(self, region, white_above=None):
+    def lines(self, region, white_above=None, padding=PADDING):
         """white_above: per i testi bianchi su uno sfondo chiaro. Ciò che è meno bianco diventa nero, il resto
         si allunga fino al bianco pieno: una soglia netta assottiglierebbe le lettere."""
         image = self._crop(region)
         if white_above:
             stretch = 255 / (255 - white_above)
             image = whiteness(image).point(lambda value: max(0, round((value - white_above) * stretch))).convert("RGB")
-        return read_lines(image)
+        return read_lines(image, padding=padding)
 
     def other_script(self, region):
         return read_other_script(self._crop(region))
+
+    def east_asian(self, region):
+        return is_east_asian(self._crop(region))
 
     def number(self, region):
         return read_number(self._crop(region))
@@ -170,11 +180,25 @@ def _read_outcome(screen):
 
 
 def _read_duration(screen):
-    def parse(lines):
-        found = re.search(r"(\d{1,2})\s*[:.]\s*(\d{2})\b", " ".join(lines).replace("O", "0"))
+    def parse(lines, pattern=r"(\d{1,2})\s*[:.]\s*(\d{2})\b"):
+        found = re.search(pattern, " ".join(lines).replace("O", "0"))
         return f"{found[1]}:{found[2]}" if found else None
 
-    return _first_read(screen, layout.MATCH_TIME, parse)
+    duration = _first_read(screen, layout.MATCH_TIME, parse)
+    if duration:
+        return duration
+    # Sul fuoco l'OCR perde i due punti ("0629" per 06:29) e a qualche livello sbaglia una cifra ("0609"):
+    # senza due punti la lettura vale solo se almeno due livelli danno la stessa
+    readings = [parse(screen.lines(layout.MATCH_TIME, white_above), r"\b(\d{2})([0-5]\d)\b")
+                for white_above in _DURATION_LEVELS]
+    votes = Counter(filter(None, readings)).most_common(2)
+    if votes and votes[0][1] >= 2 and (len(votes) == 1 or votes[1][1] < votes[0][1]):
+        return votes[0][0]
+    return None
+
+
+# Più fitti di WHITE_LEVELS: le letture senza due punti devono coincidere fra livelli vicini
+_DURATION_LEVELS = (150, 160, 170, 180, 190)
 
 
 def _read_placement(screen):
@@ -240,32 +264,34 @@ def _read_card(screen, offset, drop, with_numbers=True):
     def number(region):
         return screen.number(region.shifted(offset, drop))
 
-    name = _read_name(screen, layout.CARD_NAME.shifted(offset, drop))
-    if not with_numbers:
-        return {"name": name, "level": number(layout.CARD_LEVEL)}
-    return {
-        "name": name,
-        "level": number(layout.CARD_LEVEL),
-        "score": number(layout.CARD_SCORE),
-        "kills": number(layout.CARD_KILLS),
-        "deaths": number(layout.CARD_DEATHS),
-        "assists": number(layout.CARD_ASSISTS),
-        "highlight": _known_highlight(text(layout.CARD_HIGHLIGHT_LABEL)),
-        "highlight_value": number(layout.CARD_HIGHLIGHT_VALUE),
-    }
+    # Un nome in cirillico, cinese, giapponese o coreano si legge solo con la sua lingua installata in Windows. Senza,
+    # quelli in cinese, giapponese e coreano si riconoscono dalla forma: il nome resta vuoto e non è un errore
+    region = layout.CARD_NAME.shifted(offset, drop)
+    name = screen.other_script(region)
+    foreign = not name and screen.east_asian(region)
+    card = {"name": name or (None if foreign else _read_name(screen, region)), "level": number(layout.CARD_LEVEL)}
+    if with_numbers:
+        card.update({
+            "score": number(layout.CARD_SCORE),
+            "kills": number(layout.CARD_KILLS),
+            "deaths": number(layout.CARD_DEATHS),
+            "assists": number(layout.CARD_ASSISTS),
+            "highlight": _known_highlight(text(layout.CARD_HIGHLIGHT_LABEL)),
+            "highlight_value": number(layout.CARD_HIGHLIGHT_VALUE),
+        })
+    if foreign:
+        card["foreign_name"] = True
+    return card
 
 
 def _read_name(screen, region):
-    """Il nome è una riga sola. Sullo sfondo chiaro di alcuni stemmi l'OCR lo spezza (un nick con il trattino basso diventava due pezzi):
-    allora si riprova tenendo solo il bianco del testo, come per la testata.
-    Un nome in cirillico, cinese, giapponese o coreano si legge solo con la sua lingua installata in Windows."""
-    other = screen.other_script(region)
-    if other:
-        return other
+    """Il nome in lettere latine, su una riga sola. Sullo sfondo chiaro di alcuni stemmi l'OCR lo spezza (un nick con
+    il trattino basso diventava due pezzi): allora si riprova tenendo solo il bianco del testo, come per la testata, e
+    poi con più margine (WIDE_PADDING)."""
     lines = screen.lines(region)
     if len(lines) != 1:
-        lines = next((read for white_above in WHITE_LEVELS[1:]
-                      if len(read := screen.lines(region, white_above)) == 1), lines)
+        attempts = [{"white_above": white_above} for white_above in WHITE_LEVELS[1:]] + [{"padding": WIDE_PADDING}]
+        lines = next((read for options in attempts if len(read := screen.lines(region, **options)) == 1), lines)
     return " ".join(lines).translate(_DASHES) or None
 
 

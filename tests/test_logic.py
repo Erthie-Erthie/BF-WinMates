@@ -105,6 +105,15 @@ class ChecksTest(unittest.TestCase):
         self.assertEqual(small_squad(multiplayer_match()), 0)
         self.assertEqual(small_squad(make_match(mode="Quad")), 0)      # le battle royale hanno il loro controllo
 
+    def test_a_name_in_another_script_is_not_missing(self):
+        """Riconosciuto come cinese, giapponese o coreano ma non leggibile: non c'è nulla da correggere."""
+        self.assertEqual(messages(make_match(p2_name=None)), {"p-1": ["Manca: Nickname compagno 1"]})
+        self.assertEqual(messages(make_match(p2_name=None, foreign_names="2")), {})
+        self.assertEqual(messages(multiplayer_match(p3_name=None, p4_name=None, foreign_names="3, 4")), {})
+        # Il resto della scheda serve comunque
+        self.assertEqual(messages(make_match(p2_name=None, p2_kills=None, foreign_names="2")),
+                         {"p-1": ["Manca: Kill compagno 1"]})
+
 
 class NamesTest(unittest.TestCase):
     def test_lookalike_names_become_the_known_one(self):
@@ -124,6 +133,13 @@ class NamesTest(unittest.TestCase):
         NameBook([], my_name="Erthie").apply(match)
         self.assertEqual((match["p1_name"], match["p1_kills"]), ("Erthie", 7))
         self.assertEqual((match["p3_name"], match["p3_kills"]), ("Amico", 2))
+
+    def test_a_name_in_another_script_follows_its_player(self):
+        """Lo screenshot di un compagno con il nome in cinese: lui va al posto 3, e con lui l'indicazione."""
+        match = {"p1_name": None, "p1_kills": 2, "p3_name": "Erthie", "p3_kills": 7, "foreign_names": "1, 4"}
+        NameBook([], my_name="Erthie").apply(match)
+        self.assertEqual(match["foreign_names"], "3, 4")
+        self.assertEqual((match["p3_name"], match["p3_kills"]), (None, 2))
 
     def test_a_teammate_with_a_similar_name_is_not_me(self):
         """Lo screenshot di un compagno dello stesso clan: il suo nick somiglia al mio, ma io sono in un'altra scheda."""

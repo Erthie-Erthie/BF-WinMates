@@ -90,7 +90,10 @@ COLUMNS = (_MATCH_START + _player_columns(PLAYER_FIELDS) + _MATCH_END + _player_
               # Nelle ranked: gli RP che il gioco ha dato all'utente, costo d'ingresso compreso, se l'utente li ha
               # scritti perché diversi da quelli calcolati (docs/js/stats.js)
               Column("ranked_points", "RP ricevuti", "number")]
-           + _player_columns(OFFICIAL_PLAYER_FIELDS[1:]))
+           + _player_columns(OFFICIAL_PLAYER_FIELDS[1:])
+           # I giocatori ("2, 4") con il nome in cinese, giapponese o coreano, che senza la sua lingua installata in
+           # Windows non si legge: il nome resta vuoto e non è un errore (reading/east_asian.py)
+           + [Column("foreign_names", "Nickname in altri alfabeti", "text", editable=False)])
 # Dati della squadra che si leggono dallo screenshot: nelle battle royale, nel multiplayer e in tutte e due
 BATTLE_ROYALE_FIELDS = ["mode", "map", "duration", "placement", "squad_kills", "squad_damage"]
 MULTIPLAYER_FIELDS = ["mode", "map", "duration", "outcome"]
@@ -126,6 +129,11 @@ def _parse_moment(text, formats):
 def slots_used(match):
     """Quanti giocatori ci si aspetta: dipende dalla modalità."""
     return SQUAD_SIZE.get(match.get("mode"), MAX_PLAYERS)
+
+
+def foreign_name_slots(match):
+    """I giocatori il cui nome è in un alfabeto che non si è potuto leggere (colonna foreign_names)."""
+    return {int(slot) for slot in str(match.get("foreign_names") or "").split(",") if slot.strip().isdigit()}
 
 
 def is_multiplayer(match):

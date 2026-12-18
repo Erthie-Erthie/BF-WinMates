@@ -13,9 +13,10 @@ from PIL import Image, ImageDraw, ImageFont
 
 from . import screen
 
-SECONDS = 3.5
 # note: accettato, ma qualcosa era diverso dal solito (il blu dei dati della pagina)
 COLORS = {"ok": "#2e9e5b", "note": "#338ced", "problem": "#f5a524", "wrong": "#d9473f"}
+# Quanto resta sullo schermo: gli errori più a lungo, perché vanno letti (chiesto dall'utente)
+SECONDS = {"ok": 3.5, "note": 3.5, "problem": 6, "wrong": 6}
 _BACKGROUND, _TEXT, _DETAIL = "#16191d", "#ffffff", "#c9ced6"
 _TRANSPARENT = (255, 0, 255)        # gli angoli fuori dal bordo arrotondato
 _FONTS = Path(r"C:\Windows\Fonts")
@@ -130,7 +131,7 @@ class Toasts:
                 _user32.PostMessageW(self._current, _WM_CLOSE, 0, 0)
             self._current = window
         _user32.ShowWindow(window, _SHOW_NO_ACTIVATE)
-        _user32.SetTimer(window, 1, round(SECONDS * 1000), None)
+        _user32.SetTimer(window, 1, round(SECONDS[kind] * 1000), None)
         message = wintypes.MSG()
         while _user32.GetMessageW(ctypes.byref(message), None, 0, 0) > 0:
             _user32.TranslateMessage(ctypes.byref(message))

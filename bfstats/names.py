@@ -1,7 +1,7 @@
 """Nickname: rimedia alle lettere che l'OCR non può distinguere (I, l, 1, O, Q, 0, _)."""
 from difflib import SequenceMatcher
 
-from .columns import ALL_PLAYER_FIELDS, MAX_PLAYERS, NAME_KEYS, player_key
+from .columns import ALL_PLAYER_FIELDS, MAX_PLAYERS, NAME_KEYS, foreign_name_slots, player_key
 
 # Q: nel font del gioco la coda è piccola e l'OCR la perde, leggendo una O
 _LOOKALIKES = str.maketrans({"l": "1", "i": "1", "|": "1", "o": "0", "q": "0", "_": " "})
@@ -51,6 +51,9 @@ def _put_first(match, my_name):
         for field in ALL_PLAYER_FIELDS:
             mine, other = player_key(slot, field.key), player_key(1, field.key)
             match[mine], match[other] = match.get(other), match.get(mine)
+        foreign = foreign_name_slots(match)
+        if foreign:
+            match["foreign_names"] = ", ".join(str({1: slot, slot: 1}.get(s, s)) for s in sorted(foreign))
 
 
 def _similarity(first, second):

@@ -1,7 +1,7 @@
 """Controlli sulla completezza e la coerenza delle partite lette."""
 from .columns import (
     BATTLE_ROYALE_FIELDS, BY_KEY, CONFIRMED, MULTIPLAYER_FIELDS, PLAYER_FIELDS, PLAYER_NUMBERS, RANKED, SQUAD_SIZE,
-    is_multiplayer, player_key, slots_used)
+    foreign_name_slots, is_multiplayer, player_key, slots_used)
 
 
 def find_issues(matches, my_name=""):
@@ -79,9 +79,11 @@ def _missing_values(match):
     weapons = weapons_view_slots(match)
     if weapons:
         yield _issue(player_key(weapons[0], "score"), WEAPONS_VIEW)
+    foreign = foreign_name_slots(match)
     for slot in range(1, slots_used(match) + 1):
         fields = [field.key for field in PLAYER_FIELDS
-                  if slot not in weapons or field.key in ("name", "level")]
+                  if (slot not in weapons or field.key in ("name", "level"))
+                  and (slot not in foreign or field.key != "name")]
         keys = [player_key(slot, field) for field in fields]
         missing = [key for key in keys if _is_missing(match, key)]
         if len(missing) == len(keys):

@@ -8,7 +8,7 @@ from PIL import Image
 from bfstats.columns import NAME_KEYS
 from bfstats.names import skeleton
 from bfstats.reading import layout
-from bfstats.reading.reader import NotAMatchScreenshot, _battle_royale, _read_name, read_match
+from bfstats.reading.reader import NotAMatchScreenshot, _battle_royale, _read_duration, _read_name, read_match
 from bfstats.reading.text import best_other_script
 from tests.local_data import load_verified
 
@@ -134,6 +134,60 @@ class TitleTest(unittest.TestCase):
         self.assertEqual(_battle_royale("RANKED BATTLE ROYALE"), "Ranked")
         self.assertEqual(_battle_royale("BATTLE ROYALE CLASSIFICATA"), "Ranked")
         self.assertEqual(_battle_royale("UNRANKED QUAD"), "Quad")
+
+
+class DurationTest(unittest.TestCase):
+    def read(self, by_level):
+        class Screen:
+            def lines(self, region, white_above=None):
+                return by_level.get(white_above, ["VICTORY"])
+
+        return _read_duration(Screen())
+
+    def test_with_the_colon(self):
+        self.assertEqual(self.read({None: ["VICTORY", "06:29"]}), "06:29")
+
+    def test_without_the_colon_two_levels_must_agree(self):
+        # Le letture vere di uno screenshot con il fuoco dietro la durata
+        self.assertEqual(self.read({160: ["VICTORY", "0609"], 170: ["V'CTORY", "0629"],
+                                    180: ["V'CTORY", "0629"]}), "06:29")
+        self.assertIsNone(self.read({160: ["VICTORY", "0609"], 170: ["V'CTORY", "0629"]}))
+        self.assertIsNone(self.read({170: ["0699"], 180: ["0699"]}))   # 99 secondi non esistono
+
+
+class EastAsianTest(unittest.TestCase):
+    """Nomi disegnati con i font di Windows come nel riquadro del nome di uno screenshot alto 1440 px: le maiuscole
+    latine sono alte 22 px, gli ideogrammi 34 (misurati su screenshot veri)."""
+    FONTS = Path("C:/Windows/Fonts")
+
+    def card(self, text, font, reference, height, size=(288, 40), center=18):
+        from PIL import ImageDraw, ImageFont
+        image = Image.new("RGB", size, (38, 44, 50))
+        draw = ImageDraw.Draw(image)
+        measure = ImageFont.truetype(str(self.FONTS / font), 40)
+        box = draw.textbbox((0, 0), reference, font=measure)
+        face = ImageFont.truetype(str(self.FONTS / font), round(40 * height / (box[3] - box[1])))
+        box = draw.textbbox((0, 0), reference, font=face)
+        draw.text((2, center - (box[1] + box[3]) / 2), text, font=face, fill=(205, 210, 214))
+        return image
+
+    def test_shapes(self):
+        from bfstats.reading.east_asian import is_east_asian
+        latin = [("Erthie", "bahnschrift.ttf"), ("ÇÁÑÉÍÓÚ", "bahnschrift.ttf"), ("Qjgpy|ÅÄÖ", "bahnschrift.ttf"),
+                 ("gypsy_jaguar", "bahnschrift.ttf"), ("ДМИТРИЙ", "bahnschrift.ttf")]
+        others = [("落雨潇潇", "msyhbd.ttc"), ("龍", "msyhbd.ttc"), ("さくら", "YuGothB.ttc"), ("김철수", "malgunbd.ttf")]
+        missing = [font for _, font in latin + others if not (self.FONTS / font).exists()]
+        if missing:
+            self.skipTest(f"mancano i font {missing}")
+        for text, font in latin:
+            with self.subTest(text):
+                self.assertFalse(is_east_asian(self.card(text, font, "H", 22)))
+        for text, font in others:
+            for size in ((288, 40), (216, 30)):         # 1440p e 1080p
+                with self.subTest(text, size=size):
+                    image = self.card(text, font, "國", 34)
+                    self.assertTrue(is_east_asian(image.resize(size, Image.LANCZOS)))
+        self.assertFalse(is_east_asian(Image.new("RGB", (288, 40), (38, 44, 50))))      # scheda senza nome
 
 
 class NameTest(unittest.TestCase):

@@ -26,12 +26,13 @@ _NOT_ALLOWED = re.compile(r'[<>:"|?*\x00-\x1f]')        # caratteri che Windows 
 # Due note basse: non è la schermata giusta
 _GOOD = [(880, 90), (1320, 150)]
 _SOUNDS = {"ok": _GOOD, "note": _GOOD, "problem": [(440, 500)], "wrong": [(330, 250), (247, 450)]}
-_KINDS = {"ok": "ok", "small": "note", "incomplete": "problem", "problem": "problem", "weapons": "problem", "wrong": "wrong", "error": "wrong"}
+_KINDS = {"ok": "ok", "small": "note", "foreign": "note", "incomplete": "problem", "problem": "problem", "weapons": "problem", "wrong": "wrong", "error": "wrong"}
 # Il testo dell'avviso sullo schermo, nella lingua scelta nella pagina: (titolo, dettaglio)
 MESSAGES = {
     "it": {
         "ok": ("Screenshot salvato", "Letto senza problemi"),
         "small": ("Screenshot salvato", "Letto senza problemi: {players} giocatori nella squadra"),
+        "foreign": ("Screenshot salvato", "Letto senza problemi, tranne i nickname in alfabeti non latini"),
         "problem": ("Screenshot salvato, da controllare", "Alcuni dati mancano o non tornano: guarda in Controlli"),
         "weapons": ("Screenshot salvato, ma senza numeri", "È la schermata con le armi: premi F e rifallo"),
         "wrong": ("Screenshot non salvato", "Non è la schermata di fine partita"),
@@ -40,6 +41,7 @@ MESSAGES = {
     "en": {
         "ok": ("Screenshot saved", "Read successfully"),
         "small": ("Screenshot saved", "Read successfully: {players} players in the squad"),
+        "foreign": ("Screenshot saved", "Read successfully, except nicknames in non-Latin scripts"),
         "problem": ("Screenshot saved, needs checking", "Some data is missing or doesn't add up: see Review"),
         "weapons": ("Screenshot saved, but without numbers", "It's the screen with the weapons: press F and take it again"),
         "wrong": ("Screenshot not saved", "It isn't the end-of-match screen"),
@@ -48,6 +50,7 @@ MESSAGES = {
     "es": {
         "ok": ("Captura guardada", "Leída sin problemas"),
         "small": ("Captura guardada", "Leída sin problemas: {players} jugadores en el escuadrón"),
+        "foreign": ("Captura guardada", "Leída sin problemas, salvo los nicks en alfabetos no latinos"),
         "problem": ("Captura guardada, hay que revisarla", "Faltan datos o no cuadran: mira en Revisión"),
         "weapons": ("Captura guardada, pero sin números", "Es la pantalla con las armas: pulsa F y repítela"),
         "wrong": ("Captura no guardada", "No es la pantalla de final de partida"),
@@ -80,8 +83,9 @@ def target_path(root, folder_pattern, name_pattern, now):
 
 
 def judge(path, nickname=""):
-    """("ok" | "small" | "incomplete" | "problem" | "weapons" | "wrong", messaggio). incomplete: i numeri stavano
-    ancora salendo. small: a posto, con una squadra multiplayer di meno di quattro giocatori (il messaggio è quanti)."""
+    """("ok" | "small" | "foreign" | "incomplete" | "problem" | "weapons" | "wrong", messaggio). incomplete: i numeri
+    stavano ancora salendo. small: a posto, con una squadra multiplayer di meno di quattro giocatori (il messaggio è
+    quanti). foreign: a posto, ma dei nickname sono in cinese, giapponese o coreano e sono rimasti vuoti."""
     try:
         match = read_match(path)
     except NotAMatchScreenshot as error:
@@ -94,7 +98,9 @@ def judge(path, nickname=""):
     if found:
         return "problem", found[0]["message"]
     players = checks.small_squad(match)
-    return ("small", str(players)) if players else ("ok", "")
+    if players:
+        return "small", str(players)
+    return ("foreign", "") if match.get("foreign_names") else ("ok", "")
 
 
 class Capturer:

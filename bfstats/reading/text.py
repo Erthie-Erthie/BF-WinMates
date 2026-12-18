@@ -10,6 +10,9 @@ from winrt.windows.storage.streams import DataWriter
 
 TEXT_SCALE = 2
 PADDING = 20     # margine attorno al testo: l'OCR sbaglia se tocca il bordo
+# A volte con PADDING l'OCR non trova un nome corto e nitido (4 lettere), con più margine sì. Solo come seconda
+# prova: per tutti i testi cambierebbe altre letture giuste (una "U" letta come "lJ")
+WIDE_PADDING = 40
 
 # Lettere cirilliche (e greche) uguali a quelle latine: da sole non dicono che il nome è scritto in un altro alfabeto
 _LATIN_LOOKALIKES = set("АВЕЗКМНОРСТУХаеорсухіјѕІЈЅΑΒΕΗΙΚΜΝΟΡΤΥΧΖοκνρτυχ")
@@ -17,9 +20,9 @@ _LATIN_LOOKALIKES = set("АВЕЗКМНОРСТУХаеорсухіјѕІЈЅΑ�
 _CJK = r"぀-ヿ㐀-鿿가-힯豈-﫿"
 
 
-def read_lines(image, language=None):
+def read_lines(image, language=None, padding=PADDING):
     """Righe di testo trovate nel ritaglio, dall'alto in basso. language: una lingua diversa da quella di Windows."""
-    return [line.text.strip() for line in asyncio.run(_recognize(_prepare(image), language)).lines]
+    return [line.text.strip() for line in asyncio.run(_recognize(_prepare(image, padding), language)).lines]
 
 
 def read_other_script(image):
@@ -46,12 +49,12 @@ def _other_script(char):
     return char.isalpha() and ord(char) > 0x24F and char not in _LATIN_LOOKALIKES
 
 
-def _prepare(image):
+def _prepare(image, padding=PADDING):
     gray = image.convert("L")
     gray = gray.resize((gray.width * TEXT_SCALE, gray.height * TEXT_SCALE), Image.LANCZOS)
     dark_on_light = ImageOps.invert(ImageOps.autocontrast(gray))
     background = dark_on_light.getpixel((0, 0))
-    return ImageOps.expand(dark_on_light, PADDING, background).convert("RGBA")
+    return ImageOps.expand(dark_on_light, padding, background).convert("RGBA")
 
 
 async def _recognize(image, language=None):
