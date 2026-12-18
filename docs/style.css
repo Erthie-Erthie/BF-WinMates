@@ -112,9 +112,16 @@ footer { max-width: var(--width); margin: 0 auto; padding: 0 24px 24px; color: v
 /* Parte dietro la barra in alto (--topbar: la sua altezza, da hero.js) e, nel tema scuro, sfuma sotto i filtri */
 .hero .picture {
   position: absolute; inset: calc(-1 * var(--topbar, 57px)) 0 -170px; background: #0b0c0e center / cover no-repeat;
-  mask-image: linear-gradient(#000 35%, transparent);
+  isolation: isolate;     /* la velatura qui sotto resta dentro l'immagine, sotto titolo e filtri */
 }
-:root[data-theme="light"] .hero .picture { bottom: 0; mask-image: none; }
+/* La sfumatura verso la pagina: una velatura del colore dello sfondo, non mask-image, che Firefox alla fine del cambio
+   di sezione per un fotogramma non applicava (la parte bassa dell'immagine lampeggiava chiara). Dietro l'immagine c'è
+   solo lo sfondo pieno, quindi il risultato è lo stesso */
+.hero .picture::before {
+  content: ""; position: absolute; inset: 0; z-index: 1; background: linear-gradient(transparent 35%, var(--page));
+}
+:root[data-theme="light"] .hero .picture { bottom: 0; }
+:root[data-theme="light"] .hero .picture::before { content: none; }
 .hero .picture::after {
   content: ""; position: absolute; inset: 0;
   background: linear-gradient(rgb(8 9 11 / 0.72), rgb(8 9 11 / 0.5));     /* velo: le scritte si leggono su ogni immagine */
@@ -487,20 +494,29 @@ dialog > .close { position: sticky; top: 0; float: right; z-index: 1; margin: -8
 }
 .preferences .help:hover:not(:disabled) { border-color: var(--brand); color: var(--brand); background: none; }
 
-/* Guida iniziale (views/welcome.js): quattro fasce scure intorno ai campi illuminati e un riquadro accanto */
-.tour-shade { position: fixed; z-index: 50; background: rgb(0 0 0 / 0.68); }
+/* Guida iniziale (views/welcome.js): lo scuro con un buco sui campi, la luce intorno e un riquadro accanto. Stanno
+   nella pagina (absolute), non nella finestra. Lo scuro è l'ombra di un quadrato di 100 px (SHADE in welcome.js)
+   portato alla misura giusta con scale(): così si anima senza essere ridisegnato. L'ombra si rimpicciolisce con lui,
+   per questo è così ampia */
+.tour { position: absolute; left: 0; top: 0; z-index: 50; }
+.tour-shade {
+  position: absolute; left: 0; top: 0; width: 100px; height: 100px; pointer-events: none; transform-origin: 0 0;
+  box-shadow: 0 0 0 2000vmax rgb(0 0 0 / 0.68); will-change: transform;
+}
 .tour-light {
-  position: fixed; z-index: 51; pointer-events: none; border: 2px solid var(--brand); border-radius: 8px;
-  box-shadow: 0 0 0 4px rgb(244 114 48 / 0.25), 0 0 24px rgb(244 114 48 / 0.55);
+  position: absolute; left: 0; top: 0; pointer-events: none; border: 2px solid var(--brand); border-radius: 8px;
+  box-shadow: 0 0 0 4px rgb(244 114 48 / 0.25), 0 0 24px rgb(244 114 48 / 0.55); will-change: transform;
 }
+.tour-light.empty { opacity: 0; }
 .tour-tip {
-  position: fixed; z-index: 52; display: grid; gap: 12px; width: min(420px, calc(100vw - 32px)); padding: 16px 18px;
+  position: absolute; left: 0; top: 0; display: grid; gap: 12px; width: min(420px, calc(100vw - 32px)); padding: 16px 18px;
   color: var(--text); background: var(--surface); border: 1px solid var(--axis); border-radius: 10px;
-  box-shadow: 0 12px 32px rgb(0 0 0 / 0.45);
+  box-shadow: 0 12px 32px rgb(0 0 0 / 0.45); will-change: transform;
 }
-.tour.moving .tour-shade, .tour.moving .tour-light, .tour.moving .tour-tip {
-  transition: left 420ms ease, top 420ms ease, width 420ms ease, height 420ms ease;
+.tour.moving .tour-light {
+  transition: transform 450ms var(--ease), width 450ms var(--ease), height 450ms var(--ease), opacity 450ms var(--ease);
 }
+.tour.moving .tour-shade, .tour.moving .tour-tip { transition: transform 450ms var(--ease); }
 .tour-tip h2 { display: flex; align-items: center; gap: 10px; margin: 0; font-size: 18px; }
 .tour-tip p { margin: 0; }
 .tour-tip .stack { gap: 8px; }
@@ -510,16 +526,15 @@ dialog > .close { position: sticky; top: 0; float: right; z-index: 1; margin: -8
   font-size: 12px; font-weight: 500; color: var(--text-2);
   border: 1px solid var(--axis); border-radius: 999px; padding: 1px 8px;
 }
-.tour-head { display: flex; align-items: center; gap: 10px; font-size: 12px; color: var(--text-2); text-transform: uppercase; letter-spacing: .06em; }
-.tour-head img { width: 28px; height: 28px; margin: 0; }
-.tour-head .close { margin-left: auto; }
+.tour-head { display: flex; align-items: center; gap: 12px; font-size: 13px; font-weight: 600; color: var(--text-2); text-transform: uppercase; letter-spacing: .06em; }
+.tour-head img { width: 44px; height: 44px; margin: 0; }
 /* La finestra finale con lo screenshot da fare */
 dialog.welcome { width: min(1000px, 96vw); display: grid; gap: 14px; }
 dialog.welcome[open] { display: grid; }
 dialog.welcome:not([open]) { display: none; }
 dialog.welcome h2, dialog.welcome ul { margin: 0; }
 dialog.welcome img { margin: 0; }
-dialog.welcome .tour-head img { width: 28px; }
+dialog.welcome .tour-head img { width: 44px; }
 dialog.welcome .actions { justify-content: flex-end; }
 .important {
   display: grid; gap: 4px; padding: 12px 14px; border-radius: 8px;
@@ -536,7 +551,21 @@ dialog legend { font-weight: 600; margin-bottom: 4px; padding: 0; }
 .fields { display: grid; gap: 8px; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); }
 .fields label { display: grid; gap: 2px; font-size: 12px; color: var(--text-2); }
 .fields input { width: 100%; color: var(--text); }
-.fields .wrong input { border: 2px solid var(--warning); }
+.fields .wrong input, .player-fields .wrong input { border: 2px solid var(--warning); }
+/* Finestra di correzione: lo screenshot resta in alto mentre si scorre (-20px: il padding della finestra); la X sopra */
+dialog.edit { scroll-padding-top: 0; }
+dialog.edit > .close { z-index: 3; }
+dialog.edit .shot { position: sticky; top: -20px; z-index: 2; margin: 0 -20px 4px; padding: 8px 20px; background: var(--surface); }
+dialog.edit .shot img { display: block; margin: 0; }
+/* Con una finestra bassa lo screenshot fermo coprirebbe tutte le caselle: lì scorre con il resto */
+@media (max-height: 899px) { dialog.edit .shot { position: static; } }
+dialog.edit .fields { grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)); }
+dialog.edit input { font-size: 13px; }
+/* I giocatori: una riga ciascuno, le voci in colonna (le larghezze in matches.js) */
+.player-fields { display: grid; gap: 6px 8px; align-items: center; }
+.player-fields .head { font-size: 12px; color: var(--text-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.player-fields .who { font-size: 13px; font-weight: 600; white-space: nowrap; padding-right: 4px; }
+.player-fields input { width: 100%; color: var(--text); }
 .actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 
 @media (max-width: 700px) {
@@ -544,7 +573,8 @@ dialog legend { font-weight: 600; margin-bottom: 4px; padding: 0; }
   nav :is(.game, .tools) button { min-height: 40px; }
   main { padding: 16px; }
   .hero .caption { padding: 10px 16px; }
-  .hero .picture { bottom: 0; mask-image: none; }
+  .hero .picture { bottom: 0; }
+  .hero .picture::before { content: none; }
   .hero h2 { font-size: 20px; }
   .ranking td { padding: 10px; font-size: 16px; }
   .ranking th button { padding: 9px 10px; }

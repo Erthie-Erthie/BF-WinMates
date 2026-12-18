@@ -1,10 +1,14 @@
 // Guida iniziale: una visita guidata della pagina Impostazioni. Il resto della pagina si scurisce, il campo da compilare
-// resta illuminato e accanto un riquadro spiega a cosa serve; scurimento, riquadro e luce si spostano da un passo
-// all'altro. Si compilano le caselle vere, che si salvano come sempre. Alla fine, completata o saltata, una finestra
-// mostra lo screenshot da fare. Si apre da sola la prima volta (senza nickname e finché non è stata completata o
-// chiusa) e si riapre con il pulsante "?" in alto.
+// resta illuminato e accanto un riquadro spiega a cosa serve; luce e riquadro si spostano da un passo all'altro. Si
+// compilano le caselle vere, che si salvano come sempre. Alla fine, completata o saltata, una finestra mostra lo
+// screenshot da fare. Si apre da sola la prima volta (senza nickname e finché non è stata completata o chiusa) e si
+// riapre con il pulsante "?" in alto.
+// Luce e riquadro stanno nella pagina, non nella finestra: scorrono con lei senza essere ricalcolati, così lo
+// scorrimento fino al campo e il loro spostamento non si intralciano (in Firefox gli spostamenti andavano a scatti).
+// Lo scuro è l'ombra di un riquadro grande SHADE px che si sposta e si allarga solo con transform: ridisegnare a ogni
+// fotogramma un'ombra di dimensioni nuove era la causa degli scatti. I clic fuori dal campo e dal riquadro sono bloccati.
 import { send } from '../data.js';
-import { closeButton, el } from '../dom.js';
+import { el } from '../dom.js';
 import { t } from '../i18n.js';
 
 // Lo screenshot di esempio: uno vero, 21:9, con i nickname sfocati
@@ -12,6 +16,8 @@ const EXAMPLE = 'example-screenshot.jpg';
 const ICON = 'icon.svg';
 const MARGIN = 10;      // spazio fra il campo e il bordo della luce
 const GAP = 16;         // spazio fra la luce e il riquadro
+const SHADE = 100;      // lato del buco nello scuro prima di scale(): deve corrispondere a .tour-shade in style.css
+const BLOCKED = ['pointerdown', 'mousedown', 'mouseup', 'click', 'dblclick', 'contextmenu'];
 
 export const isFirstVisit = (config) => !config.welcome_seen && !config.nickname;
 
@@ -36,6 +42,10 @@ const STEPS = [
     text: [t('Con una combinazione di tasti il programma cattura la schermata di fine partita, la salva nella cartella degli screenshot e la legge subito; un suono e un breve avviso sullo schermo del gioco ne indicano l’esito. In alternativa puoi usare qualsiasi altro programma per gli screenshot.')],
   },
   {
+    title: t('Foglio Google'), optional: true, targets: [field('sheet_id'), field('sheet_script_url')],
+    text: [t('Il foglio Google conserva una copia online di tutte le partite e alimenta la pagina per gli amici, che mostra le tue statistiche in sola lettura. Per collegarlo segui i passaggi di "Come collegarlo", in questa sezione: puoi farlo anche più tardi.')],
+  },
+  {
     title: t('Statistiche ufficiali'), optional: true,
     // Il nome dell'account EA e, nella riga prima, il numero
     targets: [field('nucleus_id'), () => field('nucleus_id')()?.previousElementSibling],
@@ -43,10 +53,6 @@ const STEPS = [
       t('Con il numero utente EA, mentre il programma è aperto, ogni 5 minuti vengono letti i totali ufficiali del tuo account: così vengono registrate anche le partite giocate senza screenshot, in ogni modalità, e gli screenshot vengono confrontati con i numeri ufficiali.'),
       t('Il numero utente EA identifica il tuo account. Premi "Trova il numero" e viene compilato da solo.'),
     ],
-  },
-  {
-    title: t('Foglio Google'), optional: true, targets: [field('sheet_id'), field('sheet_script_url')],
-    text: [t('Il foglio Google conserva una copia online di tutte le partite e alimenta la pagina per gli amici, che mostra le tue statistiche in sola lettura. Per collegarlo segui i passaggi di "Come collegarlo", in questa sezione: puoi farlo anche più tardi.')],
   },
   {
     title: t('Salva le impostazioni'), targets: [() => document.querySelector('#view form > .actions')],
@@ -63,7 +69,7 @@ export async function startTour(config) {
   await waitFor(() => document.querySelector('#view input[name="nickname"]'));
   await pause(450);        // la fine del cambio di sezione
 
-  const shades = ['top', 'right', 'bottom', 'left'].map((side) => el('div', { class: `tour-shade ${side}` }));
+  const shade = el('div', { class: 'tour-shade' });
   const light = el('div', { class: 'tour-light' });
   const title = el('h2', {});
   const text = el('div', { class: 'stack' });
@@ -76,7 +82,7 @@ export async function startTour(config) {
     el('div', { class: 'tour-head' }, el('img', { src: ICON, alt: '' }), el('span', {}, t('Primi passi con BF WinMates'))),
     title, text,
     el('div', { class: 'actions' }, back, next, done, skip, counter));
-  const layer = el('div', { class: 'tour' }, shades, light, tip);
+  const layer = el('div', { class: 'tour' }, shade, light, tip);
   document.body.append(layer);
   let current = 0;
 
@@ -87,23 +93,26 @@ export async function startTour(config) {
   };
   const update = () => { next.disabled = !required(); };
 
-  // Scurimento e luce intorno ai campi del passo; senza campi, tutta la pagina scura e il riquadro al centro
-  function place() {
+  // Luce intorno ai campi del passo e il riquadro accanto; senza campi la luce sparisce e il buco nello scuro sta sotto
+  // il riquadro, al centro. top: dove sarà la pagina alla fine dello scorrimento appena avviato. Le misure sono
+  // relative a `layer`, che sta all'inizio della pagina; per scegliere il lato del riquadro conta dove saranno nella finestra
+  function place(top = scrollY) {
+    const origin = layer.getBoundingClientRect();
+    const shift = top - scrollY;      // di quanto salirà tutto nella finestra
     const found = targets();
-    const hole = found.length ? around(found) : null;
-    const [w, h] = [innerWidth, innerHeight];
-    const box = hole ?? { left: w / 2, top: h / 2, right: w / 2, bottom: h / 2 };
-    const set = (node, left, top, width, height) => Object.assign(node.style, {
-      left: `${left}px`, top: `${top}px`, width: `${Math.max(0, width)}px`, height: `${Math.max(0, height)}px`,
+    const seen = found.length ? around(found) : null;
+    if (seen) { seen.top -= shift; seen.bottom -= shift; }
+    const [width, height] = [tip.offsetWidth, tip.offsetHeight];
+    const [x, y] = tipPosition(seen, width, height);
+    const hole = seen ?? { left: x, top: y, right: x + width, bottom: y + height };
+    const [left, upper] = [hole.left - origin.left, hole.top + shift - origin.top];
+    const [holeWidth, holeHeight] = [hole.right - hole.left, hole.bottom - hole.top];
+    shade.style.transform = `translate(${left}px, ${upper}px) scale(${holeWidth / SHADE}, ${holeHeight / SHADE})`;
+    light.classList.toggle('empty', !seen);
+    Object.assign(light.style, {
+      transform: `translate(${left}px, ${upper}px)`, width: `${holeWidth}px`, height: `${holeHeight}px`,
     });
-    set(shades[0], 0, 0, w, box.top);
-    set(shades[1], box.right, box.top, w - box.right, box.bottom - box.top);
-    set(shades[2], 0, box.bottom, w, h - box.bottom);
-    set(shades[3], 0, box.top, box.left, box.bottom - box.top);
-    light.hidden = !hole;
-    if (hole) set(light, hole.left, hole.top, hole.right - hole.left, hole.bottom - hole.top);
-    const [left, top] = tipPosition(hole, tip.offsetWidth, tip.offsetHeight);
-    Object.assign(tip.style, { left: `${left}px`, top: `${top}px` });
+    tip.style.transform = `translate(${x - origin.left}px, ${y + shift - origin.top}px)`;
   }
 
   async function show(index) {
@@ -116,29 +125,58 @@ export async function startTour(config) {
     next.hidden = index === STEPS.length - 1;
     done.hidden = index !== STEPS.length - 1;
     update();
-    const [first] = targets();
-    // Il campo nel terzo alto della finestra: sotto resta posto per il riquadro
-    if (first) scrollTo({ top: scrollY + first.getBoundingClientRect().top - innerHeight * 0.28, behavior: smooth() });
-    layer.classList.add('moving');      // solo cambiando passo: scorrendo la pagina la luce la segue subito
-    setTimeout(() => layer.classList.remove('moving'), 500);
-    place();
+    const found = targets();
+    const [first] = found;
+    // Il campo nel terzo alto della finestra, o più su se serve perché il riquadro ci stia sotto (non sotto la barra)
+    let top = scrollY;
+    if (first) {
+      const hole = around(found);
+      const room = innerHeight - (hole.bottom - hole.top) - tip.offsetHeight - 2 * GAP;
+      const bar = document.querySelector('.topbar')?.offsetHeight ?? 0;
+      const at = Math.max(bar + GAP, Math.min(innerHeight * 0.28, room));
+      top = Math.round(Math.min(document.documentElement.scrollHeight - innerHeight, Math.max(0, scrollY + hole.top - at)));
+    }
+    animate();
+    place(top);
+    scrollTo({ top, behavior: smooth() });
     const input = step.required && first?.querySelector('input');
     (input || (done.hidden ? next : done)).focus({ preventScroll: true });
   }
 
+  // Gli spostamenti animati: cambiando passo e alla fine di uno scorrimento. Se cambia la pagina luce e riquadro si
+  // adeguano subito
+  let moving = 0;
+  const animate = () => {
+    layer.classList.add('moving');
+    clearTimeout(moving);
+    moving = setTimeout(() => layer.classList.remove('moving'), 500);
+  };
   let frame = 0;
-  const follow = () => { cancelAnimationFrame(frame); frame = requestAnimationFrame(place); };
+  const follow = () => { cancelAnimationFrame(frame); frame = requestAnimationFrame(() => place()); };
+  // Lo scorrimento può finire altrove (pagina cambiata nel frattempo, o scorsa a mano): il riquadro torna dove si vede
+  const settle = () => { animate(); place(); };
+  addEventListener('scrollend', settle);
+  const resized = new ResizeObserver(follow);      // la pagina cambia, es. la spunta del tasto rapido mostra altri campi
+  resized.observe(document.body);
   const keys = (event) => {
     if (event.key === 'Escape') finish(false);
   };
-  addEventListener('scroll', follow, true);
+  // Si può usare solo ciò che è illuminato e il riquadro
+  const block = (event) => {
+    if (tip.contains(event.target) || targets().some((node) => node.contains(event.target))) return;
+    event.preventDefault();
+    event.stopPropagation();
+  };
+  BLOCKED.forEach((type) => addEventListener(type, block, true));
   addEventListener('resize', follow);
   document.addEventListener('input', update);
   document.addEventListener('keydown', keys);
 
   // Completata: salva le impostazioni con il pulsante della pagina. In tutti e due i casi poi lo screenshot da fare
   async function finish(save) {
-    removeEventListener('scroll', follow, true);
+    BLOCKED.forEach((type) => removeEventListener(type, block, true));
+    resized.disconnect();
+    removeEventListener('scrollend', settle);
     removeEventListener('resize', follow);
     document.removeEventListener('input', update);
     document.removeEventListener('keydown', keys);
@@ -156,8 +194,7 @@ export async function startTour(config) {
 // La finestra finale: lo screenshot di esempio e quando farlo
 function screenshotToTake() {
   const dialog = el('dialog', { class: 'welcome', onclose: () => dialog.remove() },
-    el('div', { class: 'tour-head' }, el('img', { src: ICON, alt: '' }), el('span', {}, t('Primi passi con BF WinMates')),
-      closeButton(() => dialog.close())),
+    el('div', { class: 'tour-head' }, el('img', { src: ICON, alt: '' }), el('span', {}, t('Primi passi con BF WinMates'))),
     el('h2', {}, t('Lo screenshot da fare')),
     el('div', { class: 'important' }, el('strong', {}, t('IMPORTANTE')),
       el('p', {}, t('Fai lo screenshot nella schermata "Your squad" solo quando i numeri hanno smesso di salire: nelle battle royale le kill e i danni di squadra compaiono per ultimi. Se scatti troppo presto mancano o sono sbagliati, e la partita finisce in Controlli.'))),
@@ -170,14 +207,14 @@ function screenshotToTake() {
   dialog.showModal();
 }
 
-// Il rettangolo che contiene tutti gli elementi, con un po' di margine, dentro la finestra
+// Il rettangolo che contiene tutti gli elementi, con un po' di margine
 function around(nodes) {
   const rects = nodes.map((node) => node.getBoundingClientRect());
   return {
-    left: Math.max(0, Math.min(...rects.map((r) => r.left)) - MARGIN),
-    top: Math.max(0, Math.min(...rects.map((r) => r.top)) - MARGIN),
-    right: Math.min(innerWidth, Math.max(...rects.map((r) => r.right)) + MARGIN),
-    bottom: Math.min(innerHeight, Math.max(...rects.map((r) => r.bottom)) + MARGIN),
+    left: Math.min(...rects.map((r) => r.left)) - MARGIN,
+    top: Math.min(...rects.map((r) => r.top)) - MARGIN,
+    right: Math.max(...rects.map((r) => r.right)) + MARGIN,
+    bottom: Math.max(...rects.map((r) => r.bottom)) + MARGIN,
   };
 }
 

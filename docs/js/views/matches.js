@@ -262,23 +262,40 @@ export function editMatch(match, { issues, columns, refresh }) {
   const inputs = new Map();
   const error = el('p', { role: 'alert' });
 
-  const field = (column, label) => {
-    const input = el('input', {
-      value: String(match[column.key] ?? ''), inputmode: column.kind === 'number' ? 'numeric' : 'text',
+  const wrong = (key) => (found.some((issue) => issue.field === key) ? 'wrong' : '');
+  const input = (column, label) => {
+    const box = el('input', {
+      value: String(match[column.key] ?? ''), inputmode: column.kind === 'number' ? 'numeric' : 'text', 'aria-label': label,
     });
-    inputs.set(column.key, input);
-    return el('label', { class: found.some((issue) => issue.field === column.key) ? 'wrong' : '' }, label, input);
+    inputs.set(column.key, box);
+    return box;
   };
-  const group = (title, group_, label = (column) => column.label) => el('fieldset', {},
-    el('legend', {}, title), el('div', { class: 'fields' }, group_.map((c) => field(c, translated(label(c))))));
 
   const editable = columns.filter((column) => column.editable && column.key !== 'confirmed');
   const slots = Array.from({ length: SQUAD_SIZE[match.mode] ?? 4 }, (_, i) => i + 1);
+  // Gli RP ricevuti servono solo nelle ranked
+  const matchFields = editable.filter(({ key }) => !/^p\d_/.test(key) && (key !== 'ranked_points' || isRanked(match)));
   // I danni dei compagni solo se attivati nelle Impostazioni (le caselle nascoste non si salvano: i valori restano)
   const shown = (key, slot) => slot === 1 || teammateDamages().length || !/_damage$/.test(key);
-  const playerGroup = (slot) => group(slot === 1 ? t('I tuoi dati') : t('Compagno {n}', { n: slot - 1 }),
-    editable.filter(({ key }) => key.startsWith(`p${slot}_`) && shown(key, slot)),
-    ({ short }) => short);
+  const playerColumn = (slot, field) => editable.find(({ key }) => key === `p${slot}_${field}` && shown(key, slot));
+  // I giocatori in una tabella: una riga per giocatore, le voci in colonna (prima ognuno occupava due o tre righe e
+  // durante la compilazione lo screenshot usciva dalla finestra). Una casella che manca lascia la cella vuota
+  const fields = [...new Set(slots.flatMap((slot) => editable
+    .filter(({ key }) => key.startsWith(`p${slot}_`) && shown(key, slot)).map(({ key }) => key.slice(3))))];
+  const headers = fields.map((name) => translated(editable.find(({ key }) => key.slice(3) === name && /^p\d_/.test(key)).short));
+  const playerName = (slot) => (slot === 1 ? t('I tuoi dati') : t('Compagno {n}', { n: slot - 1 }));
+  // Nickname e specialità sono testi: colonne più larghe
+  const widths = fields.map((name) => (['name', 'highlight'].includes(name) ? 'minmax(0, 1.7fr)' : 'minmax(0, 1fr)'));
+  const players = el('div', { class: 'player-fields', style: `grid-template-columns: max-content ${widths.join(' ')}` },
+    el('span', {}), headers.map((label) => el('span', { class: 'head' }, label)),
+    slots.flatMap((slot) => [
+      el('span', { class: 'who' }, playerName(slot)),
+      ...fields.map((name, i) => {
+        const column = playerColumn(slot, name);
+        return el('div', { class: column ? wrong(column.key) : '' },
+          column ? input(column, `${playerName(slot)}: ${headers[i]}`) : null);
+      }),
+    ]));
 
   const save = async (extra = {}) => {
     const values = Object.fromEntries([...inputs].map(([key, input]) => [key, input.value]));
@@ -291,15 +308,20 @@ export function editMatch(match, { issues, columns, refresh }) {
     }
   };
 
-  const dialog = el('dialog', { onclose: () => dialog.remove() },
+  // Lo screenshot resta in vista mentre si scorre fino alle caselle
+  const dialog = el('dialog', { class: 'edit', onclose: () => dialog.remove() },
     closeButton(() => dialog.close()),
     el('h2', {}, `${match.file} – ${format.date(match.date)}, ${format.hour(match.time)}`),
     found.length ? el('ul', {}, found.map(({ message }) => el('li', {}, translated(message)))) : null,
-    el('img', { src: screenshotUrl(match.id), alt: t('Screenshot della partita'), loading: 'lazy', onerror: noScreenshot }),
+    el('div', { class: 'shot' },
+      el('img', { src: screenshotUrl(match.id), alt: t('Screenshot della partita'), loading: 'lazy', onerror: noScreenshot })),
     el('form', { onsubmit: (event) => { event.preventDefault(); save(); } },
-      // Gli RP ricevuti servono solo nelle ranked
-      group(t('Partita'), editable.filter(({ key }) => !/^p\d_/.test(key) && (key !== 'ranked_points' || isRanked(match)))),
-      slots.map(playerGroup),
+      el('fieldset', {}, el('legend', {}, t('Partita')), el('div', { class: 'fields' },
+        matchFields.map((column) => {
+          const label = translated(column.label);
+          return el('label', { class: wrong(column.key) }, label, input(column, label));
+        }))),
+      el('fieldset', {}, el('legend', {}, t('Giocatori')), players),
       error,
       // Con gli avvisi i pulsanti sono due: si spiega la differenza
       found.length ? el('p', { class: 'note' }, t('«{save}» registra le modifiche: se qualcosa non torna ancora, la partita resta fra quelle da controllare. «{ignore}» la segna come corretta così com’è e non verrà più segnalata: usalo quando i valori corrispondono allo screenshot.', {

@@ -77,9 +77,9 @@ export function settings({ config, version, capture, folder: usage, refresh }) {
 
   return el('form', { class: 'stack', onsubmit: save },
     card(t('Screenshot'), t('Vengono lette anche le sottocartelle.'), screenshotGuide(config), el('div', { class: 'form' },
+      el('label', {}, t('Il tuo nickname nel gioco'), input('nickname')),
       el('label', {}, t('Cartella'), el('div', { class: 'row' }, folder,
-        el('button', { type: 'button', onclick: choose }, t('Sfoglia…'))), folderUsage(usage)),
-      el('label', {}, t('Il tuo nickname nel gioco'), input('nickname'))),
+        el('button', { type: 'button', onclick: choose }, t('Sfoglia…'))), folderUsage(usage))),
       el('p', { class: 'note' }, t('I nickname scritti con caratteri non latini vengono letti solo se la lingua corrispondente è installata in Windows (Impostazioni > Data/ora e lingua > Lingua). In caso contrario il nickname non viene riconosciuto: il giocatore resta senza nome e i suoi dati non vengono attribuiti a nessuno finché non lo inserisci a mano nella partita.'))),
     captureCard(config, capture, folder),
     card(t('Foglio Google'), null, backupNotice(config), sheetGuide(config), el('div', { class: 'form' },
