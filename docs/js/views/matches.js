@@ -334,29 +334,36 @@ export function editMatch(match, { issues, columns, refresh }) {
   dialog.showModal();
 }
 
-// Succede con le partite recuperate dal foglio, che contiene solo i dati
 // Lo screenshot con una lente che segue il mouse, come quella di ShareX ma meno forte: ZOOM volte la misura mostrata
-// (con un 21:9 di 3440 px nella finestra larga 1200 è circa la risoluzione originale), per leggere cifre e nomi piccoli
-const ZOOM = 3;
+// (con un 21:9 di 3440 px nella finestra larga 1200 è poco meno della risoluzione originale), per leggere cifre e nomi
+// piccoli. Era 3: l'utente la voleva un po' meno forte
+const ZOOM = 2.5;
+// La lente è fixed, rispetto alla finestra del browser, e sta fuori dal riquadro dello screenshot, direttamente nella
+// finestra di correzione: lì dentro (è sticky) in Firefox, usando la rotella, allungava il riquadro e lo screenshot
+// scendeva sopra le caselle (segnalato dall'utente)
 const LENS = 240;       // diametro in px, come in .lens di style.css
 function magnified(image) {
   const lens = el('div', { class: 'lens', hidden: true });
   const move = ({ clientX, clientY }) => {
     const box = image.getBoundingClientRect();
     const [x, y] = [clientX - box.left, clientY - box.top];
+    if (!lens.isConnected) image.closest('dialog').append(lens);
     lens.hidden = false;
     Object.assign(lens.style, {
-      left: `${image.offsetLeft + x - LENS / 2}px`, top: `${image.offsetTop + y - LENS / 2}px`,
+      left: `${clientX - LENS / 2}px`, top: `${clientY - LENS / 2}px`,
       backgroundImage: `url("${image.currentSrc || image.src}")`,
       backgroundSize: `${box.width * ZOOM}px ${box.height * ZOOM}px`,
       backgroundPosition: `${LENS / 2 - x * ZOOM}px ${LENS / 2 - y * ZOOM}px`,
     });
   };
+  const hide = () => { lens.hidden = true; };
   image.addEventListener('mousemove', move);
-  image.addEventListener('mouseleave', () => { lens.hidden = true; });
-  return el('div', { class: 'shot' }, image, lens);
+  image.addEventListener('mouseleave', hide);
+  image.addEventListener('wheel', hide, { passive: true });     // scorrendo l'immagine si sposta: torna al prossimo movimento
+  return el('div', { class: 'shot' }, image);
 }
 
+// Succede con le partite recuperate dal foglio, che contiene solo i dati
 function noScreenshot({ target }) {
   target.replaceWith(el('p', { class: 'note' }, t('Lo screenshot di questa partita non è su questo PC.')));
 }
