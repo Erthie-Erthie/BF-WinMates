@@ -1,6 +1,6 @@
 // Piccoli aiuti per costruire la pagina. I testi sono sempre inseriti come testo,
 // mai come HTML: i nickname arrivano dall'esterno.
-import { locale } from './i18n.js';
+import { locale, t } from './i18n.js';
 
 export function el(tag, attributes = {}, ...children) {
   const node = document.createElement(tag);
@@ -33,6 +33,11 @@ export function explained(tag, text, explanation, className = '') {
 export function card(title, explanation, ...content) {
   return el('section', { class: 'card' }, heading(title, explanation), ...content);
 }
+
+// La X in alto a destra delle finestre: resta in vista anche scorrendo
+export const closeButton = (close) => el('button', {
+  type: 'button', class: 'close', 'aria-label': t('Chiudi'), title: t('Chiudi'), onclick: close,
+}, '×');
 
 export const externalLink = (href, text) => el('a', { href, target: '_blank', rel: 'noopener' }, text);
 

@@ -467,6 +467,69 @@ dialog {
   border: 1px solid var(--axis); border-radius: 8px; padding: 20px;
 }
 dialog::backdrop { background: rgba(0, 0, 0, 0.6); }
+/* La X delle finestre: rossa, in alto a destra, resta in vista anche scorrendo. Disegnata con due linee, così è
+   centrata nel pulsante qualunque sia il carattere */
+.close {
+  position: relative; width: 32px; height: 32px; padding: 0; flex: none;
+  background: #c62f2f; border-color: #c62f2f; border-radius: 6px; font-size: 0;
+}
+.close:hover:not(:disabled) { background: #e04444; border-color: #e04444; }
+.close::before, .close::after {
+  content: ''; position: absolute; left: 50%; top: 50%; width: 16px; height: 2px; border-radius: 1px;
+  background: #ffffff; transform: translate(-50%, -50%) rotate(45deg);
+}
+.close::after { transform: translate(-50%, -50%) rotate(-45deg); }
+dialog > .close { position: sticky; top: 0; float: right; z-index: 1; margin: -8px -8px 0 12px; }
+/* Il pulsante della guida iniziale, accanto a lingua e tema */
+.preferences .help {
+  width: 26px; height: 26px; padding: 0; border-radius: 50%; border: 2px solid var(--text-2); background: none;
+  color: var(--text-2); font-size: 14px; font-weight: 700; line-height: 1;
+}
+.preferences .help:hover:not(:disabled) { border-color: var(--brand); color: var(--brand); background: none; }
+
+/* Guida iniziale (views/welcome.js): quattro fasce scure intorno ai campi illuminati e un riquadro accanto */
+.tour-shade { position: fixed; z-index: 50; background: rgb(0 0 0 / 0.68); }
+.tour-light {
+  position: fixed; z-index: 51; pointer-events: none; border: 2px solid var(--brand); border-radius: 8px;
+  box-shadow: 0 0 0 4px rgb(244 114 48 / 0.25), 0 0 24px rgb(244 114 48 / 0.55);
+}
+.tour-tip {
+  position: fixed; z-index: 52; display: grid; gap: 12px; width: min(420px, calc(100vw - 32px)); padding: 16px 18px;
+  color: var(--text); background: var(--surface); border: 1px solid var(--axis); border-radius: 10px;
+  box-shadow: 0 12px 32px rgb(0 0 0 / 0.45);
+}
+.tour.moving .tour-shade, .tour.moving .tour-light, .tour.moving .tour-tip {
+  transition: left 420ms ease, top 420ms ease, width 420ms ease, height 420ms ease;
+}
+.tour-tip h2 { display: flex; align-items: center; gap: 10px; margin: 0; font-size: 18px; }
+.tour-tip p { margin: 0; }
+.tour-tip .stack { gap: 8px; }
+.tour-tip .actions .skip { margin-left: auto; border-color: transparent; color: var(--text-2); }
+.tour-tip .actions .note { width: 100%; text-align: right; }
+.tag {
+  font-size: 12px; font-weight: 500; color: var(--text-2);
+  border: 1px solid var(--axis); border-radius: 999px; padding: 1px 8px;
+}
+.tour-head { display: flex; align-items: center; gap: 10px; font-size: 12px; color: var(--text-2); text-transform: uppercase; letter-spacing: .06em; }
+.tour-head img { width: 28px; height: 28px; margin: 0; }
+.tour-head .close { margin-left: auto; }
+/* La finestra finale con lo screenshot da fare */
+dialog.welcome { width: min(1000px, 96vw); display: grid; gap: 14px; }
+dialog.welcome[open] { display: grid; }
+dialog.welcome:not([open]) { display: none; }
+dialog.welcome h2, dialog.welcome ul { margin: 0; }
+dialog.welcome img { margin: 0; }
+dialog.welcome .tour-head img { width: 28px; }
+dialog.welcome .actions { justify-content: flex-end; }
+.important {
+  display: grid; gap: 4px; padding: 12px 14px; border-radius: 8px;
+  border: 1px solid var(--brand); border-left-width: 6px; background: rgb(244 114 48 / 0.12);
+}
+.important strong { color: var(--brand); font-size: 18px; letter-spacing: .08em; }
+.important p { margin: 0; font-size: 15px; }
+@media (prefers-reduced-motion: reduce) {
+  .tour.moving .tour-shade, .tour.moving .tour-light, .tour.moving .tour-tip { transition: none; }
+}
 dialog img { width: 100%; border-radius: 6px; margin: 12px 0; }
 dialog fieldset { border: 0; padding: 0; margin: 0 0 12px; min-width: 0; }
 dialog legend { font-weight: 600; margin-bottom: 4px; padding: 0; }

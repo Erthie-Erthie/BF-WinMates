@@ -141,7 +141,7 @@ function screenshotGuide({ screenshots_dir: folder }) {
   return el('details', { class: 'guide', open: !folder },
     el('summary', {}, t('Quali screenshot servono e quali dati se ne ricavano')),
     section(t('Quale screenshot fare'),
-      t('Uno per partita, Quad, Duo o Trio, nella schermata "Your squad" che compare alla fine.'),
+      t('Uno per partita, battle royale (Quad, Duo o Trio) o multiplayer, nella schermata "Your squad" che compare alla fine.'),
       t('Aspetta che i numeri smettano di salire: le kill e i danni di squadra compaiono per ultimi. Se scatti troppo presto mancano o sono sbagliati, e la partita finisce in Controlli.'),
       t('Il gioco può essere in inglese o in italiano, con lo schermo in 16:9 o 21:9 e l’immagine intera, non ritagliata.'),
       t('Vanno bene i file PNG, JPG, BMP e WEBP. Anche lo screenshot di un compagno: se la partita c’è già, completa solo i dati mancanti.')),

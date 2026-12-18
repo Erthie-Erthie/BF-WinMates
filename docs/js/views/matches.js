@@ -1,6 +1,6 @@
 // Scheda Partite: tutte le partite, con le loro scelte della modalità; elenco delle partite e finestra per correggerle.
 import { readOnly, screenshotUrl, send } from '../data.js';
-import { card, el, table } from '../dom.js';
+import { card, closeButton, el, table } from '../dom.js';
 import * as format from '../format.js';
 import { t, translated } from '../i18n.js';
 import {
@@ -292,6 +292,7 @@ export function editMatch(match, { issues, columns, refresh }) {
   };
 
   const dialog = el('dialog', { onclose: () => dialog.remove() },
+    closeButton(() => dialog.close()),
     el('h2', {}, `${match.file} – ${format.date(match.date)}, ${format.hour(match.time)}`),
     found.length ? el('ul', {}, found.map(({ message }) => el('li', {}, translated(message)))) : null,
     el('img', { src: screenshotUrl(match.id), alt: t('Screenshot della partita'), loading: 'lazy', onerror: noScreenshot }),

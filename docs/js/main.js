@@ -9,6 +9,7 @@ import {
   modeLabel, onlyRanked, playerNames, RANKED, withAliases, withoutTeammateDamage,
 } from './stats.js';
 import { showTeammateDamage } from './views/damage.js';
+import { isFirstVisit, startTour } from './views/welcome.js';
 import { changePage } from './transitions.js';
 import { checks } from './views/checks.js';
 import { matchesPage } from './views/matches.js';
@@ -68,6 +69,7 @@ const VIEWS = [
 
 let state = null;
 let shownView = null;
+let welcomed = false;
 const OTHER_MODES_KEY = 'other-modes';      // la spunta resta salvata nel browser
 const RANKED_KEY = 'ranked-choice';        // anche Quad, ranked o tutte e due
 const filters = {
@@ -91,6 +93,11 @@ async function refresh({ redraw = true } = {}) {
   if (redraw) draw();
   else drawStatus();
   if (state.job?.running) pollJob();
+  // La prima volta, la guida iniziale (una sola volta per pagina)
+  if (!readOnly && !welcomed && isFirstVisit(state.config)) {
+    welcomed = true;
+    startTour(state.config);
+  }
   // Gli avvisi sullo schermo del gioco li scrive il programma: gli serve la lingua scelta qui
   if (!readOnly && state.config.language !== language) send('language', { language }).catch(() => {});
 }
@@ -249,7 +256,12 @@ function otherModesControl(onChange) {
   return control;
 }
 
-find('preferences').replaceChildren(languagePicker(), themeButton());
+// Accanto a lingua e tema, raggiungibile da ogni sezione: la guida iniziale (non nella pagina per gli amici)
+const helpButton = () => el('button', {
+  type: 'button', class: 'help', title: t('Guida iniziale'), 'aria-label': t('Guida iniziale'),
+  onclick: () => { if (state) startTour(state.config); },
+}, '?');
+find('preferences').replaceChildren(...[readOnly ? null : helpButton(), languagePicker(), themeButton()].filter(Boolean));
 find('tabs').setAttribute('aria-label', t('Sezioni'));
 find('footer').replaceChildren(t('Progetto amatoriale, non affiliato a Electronic Arts né approvato da EA. Immagini di Battlefield 6 © Electronic Arts, dalla pagina Steam del gioco.'));
 document.addEventListener('visibilitychange', showNewMatches);

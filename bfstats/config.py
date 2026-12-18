@@ -31,6 +31,7 @@ class Config:
     sheet_token: str = field(default_factory=lambda: secrets.token_urlsafe(24))
     nucleus_id: str = ""            # numero utente EA: vedi official.find_user_id
     language: str = "en"            # quella scelta nella pagina: serve agli avvisi sullo schermo del gioco
+    welcome_seen: bool = False      # la guida iniziale (docs/js/views/welcome.js) è stata completata o chiusa
     # I danni dei teammates (damage.py): ogni 5 minuti scaricano i totali ufficiali di ognuno. Quelli dell'utente
     # arrivano comunque, con la lettura che registra le partite senza screenshot
     teammate_damage: bool = False

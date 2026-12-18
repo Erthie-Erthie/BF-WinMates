@@ -82,7 +82,7 @@ function statusLine({ capture_enabled: enabled, capture_hotkey: key }, { active,
 
 // La combinazione si sceglie con i pulsanti e l'elenco, non premendola: il browser intercetterebbe Alt, Win e le sue
 // scorciatoie. Un tasto da solo si può premere per sbaglio mentre si gioca
-function hotkeyField(value) {
+export function hotkeyField(value) {
   const parts = value.split('+');
   const input = el('input', { type: 'hidden', name: 'capture_hotkey', value });
   const key = el('select', { 'aria-label': t('Tasto') }, KEY_GROUPS.map(([group, keys]) =>
