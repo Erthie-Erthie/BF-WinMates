@@ -6,15 +6,18 @@ import * as format from '../format.js';
 import { t, tParts } from '../i18n.js';
 import { PRIOR_MATCHES, rankTeammates } from '../stats.js';
 import { comparison, tile } from '../tiles.js';
-import { DAMAGES, damageNote } from './damage.js';
+import { damageNote, teammateDamages } from './damage.js';
 
-// count: in quante partite il valore è noto, da mostrare fra parentesi (i danni non si conoscono sempre)
+// count: in quante partite il valore è noto, da mostrare fra parentesi (i danni non si conoscono sempre).
+// I danni solo se attivati nelle Impostazioni.
 const METRICS = [
   { label: t('Kill'), field: 'kills', show: format.decimal },
   { label: 'K/D', field: 'killDeath', show: format.ratio },
   { label: 'KDA', field: 'kda', show: format.ratio },
   { label: t('Punteggio'), field: 'score', show: format.whole },
-  ...DAMAGES.map(({ label, field, count }) => ({ label, field, count, show: format.whole })),
+];
+const metricsWithDamage = () => [
+  ...METRICS, ...teammateDamages().map(({ label, field, count }) => ({ label, field, count, show: format.whole })),
 ];
 
 // Solo con le ranked: gli RP prima del costo d'ingresso, che dipende dal rank di ognuno e dei teammates non si conosce
@@ -25,7 +28,7 @@ const MAIN = METRICS[0];
 
 // others: i teammates abituali; usual: le medie dell'utente con chiunque; ranked: si guardano solo le ranked
 export function ranking(me, others, usual, { ranked = false } = {}) {
-  const metrics = ranked ? [...METRICS, RANKED_METRIC] : METRICS;
+  const metrics = ranked ? [...metricsWithDamage(), RANKED_METRIC] : metricsWithDamage();
   const rows = rankTeammates(others, usual, MAIN.field);
   const mates = rows.map(({ name }) => others.find((mate) => mate.name === name));
   return el('div', { class: 'stack' },

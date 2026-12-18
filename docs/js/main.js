@@ -6,8 +6,9 @@ import { language, t, translated } from './i18n.js';
 import { languagePicker, themeButton } from './preferences.js';
 import {
   FREQUENT_MATCHES, RANKED_CHOICES, SCREENSHOT_MODES, chosenModes, filterMatches, filterOthers, hasRankedChoice,
-  modeLabel, onlyRanked, playerNames, RANKED, withAliases,
+  modeLabel, onlyRanked, playerNames, RANKED, withAliases, withoutTeammateDamage,
 } from './stats.js';
+import { showTeammateDamage } from './views/damage.js';
 import { changePage } from './transitions.js';
 import { checks } from './views/checks.js';
 import { matchesPage } from './views/matches.js';
@@ -139,8 +140,12 @@ function draw() {
   document.body.classList.toggle('fit', Boolean(view.fit));
   drawTabs(view);
   drawStatus();
-  // Le sezioni con i filtri mostrano i soprannomi, le altre i nickname del gioco, per poterli correggere
-  const allMatches = view.filtered ? withAliases(state.matches, state.aliases) : state.matches;
+  // Le sezioni con i filtri mostrano i soprannomi, le altre i nickname del gioco, per poterli correggere.
+  // Con i danni dei teammates spenti nelle Impostazioni restano solo quelli dell'utente.
+  const teammateDamage = Boolean(state.config.teammate_damage);
+  showTeammateDamage(teammateDamage);
+  const shown = teammateDamage ? state.matches : withoutTeammateDamage(state.matches, state.config.nickname);
+  const allMatches = view.filtered ? withAliases(shown, state.aliases) : state.matches;
   if (view.filtered && !playerNames(allMatches).some(({ name }) => name === filters.player)) {
     filters.player = state.config.nickname;
   }

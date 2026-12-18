@@ -174,6 +174,16 @@ button.primary:hover:not(:disabled) { background: #ff8a4d; }
 .filters label.check { display: flex; align-items: center; gap: 8px; padding: 7px 0; font-size: 14px; cursor: pointer; }
 .filters label.check input { width: 18px; height: 18px; margin: 0; accent-color: var(--brand); }
 .filters select { font-size: 15px; color: var(--text); }
+/* Partite: ricerca dei giocatori, con i suggerimenti sopra la tabella */
+.player-search .combo { position: relative; }
+.player-search input { width: 300px; font-size: 15px; color: var(--text); }
+.suggestions { position: absolute; left: 0; right: 0; top: calc(100% + 4px); z-index: 20; margin: 0; padding: 4px;
+  list-style: none; background: var(--surface); border: 1px solid var(--border); border-radius: 8px;
+  box-shadow: 0 6px 18px rgb(0 0 0 / 0.18); }
+.suggestions li { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding: 6px 10px;
+  border-radius: 4px; font-size: 15px; color: var(--text); cursor: pointer; }
+.suggestions li[aria-selected="true"], .suggestions li:hover { background: rgb(127 127 127 / 0.14); }
+.suggestions small { font-size: 12px; color: var(--text-2); white-space: nowrap; }
 .segmented { display: inline-flex; border: 1px solid var(--axis); border-radius: 4px; overflow: hidden; }
 .segmented button { border: 0; border-radius: 0; padding: 6px 18px; }
 .segmented button[aria-pressed="true"] { background: var(--brand); color: var(--on-brand); font-weight: 600; }
@@ -405,6 +415,8 @@ details > .scroll { margin-top: 8px; }
   display: grid; grid-template-columns: minmax(140px, 1.2fr) 132px 84px minmax(170px, 1fr) 80px 110px minmax(190px, 1.3fr);
   align-items: center; gap: 8px 12px; padding: 6px 0; border-bottom: 1px solid var(--border);
 }
+/* Senza i danni dei teammates mancano le colonne Segui e Account EA */
+.without-accounts .mate-row { grid-template-columns: minmax(140px, 1.2fr) 132px 84px minmax(170px, 2fr); }
 .mate-row .group {
   align-self: stretch; display: flex; align-items: center;
   border-left: 1px solid var(--border); padding-left: 12px;
@@ -421,7 +433,7 @@ details > .scroll { margin-top: 8px; }
 .mate-row button, .mate-row .badge { white-space: nowrap; }
 .mate-head { padding-top: 0; font-size: 12px; color: var(--text-2); }
 @media (max-width: 760px) {
-  .mate-row { grid-template-columns: 1fr auto auto; }
+  .mate-row, .without-accounts .mate-row { grid-template-columns: 1fr auto auto; }
   .mate-row .field { grid-column: 1 / -1; }
   .mate-row .group { border-left: none; padding-left: 0; }
   .mate-head { display: none; }

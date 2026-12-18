@@ -42,6 +42,16 @@ export function withAliases(matches, aliases = {}) {
   }));
 }
 
+// Le stesse partite con i soli danni dell'utente: quelli dei teammates, spenti nelle Impostazioni, non si mostrano
+const DAMAGE_FIELDS = ['damage', 'vehicle_damage'];
+export function withoutTeammateDamage(matches, me) {
+  return matches.map((match) => ({
+    ...match,
+    ...Object.fromEntries(SLOTS.filter((slot) => match[`p${slot}_name`] !== me)
+      .flatMap((slot) => DAMAGE_FIELDS.map((field) => [`p${slot}_${field}`, null]))),
+  }));
+}
+
 // Nel multiplayer non c'è un piazzamento, solo il risultato
 export const VICTORY = 'Vittoria';
 export const isWin = (match) => match.placement === 1 || match.outcome === VICTORY;

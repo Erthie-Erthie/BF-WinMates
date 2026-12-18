@@ -3,20 +3,21 @@ from .checks import find_issues, summary
 from .columns import EDITABLE, parse_value
 from .duplicates import fill_missing, find_same, merge_duplicates
 from .sheet_backup import (
-    ALIASES, NICKNAMES, OFFICIAL, OTHER_MATCHES, RANKED_POINTS, sync_aliases, sync_nicknames, sync_official,
-    sync_other_matches, sync_ranked_points)
+    ALIASES, NICKNAMES, OFFICIAL, OTHER_MATCHES, RANKED_POINTS, SETTINGS, sync_aliases, sync_nicknames, sync_official,
+    sync_other_matches, sync_ranked_points, sync_settings)
 from .sheet_client import MATCHES
 
 
-def synchronize(client, storage, nickname, restore=False):
+def synchronize(client, storage, nickname, restore=False, teammate_damage=False):
     """Allinea tutte le tabelle del foglio. Restituisce quante partite ha ripristinato."""
-    remote = client.read([MATCHES, NICKNAMES, ALIASES, RANKED_POINTS, OTHER_MATCHES, OFFICIAL])
+    remote = client.read([MATCHES, NICKNAMES, ALIASES, RANKED_POINTS, OTHER_MATCHES, OFFICIAL, SETTINGS])
     sync_nicknames(client, storage, remote[NICKNAMES.name])
     sync_aliases(client, storage, remote[ALIASES.name])
     sync_ranked_points(client, storage, remote[RANKED_POINTS.name])
     restored = _sync_matches(client, storage, nickname, remote[MATCHES.name], restore)
     sync_other_matches(client, storage, nickname, remote[OTHER_MATCHES.name])
     sync_official(client, storage, remote[OFFICIAL.name])
+    sync_settings(client, teammate_damage, remote[SETTINGS.name])
     return restored
 
 

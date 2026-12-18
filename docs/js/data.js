@@ -53,9 +53,9 @@ export const sheetUrl = (id) => sheetAddress(id, 'edit');
 export const sheetCsvUrl = (id) => sheetAddress(id, 'export?format=csv');
 
 async function loadFromSheet() {
-  const [response, aliases, others, rankedPoints] = await Promise.all([
+  const [response, aliases, others, rankedPoints, settings] = await Promise.all([
     fetch(sheetCsvUrl(sheetId)), sheetRows('Soprannomi', 'Nickname'), sheetRows('Altre partite', 'Riferimento'),
-    sheetRows('RP ranked', 'Letti il')]);
+    sheetRows('RP ranked', 'Letti il'), sheetRows('Impostazioni', 'Impostazione')]);
   if (!response.ok) throw new Error(t('Foglio Google non accessibile: deve essere visibile a chiunque abbia il link'));
   // Riga 1: chiavi, riga 2: intestazioni, dalla 3: partite
   const [keys = [], , ...rows] = parseCsv(await response.text());
@@ -71,7 +71,12 @@ async function loadFromSheet() {
     ranked_points: rankedPoints.filter(([, points]) => /^\d+$/.test(points))
       .map(([at, points]) => ({ at, points: Number(points) })),
     issues: {},
-    config: { nickname: mostFrequent(matches, 'p1_name') },
+    // Le scrive il programma (SETTINGS in bfstats/sheet_backup.py). Senza la scheda i danni dei teammates restano
+    // nascosti, come nel programma finché non si attivano
+    config: {
+      nickname: mostFrequent(matches, 'p1_name'),
+      teammate_damage: settings.some(([name, value]) => name === 'Danni dei teammates' && value === 'Sì'),
+    },
   };
 }
 

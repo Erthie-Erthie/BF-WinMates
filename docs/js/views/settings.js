@@ -68,7 +68,9 @@ export function settings({ config, version, capture, folder: usage, refresh }) {
   const save = guard(async (event) => {
     const values = Object.fromEntries(new FormData(event.target));
     values.sheet_id = sheetIdFrom(values.sheet_id);
-    values.capture_enabled = event.target.elements.capture_enabled.checked;      // spenta non è nel modulo
+    // Le spunte tolte non sono nel modulo
+    values.capture_enabled = event.target.elements.capture_enabled.checked;
+    values.teammate_damage = event.target.elements.teammate_damage.checked;
     await send('config', values);
     await refresh();
   });
@@ -92,7 +94,8 @@ export function settings({ config, version, capture, folder: usage, refresh }) {
         el('label', {}, t('Nome del tuo account EA (EA ID)'), el('div', { class: 'row' }, eaId,
           el('button', { type: 'button', onclick: findUser }, t('Trova il numero')))),
         el('label', {}, t('Numero utente EA'), userId),
-        eaMessage)),
+        eaMessage,
+        teammateDamage(config))),
     card(t('Pagina per gli amici'), t('Sola lettura: mostra i dati del foglio Google anche quando questo PC è spento.'),
       friendsLink(config)),
     version ? card(t('Versione del programma'), null, ...versionInfo(version).map((text) => el('p', {}, text)),
@@ -167,6 +170,15 @@ function officialGuide() {
       el('li', {}, t('Se giochi da Steam la procedura è la stessa: Battlefield 6 richiede comunque un account EA collegato. Scrivi il nome dell’account EA, non quello di Steam.')),
       el('li', {}, t('Il numero utente EA identifica il tuo account. Premi "Trova il numero" e viene compilato da solo.')),
       el('li', {}, t('Se la ricerca non riesce, apri nel browser ea.com/games/battlefield/battlefield-6/player-stats/ seguito dal tuo EA ID, premi Ctrl+U, cerca "userId" con Ctrl+F e copia il numero che segue.'))));
+}
+
+// I danni dei teammates costano una risposta di gametools.network in più a ogni lettura per ognuno (bfstats/damage.py):
+// circa 300 KB compressi, misurati il 17/12/2026
+function teammateDamage({ teammate_damage: enabled }) {
+  return el('div', {},
+    el('label', { class: 'check' },
+      el('input', { type: 'checkbox', name: 'teammate_damage', checked: Boolean(enabled) }), t('Registra i danni dei teammates')),
+    el('p', { class: 'note' }, t('Ogni 5 minuti, finché questa pagina è aperta, scarica i totali ufficiali di ogni teammate seguito (scheda Controlli): circa 300 KB per teammate a ogni lettura, quindi circa 3,5 MB l’ora per teammate. Sconsigliato con una connessione molto lenta. I tuoi danni vengono registrati comunque, senza dati aggiuntivi. Senza la spunta i danni dei teammates non compaiono nelle statistiche, nemmeno nella pagina per gli amici; quelli già registrati restano salvati e ricompaiono riattivandola.')));
 }
 
 // Il link si mostra solo se funziona davvero: pagina online e foglio leggibile da chiunque abbia il link

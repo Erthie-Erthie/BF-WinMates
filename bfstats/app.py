@@ -275,7 +275,8 @@ class Updater:
             return 0
         client = sheet_client.SheetClient(self._config.sheet_script_url, self._config.sheet_token)
         try:
-            return sheets.synchronize(client, self._storage, self._config.nickname, restore)
+            return sheets.synchronize(
+                client, self._storage, self._config.nickname, restore, self._config.teammate_damage)
         finally:
             self.script_outdated = client.outdated
 

@@ -14,10 +14,18 @@ export const DAMAGES = [
   },
 ];
 
+// I danni dei teammates si possono spegnere nelle Impostazioni (main.js lo dice a ogni disegno): allora le tabelle
+// di Teammates, che confrontano i giocatori, non hanno le colonne dei danni. Quelli dell'utente restano nei riquadri.
+let teammateDamage = false;
+export function showTeammateDamage(shown) {
+  teammateDamage = shown;
+}
+export const teammateDamages = () => (teammateDamage ? DAMAGES : []);
+
 const known = (n) => (n === 1 ? t('Noti in {n} partita', { n }) : t('Noti in {n} partite', { n }));
 
 // Le colonne delle tabelle con un giocatore per riga
-export const damageColumns = DAMAGES.map(({ label, field, count }) => ({
+export const damageColumns = () => teammateDamages().map(({ label, field, count }) => ({
   label, get: (row) => row[field], best: 'max',
   show: (value, row) => (row[count] ? [format.whole(value), el('small', { class: 'count' }, ` (${row[count]})`)] : '–'),
 }));
@@ -28,6 +36,9 @@ export const damageTiles = (summary) => DAMAGES.filter(({ count }) => summary[co
     icon, label: tileLabel, value: format.whole(summary[field]), detail: known(summary[count]),
   }));
 
-export const damageNote = (rows) => el('p', { class: 'note' }, rows.some((row) => row.damageMatches)
-  ? t('Danni: media a partita, fra parentesi in quante partite sono noti. I danni ai giocatori e quelli ai veicoli sono separati. Arrivano dai totali ufficiali, solo per le partite giocate con il programma aperto e solo per chi ha un profilo EA pubblico.')
-  : t('Danni: arriveranno dalle prossime partite giocate con il programma aperto, per chi ha un profilo EA pubblico.'));
+export function damageNote(rows) {
+  if (!teammateDamage) return null;
+  return el('p', { class: 'note' }, rows.some((row) => row.damageMatches)
+    ? t('Danni: media a partita, fra parentesi in quante partite sono noti. I danni ai giocatori e quelli ai veicoli sono separati. Arrivano dai totali ufficiali, solo per le partite giocate con il programma aperto e solo per chi ha un profilo EA pubblico.')
+    : t('Danni: arriveranno dalle prossime partite giocate con il programma aperto, per chi ha un profilo EA pubblico.'));
+}

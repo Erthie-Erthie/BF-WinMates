@@ -102,27 +102,31 @@ function teammatesCard({ config, allMatches, renames, aliases, accounts, refresh
   });
   // Prima quelli da controllare
   const ordered = [...mates.filter((mate) => !isConfirmed(mate)), ...mates.filter(isConfirmed)];
-  // Le colonne sono in quattro gruppi separati da una linea: nickname, partite, soprannome, account EA
+  // Le colonne sono in quattro gruppi separati da una linea: nickname, partite, soprannome, account EA.
+  // L'account serve solo per i danni: senza i danni dei teammates (Impostazioni) l'ultimo gruppo non c'è.
+  const withAccounts = Boolean(config.teammate_damage);
   const row = (mate) => el('div', { class: 'mate-row' },
     isConfirmed(mate) ? confirmedName(mate, confirm) : uncheckedName(mate, confirm, correct),
     played(mate),
     aliasForm(mate.name, aliases[mate.name], saveAlias),
-    trackBox(mate.name, isTracked(mate.name), track),
-    accountForm(mate.name, accounts[mate.name], isTracked(mate.name), find));
+    withAccounts ? [trackBox(mate.name, isTracked(mate.name), track),
+      accountForm(mate.name, accounts[mate.name], isTracked(mate.name), find)] : null);
   const unchecked = mates.length - mates.filter(isConfirmed).length;
   const column = (text, explanation, className) => explained('span', text, explanation, className);
 
   return card(t('I tuoi teammates'),
     t('Uno per riga: chi ha almeno {n} partite con te. Passa sulla "i" di ogni colonna per sapere a cosa serve.', { n: FREQUENT_MATCHES }),
     result,
-    mates.length ? el('div', { class: 'mates' },
+    mates.length ? el('div', { class: withAccounts ? 'mates' : 'mates without-accounts' },
       el('div', { class: 'mate-row mate-head' },
         column(unchecked ? t('Nickname ({n} da controllare)', { n: unchecked }) : t('✓ Nickname controllati'),
           t('Il nome letto dagli screenshot. Nel font del gioco I, l e 1 sono uguali: controlla che sia scritto bene e premi "È giusto", oppure correggilo. Vale per tutte le partite, anche future.'), 'span-2'),
         column(t('Partite'), t('Le partite giocate insieme a te.'), 'group'),
         column(t('Soprannome'), t('Il nome da mostrare al posto del nickname in tutte le statistiche e nella pagina per gli amici. Per toglierlo, svuota la casella e salva.'), 'group'),
-        column(t('Segui'), t('Con la spunta, mentre il programma è aperto, i totali ufficiali del suo account EA vengono letti ogni 5 minuti da gametools.network: da questi si ricavano i suoi danni in ogni partita. Toglila ai giocatori con cui non giochi più, per evitare richieste inutili: le partite e i danni già registrati restano. Chi raggiunge {n} partite con te è seguito automaticamente.', { n: FREQUENT_MATCHES }), 'group'),
-        column(t('Account EA'), t('Serve per i suoi danni, che arrivano dai totali ufficiali del suo account: solo nelle partite giocate con il programma aperto. Se non viene trovato, scrivi il nome del suo account EA e premi Cerca.'), 'span-2')),
+        withAccounts ? [
+          column(t('Segui'), t('Con la spunta, mentre il programma è aperto, i totali ufficiali del suo account EA vengono letti ogni 5 minuti da gametools.network: da questi si ricavano i suoi danni in ogni partita. Toglila ai giocatori con cui non giochi più, per evitare richieste inutili: le partite e i danni già registrati restano. Chi raggiunge {n} partite con te è seguito automaticamente.', { n: FREQUENT_MATCHES }), 'group'),
+          column(t('Account EA'), t('Serve per i suoi danni, che arrivano dai totali ufficiali del suo account: solo nelle partite giocate con il programma aperto. Se non viene trovato, scrivi il nome del suo account EA e premi Cerca.'), 'span-2'),
+        ] : null),
       ordered.map(row)) : null,
     el('p', { class: 'note' }, mates.length ? t('Per correggere chi ha giocato con te meno spesso, apri la partita dalla scheda Partite.')
       : t('Compaiono i teammates con almeno {n} partite insieme.', { n: FREQUENT_MATCHES })),

@@ -114,7 +114,7 @@ function squadResult(me, current, mine) {
       { label: 'K/D', get: (row) => row.killDeath, show: format.ratio, best: 'max' },
       { label: 'KDA', get: (row) => row.kda, show: format.ratio, best: 'max' },
       { label: t('Punteggio'), get: (row) => row.score, show: format.whole, best: 'max' },
-      ...damageColumns,
+      ...damageColumns(),
     ], people, { id: 'squadra-giocatori' }), damageNote(people)),
   ];
 }

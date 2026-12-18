@@ -30,6 +30,14 @@ RANKED_POINTS = Table("RP ranked", [
     Column("changed_at", "Modificato il", "text"),
 ])
 
+# Le impostazioni che valgono anche per la pagina per gli amici, che riconosce la tabella da "Impostazione"
+# (docs/js/data.js). Le decide il programma: una modifica fatta nel foglio viene riscritta.
+SETTINGS = Table("Impostazioni", [
+    Column("id", "Impostazione", "text"),
+    Column("value", "Valore", "text"),
+])
+TEAMMATE_DAMAGE = "Danni dei teammates"
+
 _TOTAL_LABELS = {
     "matches": "Partite", "wins": "Vittorie", "top3": "Top 3", "kills": "Kill",
     "deaths": "Morti", "assists": "Assist", "score": "Punteggio",
@@ -103,6 +111,12 @@ def sync_ranked_points(client, storage, remote):
             points = row["points"]
             storage.save_ranked_points(at, int(points) if points.isdigit() else None, row["changed_at"])
     client.write_changes(RANKED_POINTS, storage.ranked_point_entries(), remote)
+
+
+def sync_settings(client, teammate_damage, remote):
+    """Scrive le impostazioni di questo PC: con i danni dei teammates spenti, la pagina per gli amici li nasconde."""
+    rows = [{"id": TEAMMATE_DAMAGE, "value": "Sì" if teammate_damage else "No"}]
+    client.write_changes(SETTINGS, rows, remote)
 
 
 def sync_official(client, storage, remote):

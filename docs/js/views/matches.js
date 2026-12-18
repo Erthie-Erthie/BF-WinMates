@@ -6,6 +6,7 @@ import { t, translated } from '../i18n.js';
 import {
   filterMatches, isRanked, isWin, MULTIPLAYER_MODES, players, RANKED, SCREENSHOT_MODES, SQUAD_SIZE,
 } from '../stats.js';
+import { teammateDamages } from './damage.js';
 import { matchBadge, playedOn } from './overview.js';
 import { rankedSeason } from './ranked.js';
 
@@ -27,19 +28,53 @@ const MODE_KEY = 'matches-mode';
 const choice = {
   category: Object.hasOwn(CATEGORIES, localStorage.getItem(CATEGORY_KEY)) ? localStorage.getItem(CATEGORY_KEY) : 'all',
   mode: localStorage.getItem(MODE_KEY) ?? '',
+  search: '',     // la ricerca dei giocatori resta finché la pagina è aperta, non nel browser
 };
+
+// Ricerca dei giocatori: nomi separati da virgole, restano le partite in cui c'erano tutti. Un nome scritto per intero
+// vale solo per quel giocatore, un pezzo di nome per chiunque lo contenga; maiuscole e minuscole non contano.
+const SUGGESTIONS = 8;
+const lower = (name) => name.toLocaleLowerCase();
+const termsOf = (text) => text.split(',').map((term) => lower(term.trim())).filter(Boolean);
+const hasAll = (terms, names, known) => {
+  const present = names.map(lower);
+  return terms.every((term) => (known.has(term) ? present.includes(term) : present.some((name) => name.includes(term))));
+};
+
+// I suggerimenti per l'ultimo nome scritto: i giocatori delle partite che hanno già gli altri nomi, prima quelli
+// che cominciano così, poi i più frequenti
+function suggestionsFor(text, pool, known) {
+  const parts = text.split(',');
+  const typed = lower(parts.pop().trim());
+  if (!typed) return [];
+  const terms = termsOf(parts.join(','));
+  const counts = new Map();
+  pool.filter((names) => hasAll(terms, names, known)).flat()
+    .filter((name) => !terms.includes(lower(name)) && lower(name).includes(typed))
+    .forEach((name) => counts.set(name, (counts.get(name) ?? 0) + 1));
+  const starts = (name) => Number(!lower(name).startsWith(typed));
+  return [...counts].sort(([a, x], [b, y]) => starts(a) - starts(b) || y - x || a.localeCompare(b)).slice(0, SUGGESTIONS);
+}
 
 // Le scelte si aggiungono accanto al periodo; si ridisegna solo l'elenco, che resta figlio di #view (classe "fill")
 export function matchesPage(context) {
-  const { allMatches, others = [], filters, filterBar } = context;
+  const { allMatches, others = [], filters, filterBar, config } = context;
   const screenshots = filterMatches(allMatches, { days: filters.days });
   const records = filterMatches(others, { days: filters.days });
+  // Le partite senza screenshot hanno solo l'utente, con il nome mostrato nella tabella
+  const recorded = new Set(others);
+  const namesOf = (match) => (recorded.has(match)
+    ? [config.nickname].filter(Boolean)
+    : players(match).map(({ name }) => name));
   // Le modalità di tutte le partite, non solo del periodo: cambiando periodo la scelta non sparisce
   const known = modesOf([...allMatches, ...others]);
+  const knownNames = new Set([...allMatches, ...others].flatMap(namesOf).filter(Boolean).map(lower));
   const buttons = el('div', { class: 'segmented', role: 'group', 'aria-label': t('Modalità') });
   const picker = el('select', { onchange: ({ target }) => choose('mode', target.value) });
-  filterBar.append(buttons, el('label', {}, t('Modalità'), picker));
+  const search = playerSearch(() => pool, knownNames, () => draw());
+  filterBar.append(buttons, el('label', {}, t('Modalità'), picker), search);
   let shown = null;
+  let pool = [];     // i nomi delle partite rimaste dopo modalità e periodo, per i suggerimenti
 
   function choose(name, value) {
     choice[name] = value;
@@ -65,15 +100,83 @@ export function matchesPage(context) {
     picker.value = choice.mode;
 
     const wanted = (match) => (choice.mode ? match.mode === choice.mode : keep(match));
-    const [matches, chosenRecords] = [screenshots.filter(wanted), records.filter(wanted)];
+    const [listed, listedRecords] = [screenshots.filter(wanted), records.filter(wanted)];
+    pool = [...listed, ...listedRecords].map(namesOf);
+    const terms = termsOf(choice.search);
+    const found = (match) => hasAll(terms, namesOf(match), knownNames);
+    const [matches, chosenRecords] = [listed.filter(found), listedRecords.filter(found)];
     const next = matches.length || chosenRecords.length
       ? matchList({ ...context, matches, others: chosenRecords })
-      : el('p', { class: 'empty' }, t('Nessuna partita con questi filtri in questo periodo.'));
+      : el('p', { class: 'empty' }, terms.length && pool.length
+        ? t('Nessuna partita con questi giocatori.')
+        : t('Nessuna partita con questi filtri in questo periodo.'));
     shown?.replaceWith(next);
     shown = next;
   }
   draw();
   return shown;
+}
+
+// La casella di ricerca con i suggerimenti sotto: frecce per sceglierne uno, Invio o clic per usarlo, Esc per chiuderli.
+// Scelto un nome si aggiunge la virgola, pronta per il successivo.
+function playerSearch(poolOf, known, changed) {
+  const list = el('ul', { id: 'player-suggestions', class: 'suggestions', role: 'listbox', hidden: true });
+  const input = el('input', {
+    type: 'search', value: choice.search, autocomplete: 'off', spellcheck: false, role: 'combobox',
+    'aria-autocomplete': 'list', 'aria-controls': list.id, 'aria-expanded': 'false',
+    placeholder: t('Nickname, separati da virgole'),
+    title: t('Restano le partite in cui c’erano tutti i giocatori scritti. Basta una parte del nome.'),
+    oninput: () => { choice.search = input.value; changed(); open(); },
+    onfocus: () => open(),
+    onblur: () => close(),
+    onkeydown: keys,
+  });
+  let options = [];
+  let active = 0;
+
+  function open() {
+    options = suggestionsFor(input.value, poolOf(), known);
+    active = 0;
+    paint();
+  }
+
+  function close() {
+    options = [];
+    paint();
+  }
+
+  function paint() {
+    const optionId = (i) => `player-suggestion-${i}`;
+    list.replaceChildren(...options.map(([name, count], i) => el('li', {
+      id: optionId(i), role: 'option', 'aria-selected': String(i === active),
+      onpointerdown: (event) => { event.preventDefault(); use(name); },
+    }, el('span', {}, name), el('small', {}, count === 1 ? t('{n} partita', { n: count }) : t('{n} partite', { n: count })))));
+    list.hidden = !options.length;
+    input.setAttribute('aria-expanded', String(!list.hidden));
+    if (list.hidden) input.removeAttribute('aria-activedescendant');
+    else input.setAttribute('aria-activedescendant', optionId(active));
+  }
+
+  function use(name) {
+    const chosen = input.value.split(',').slice(0, -1).map((part) => part.trim()).filter(Boolean);
+    input.value = `${[...chosen, name].join(', ')}, `;
+    choice.search = input.value;
+    changed();
+    close();
+  }
+
+  function keys(event) {
+    if (list.hidden) return;
+    const step = { ArrowDown: 1, ArrowUp: -1 }[event.key];
+    if (step) active = (active + step + options.length) % options.length;
+    else if (event.key === 'Enter') use(options[active][0]);
+    else if (event.key === 'Escape') close();
+    else return;
+    event.preventDefault();
+    if (step) paint();
+  }
+
+  return el('label', { class: 'player-search' }, t('Giocatori'), el('div', { class: 'combo' }, input, list));
 }
 
 // Una riga ricavata dai totali ufficiali, con le chiavi usate dalla tabella
@@ -171,8 +274,10 @@ export function editMatch(match, { issues, columns, refresh }) {
 
   const editable = columns.filter((column) => column.editable && column.key !== 'confirmed');
   const slots = Array.from({ length: SQUAD_SIZE[match.mode] ?? 4 }, (_, i) => i + 1);
+  // I danni dei compagni solo se attivati nelle Impostazioni (le caselle nascoste non si salvano: i valori restano)
+  const shown = (key, slot) => slot === 1 || teammateDamages().length || !/_damage$/.test(key);
   const playerGroup = (slot) => group(slot === 1 ? t('I tuoi dati') : t('Compagno {n}', { n: slot - 1 }),
-    editable.filter(({ key }) => key.startsWith(`p${slot}_`)),
+    editable.filter(({ key }) => key.startsWith(`p${slot}_`) && shown(key, slot)),
     ({ short }) => short);
 
   const save = async (extra = {}) => {

@@ -5,7 +5,8 @@ per stagione e modalità: se fra due letture un giocatore ha fatto una sola part
 quella partita. Poi lo si abbina allo screenshot con lo stesso giocatore e la stessa modalità, fatto in quel
 periodo, in cui almeno due fra kill, morti e assist sono uguali.
 
-Si seguono l'utente e i compagni abituali, tranne quelli esclusi in Controlli. Il numero EA di un compagno si
+Si seguono l'utente e, se attivati nelle Impostazioni, i compagni abituali tranne quelli esclusi in Controlli: ogni
+compagno costa una risposta in più a ogni lettura (circa 300 KB). Il numero EA di un compagno si
 cerca dal suo nickname, che nel gioco è il nome dell'account EA: chi ha il profilo privato o un nome diverso
 resta senza danni.
 """
@@ -32,12 +33,13 @@ RETRY = timedelta(days=7)       # dopo quanto si cerca di nuovo un account non t
 def players(config, storage, now=None):
     """{numero EA: nickname} dei giocatori da seguire: l'utente e i compagni abituali con un account trovato.
 
-    Dei compagni solo quelli che l'utente non ha escluso in Controlli: chi non gioca più con lui non serve.
+    Dei compagni solo quelli che l'utente non ha escluso in Controlli: chi non gioca più con lui non serve. Con i
+    danni dei teammates spenti nelle Impostazioni nessuno, e non si cercano nemmeno gli account.
     """
     now = now or datetime.now()
     known = storage.accounts()
     followed = [name for name in regular_teammates(storage.matches(), config.nickname)
-                if known.get(name, {"tracked": True})["tracked"]]
+                if config.teammate_damage and known.get(name, {"tracked": True})["tracked"]]
     for name in followed:
         account = known.get(name)
         if account and (account["user_id"] or _recently(account["checked_at"], now)):

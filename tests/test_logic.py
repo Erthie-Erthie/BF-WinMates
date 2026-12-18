@@ -280,7 +280,7 @@ class SheetSyncTest(unittest.TestCase):
 
     def test_second_sync_writes_nothing(self):
         self.sync()
-        self.assertEqual(self.sheet.writes, 1)
+        self.assertEqual(self.sheet.writes, 2)      # quelle della prima: Partite e Impostazioni
 
     def test_correction_in_the_sheet_comes_back(self):
         self.sheet.rows["p-1"].update(p2_kills="4", squad_kills="7")
@@ -328,7 +328,7 @@ class RestoreTest(unittest.TestCase):
             for column in COLUMNS:
                 if column.key != "check":       # calcolata, non salvata
                     self.assertEqual(new.get(column.key), old.get(column.key), column.key)
-        self.assertEqual((self.sheet.rows, self.sheet.writes), (before, 1))     # foglio intatto
+        self.assertEqual((self.sheet.rows, self.sheet.writes), (before, 2))     # foglio intatto (Partite e Impostazioni)
         self.assertEqual(self.restore(), 0)
 
     def test_normal_sync_restores_nothing(self):
@@ -450,7 +450,7 @@ class ScriptVersionTest(unittest.TestCase):
 
     def test_only_an_old_script_is_reported(self):
         tables = {name: [] for name in ("Partite", "Nickname", "Soprannomi", "RP ranked", "Altre partite",
-                                        "Totali ufficiali")}
+                                        "Totali ufficiali", "Impostazioni")}
         self.assertFalse(self.outdated_after(tables=tables, version=sheet_client.script_version()))
         self.assertTrue(self.outdated_after(tables=tables, version="vecchia"))
         self.assertTrue(self.outdated_after(error="qualcosa", version="vecchia"))
@@ -520,7 +520,7 @@ class DamageTest(unittest.TestCase):
         folder = tempfile.TemporaryDirectory()
         self.addCleanup(folder.cleanup)
         self.storage = Storage(Path(folder.name) / "test.db")
-        self.config = Config(nickname="Io", nucleus_id="42")
+        self.config = Config(nickname="Io", nucleus_id="42", teammate_damage=True)
 
     def read(self, time, **players):
         """read("15:30", **{"42": quad, "7": quad}): una lettura dei totali Quad di più giocatori."""
@@ -639,11 +639,28 @@ class DamageTest(unittest.TestCase):
         self.storage.save_account("Vecchio", "", "8", "2026-01-01T00:00:00")
         self.assertEqual(damage.players(self.config, self.storage), {"42": "Io"})
 
+    def test_without_teammate_damage_only_the_user_is_followed(self):
+        for i in range(5):
+            self.storage.save_match(make_match(f"p-{i}"))
+        self.config.teammate_damage = False
+        self.assertFalse(Config().teammate_damage)      # spenti finché l'utente non li attiva
+        with patch("bfstats.damage.find_user_id", return_value="7") as lookup:
+            self.assertEqual(damage.players(self.config, self.storage), {"42": "Io"})
+        lookup.assert_not_called()      # nemmeno la ricerca dell'account
+
     def test_the_damage_reaches_the_sheet(self):
         self.storage.save_match(make_match(p2_damage=1200))
         sheet = FakeSheet()
         sheets.synchronize(sheet, self.storage, "Io")
         self.assertEqual(sheet.tables["Partite"]["p-1"]["p2_damage"], "1200")
+
+    def test_the_teammate_damage_choice_reaches_the_sheet(self):
+        """La pagina per gli amici la legge dalla scheda Impostazioni."""
+        sheet = FakeSheet()
+        sheets.synchronize(sheet, self.storage, "Io")
+        self.assertEqual(sheet.tables["Impostazioni"]["Danni dei teammates"]["value"], "No")
+        sheets.synchronize(sheet, self.storage, "Io", teammate_damage=True)
+        self.assertEqual(sheet.tables["Impostazioni"]["Danni dei teammates"]["value"], "Sì")
 
 
 class RecorderTest(unittest.TestCase):
