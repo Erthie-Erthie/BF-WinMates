@@ -73,8 +73,7 @@ export async function startTour(config) {
   const done = el('button', { type: 'button', class: 'primary', onclick: () => finish(true) }, t('Salva e termina'));
   const skip = el('button', { type: 'button', class: 'skip', onclick: () => finish(false) }, t('Salta la guida'));
   const tip = el('div', { class: 'tour-tip', role: 'dialog', 'aria-modal': 'true', 'aria-label': t('Guida iniziale') },
-    el('div', { class: 'tour-head' }, el('img', { src: ICON, alt: '' }), el('span', {}, t('Primi passi con BF WinMates')),
-      closeButton(() => finish(false))),
+    el('div', { class: 'tour-head' }, el('img', { src: ICON, alt: '' }), el('span', {}, t('Primi passi con BF WinMates'))),
     title, text,
     el('div', { class: 'actions' }, back, next, done, skip, counter));
   const layer = el('div', { class: 'tour' }, shades, light, tip);
