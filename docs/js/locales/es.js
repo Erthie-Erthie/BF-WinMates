@@ -587,5 +587,9 @@ export default {
   "IMPORTANTE": "IMPORTANTE",
   "Fai lo screenshot nella schermata \"Your squad\" solo quando i numeri hanno smesso di salire: nelle battle royale le kill e i danni di squadra compaiono per ultimi. Se scatti troppo presto mancano o sono sbagliati, e la partita finisce in Controlli.": "Haz la captura en la pantalla \"Your squad\" solo cuando los números hayan dejado de subir: en battle royale, las kills y el daño del escuadrón aparecen al final. Si la haces demasiado pronto, faltan o son incorrectos, y la partida acaba en Revisión.",
   "Lo screenshot deve comprendere l’intero schermo: i formati supportati sono 16:9 e 21:9.": "La captura debe incluir toda la pantalla: los formatos admitidos son 16:9 y 21:9.",
-  "Ho capito": "Entendido"
+  "Ho capito": "Entendido",
+  "Scarica BF WinMates": "Descarga BF WinMates",
+  "Gratuito, per Windows": "Gratis, para Windows",
+  "Ultima versione, su GitHub": "Última versión, en GitHub",
+  "L'indirizzo dello script deve iniziare con https://script.google.com/: ricontrolla i passaggi di \"Come collegarlo\" nelle Impostazioni": "La dirección del script debe empezar por https://script.google.com/: revisa los pasos de \"Cómo conectarla\" en Ajustes"
 };

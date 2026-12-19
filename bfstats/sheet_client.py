@@ -14,6 +14,10 @@ from .config import PROJECT_DIR
 
 SCRIPT_PATH = PROJECT_DIR / "google" / "Code.gs"
 TIMEOUT = 60
+# Il token va solo agli script di Google, mai a un altro indirizzo scritto nelle Impostazioni
+SCRIPT_ADDRESS = "https://script.google.com/"
+# Un testo che comincia così il foglio lo prenderebbe per una formula, che può mandare i dati a un altro sito
+FORMULA_START = ("=", "+", "-", "@")
 
 
 @dataclass(frozen=True)
@@ -25,6 +29,12 @@ class Table:
 
     def cells(self, row):
         return [_cell(row.get(column.key)) for column in self.columns]
+
+    def written(self, row):
+        """Le celle da scrivere: con l'apostrofo davanti un testo resta testo. Il foglio non lo mostra e
+        non lo restituisce, quindi il confronto con le righe lette si fa con cells."""
+        return [f"'{cell}" if column.kind == "text" and cell.startswith(FORMULA_START) else cell
+                for column, cell in zip(self.columns, self.cells(row))]
 
     @property
     def labels(self):
@@ -51,6 +61,9 @@ class SheetError(Exception):
 
 class SheetClient:
     def __init__(self, url, token):
+        if not url.startswith(SCRIPT_ADDRESS):
+            raise SheetError("L'indirizzo dello script deve iniziare con https://script.google.com/: ricontrolla i "
+                             "passaggi di \"Come collegarlo\" nelle Impostazioni")
         self._url, self._token = url, token
         self._labels = {}           # intestazioni trovate in ogni tabella
         self.outdated = False       # si scopre dalla prima risposta dello script
@@ -76,7 +89,7 @@ class SheetClient:
                 sheet=table.name,
                 hide_id=table.hide_id,
                 columns=[{"key": c.key, "label": c.label, "kind": c.kind} for c in table.columns],
-                rows=[table.cells(row) for row in changed],
+                rows=[table.written(row) for row in changed],
                 deleted=sorted(copies),
             )
 

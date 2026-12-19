@@ -22,6 +22,7 @@ import { scriptNotice } from './views/sheet.js';
 import { specialties } from './views/specialties.js';
 
 const POLL_MS = 700;
+const LATEST_RELEASE = 'https://github.com/Erthie-Erthie/BF-WinMates/releases/latest';
 const PERIODS = [[0, t('Sempre')], [1, t('Oggi')], [7, t('Ultimi 7 giorni')], [30, t('Ultimi 30 giorni')], [90, t('Ultimi 90 giorni')]];
 
 // filtered: la sezione usa i filtri; player: anche la scelta del giocatore;
@@ -53,8 +54,9 @@ const VIEWS = [
     hero: { image: 'trench', title: t('Controlli'), text: t('Dati da verificare e nickname') },
   },
   {
-    // Di partenza tutte le partite, di ogni modalità: le scelte sono nella scheda (views/matches.js)
-    id: 'partite', label: t('Partite'), group: 'tools', draw: matchesPage, filtered: true, ownModes: true, fit: true,
+    // Di partenza tutte le partite, di ogni modalità: le scelte sono nella scheda (views/matches.js).
+    // Non nella pagina per gli amici, che lì ha il link per scaricare il programma (chiesto dall'utente)
+    id: 'partite', label: t('Partite'), group: 'tools', draw: matchesPage, filtered: true, ownModes: true, fit: true, local: true,
     hero: { image: 'assault', title: t('Partite'), text: t('Le partite importate e quelle registrate senza screenshot') },
   },
   {
@@ -200,8 +202,14 @@ function drawTabs(current) {
   }, view.label, view.id === 'controlli' && problems ? el('span', { class: 'badge' }, ` ${problems}`) : null);
   // Il pulsante Aggiorna sta fra le statistiche di gioco e le sezioni di servizio
   find('game-tabs').replaceChildren(...VIEWS.filter(({ group }) => group !== 'tools').map(tab));
-  find('tool-tabs').replaceChildren(...VIEWS.filter(({ group }) => group === 'tools').map(tab));
+  find('tool-tabs').replaceChildren(...(readOnly ? [downloadLink()]
+    : VIEWS.filter(({ group }) => group === 'tools').map(tab)));
 }
+
+// Nella pagina per gli amici, al posto delle sezioni di servizio: l'ultima release, qualunque sia il suo numero
+const downloadLink = () => el('a', {
+  class: 'download', href: LATEST_RELEASE, target: '_blank', rel: 'noopener', title: t('Ultima versione, su GitHub'),
+}, el('strong', {}, t('Scarica BF WinMates')), el('small', {}, t('Gratuito, per Windows')));
 
 function drawStatus() {
   if (readOnly) {

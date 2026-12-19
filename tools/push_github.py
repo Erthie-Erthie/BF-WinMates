@@ -19,7 +19,7 @@ AUTHOR = {"name": "Erthie-Erthie", "email": "Erthie-Erthie@users.noreply.github.
 
 PUBLISHED = [
     # CLAUDE.md no: sono note di lavoro, restano solo su questo PC (deciso dall'utente)
-    ".gitignore", "README.md", "installa.bat", "disinstalla.bat", "requirements.txt",
+    ".gitignore", "LICENSE", "README.md", "installa.bat", "disinstalla.bat", "requirements.txt",
     "bfstats", "docs", "google", "tests", "tools",
 ]
 EXCLUDED_DIRS = {"__pycache__", "local"}

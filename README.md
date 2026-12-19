@@ -5,6 +5,8 @@
 Legge gli screenshot di fine partita di Battlefield 6 (REDSEC e multiplayer), salva i
 dati in un foglio Google e mostra le statistiche in una pagina web locale.
 
+**Gratuito e open source** (licenza [MIT](LICENSE)). Installazione e configurazione sono guidate e richiedono circa 3 minuti.
+
 - Legge gli screenshot 21:9 e 16:9 sul tuo PC, senza servizi a pagamento
 - Separa Quad, Duo e Trio, le ranked e il multiplayer
 - Confronta i compagni: chi gioca meglio e con chi giochi meglio anche tu. A richiesta, vittorie insieme e team
@@ -18,6 +20,8 @@ dati in un foglio Google e mostra le statistiche in una pagina web locale.
 Windows 10 o 11. Serve anche Python 3.10 o successivo: se manca, lo installa `installa.bat`.
 
 ## Installazione e avvio
+
+Tre passaggi, circa 3 minuti in tutto:
 
 1. Scarica l'ultima versione dalla pagina [Releases](https://github.com/Erthie-Erthie/BF-WinMates/releases/latest)
    (**Source code (zip)**) ed estraila.

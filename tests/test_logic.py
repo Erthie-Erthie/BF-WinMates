@@ -254,7 +254,7 @@ class FakeSheet(sheet_client.SheetClient):
     """Risponde come google/Code.gs, tenendo le tabelle in memoria."""
 
     def __init__(self):
-        super().__init__("", "")
+        super().__init__("https://script.google.com/macros/s/prova/exec", "")
         self.tables, self.labels, self.writes = {"Partite": {}}, {}, 0
 
     @property
@@ -361,7 +361,13 @@ class RestoreTest(unittest.TestCase):
         app = App(Config(nickname="Io"), self.new)
         with self.assertRaisesRegex(ValueError, "Prima collega"):
             app.restore_from_sheet()
+        # Il token non va a indirizzi che non sono di Google
         app.config.sheet_script_url = "https://example.invalid/exec"
+        with patch("urllib.request.urlopen") as urlopen:
+            with self.assertRaisesRegex(ValueError, "deve iniziare con https://script.google.com/"):
+                app.restore_from_sheet()
+        urlopen.assert_not_called()
+        app.config.sheet_script_url = "https://script.google.com/macros/s/prova/exec"
         with patch("urllib.request.urlopen", side_effect=OSError("rete")):
             with self.assertRaisesRegex(ValueError, "non raggiungibile"):
                 app.restore_from_sheet()
@@ -370,6 +376,19 @@ class RestoreTest(unittest.TestCase):
         with patch("urllib.request.urlopen", side_effect=refused):
             with self.assertRaisesRegex(ValueError, r"rifiutato la richiesta \(403\): ricontrolla i passaggi"):
                 app.restore_from_sheet()
+
+
+class FormulaTest(unittest.TestCase):
+    """Un testo che sembra una formula arriva al foglio come testo, e non viene riscritto a ogni sincronizzazione."""
+
+    def test_text_that_looks_like_a_formula_stays_text(self):
+        table = sheet_client.Table("Prova", [column for column in COLUMNS if column.key in ("id", "map", "p1_kills")])
+        row = {"id": "p-1", "map": '=IMPORTDATA("https://example.invalid")', "p1_kills": -1}
+        self.assertEqual(table.written(row), ["p-1", '\'=IMPORTDATA("https://example.invalid")', "-1"])
+        client = sheet_client.SheetClient("https://script.google.com/macros/s/prova/exec", "token")
+        with patch.object(client, "_call") as call:
+            client.write_changes(table, [row], {"p-1": dict(zip(["id", "map", "p1_kills"], table.cells(row)))})
+        call.assert_not_called()
 
 
 class SheetBackupTest(unittest.TestCase):
@@ -455,7 +474,8 @@ class ScriptVersionTest(unittest.TestCase):
 
     def outdated_after(self, **answer):
         with tempfile.TemporaryDirectory() as folder:
-            app = App(Config(sheet_script_url="https://example.invalid/exec"), Storage(Path(folder) / "t.db"))
+            app = App(Config(sheet_script_url="https://script.google.com/macros/s/prova/exec"),
+                      Storage(Path(folder) / "t.db"))
             with patch("urllib.request.urlopen") as urlopen:
                 urlopen.return_value.__enter__.return_value.read.return_value = json.dumps(answer).encode()
                 try:
