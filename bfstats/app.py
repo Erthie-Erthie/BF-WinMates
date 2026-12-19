@@ -7,7 +7,7 @@ from datetime import datetime
 
 from . import config as config_module
 from . import damage, official, recorder, sheet_client, sheets, updates
-from .capture import Capturer
+from .capture import MESSAGES, Capturer
 from .checks import find_issues
 from .columns import COLUMNS, EDITABLE, NAME_KEYS, parse_value
 from .duplicates import merge_duplicates
@@ -141,7 +141,7 @@ class App:
 
     def set_language(self, language):
         """La lingua scelta nella pagina, per gli avvisi che compaiono sullo schermo del gioco."""
-        if language in ("it", "en", "es") and language != self.config.language:
+        if language in MESSAGES and language != self.config.language:
             self.config.language = language
             config_module.save(self.config)
 

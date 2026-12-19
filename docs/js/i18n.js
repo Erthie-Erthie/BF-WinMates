@@ -2,18 +2,16 @@
 // delle traduzioni in locales/. Un testo senza traduzione resta in italiano.
 // I valori variabili si scrivono fra graffe: t('{n} partite', { n: 3 }).
 import en from './locales/en.js';
-import es from './locales/es.js';
 
 export const LANGUAGES = [
   { code: 'it', name: 'Italiano' },
   { code: 'en', name: 'English' },
-  { code: 'es', name: 'Español' },
 ];
-const DICTIONARIES = { it: {}, en, es };
-const LOCALES = { it: 'it-IT', en: 'en-GB', es: 'es-ES' };
+const DICTIONARIES = { it: {}, en };
+const LOCALES = { it: 'it-IT', en: 'en-GB' };
 const KEY = 'lang';         // la scelta resta salvata nel browser
 
-// Quella scelta, altrimenti l'inglese (non quella del browser: deciso dall'utente)
+// Quella scelta se c'è ancora, altrimenti l'inglese (non quella del browser: deciso dall'utente)
 const saved = localStorage.getItem(KEY);
 export const language = saved in DICTIONARIES ? saved : 'en';
 export const locale = LOCALES[language];

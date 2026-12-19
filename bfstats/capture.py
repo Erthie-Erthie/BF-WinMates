@@ -47,15 +47,6 @@ MESSAGES = {
         "wrong": ("Screenshot not saved", "It isn't the end-of-match screen"),
         "error": ("Screenshot failed", "{error}"),
     },
-    "es": {
-        "ok": ("Captura guardada", "Leída sin problemas"),
-        "small": ("Captura guardada", "Leída sin problemas: {players} jugadores en el escuadrón"),
-        "foreign": ("Captura guardada", "Leída sin problemas, salvo los nicks en alfabetos no latinos"),
-        "problem": ("Captura guardada, hay que revisarla", "Faltan datos o no cuadran: mira en Revisión"),
-        "weapons": ("Captura guardada, pero sin números", "Es la pantalla con las armas: pulsa F y repítela"),
-        "wrong": ("Captura no guardada", "No es la pantalla de final de partida"),
-        "error": ("Captura fallida", "{error}"),
-    },
 }
 
 

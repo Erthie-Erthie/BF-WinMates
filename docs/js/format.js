@@ -20,7 +20,7 @@ export const percent = number(0, 100, '%');
 // Una variazione, con il segno anche quando è positiva: "+86", "−30"
 export const signed = orDash((value) => `${value > 0 ? '+' : value < 0 ? '−' : ''}${whole(Math.abs(value))}`);
 
-// 1° in italiano e spagnolo, 1st in inglese
+// 1° in italiano, 1st in inglese
 const ORDINALS = new Intl.PluralRules('en', { type: 'ordinal' });
 const SUFFIXES = { one: 'st', two: 'nd', few: 'rd', other: 'th' };
 export const place = orDash((value) => (language === 'en' ? `${value}${SUFFIXES[ORDINALS.select(value)]}` : `${value}°`));

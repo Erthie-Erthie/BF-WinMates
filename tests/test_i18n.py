@@ -1,4 +1,4 @@
-"""Ogni testo dell'interfaccia passato a t() deve avere la traduzione inglese e spagnola."""
+"""Ogni testo dell'interfaccia passato a t() deve avere la traduzione inglese."""
 import json
 import re
 import unittest
@@ -6,7 +6,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 SCRIPTS = ROOT / "docs" / "js"
-LANGUAGES = ("en", "es")
+LANGUAGES = ("en",)
 # t('testo') o tParts('testo', ...): la chiave deve essere un solo testo fra apici, senza ${} né +
 CALL = re.compile(r"\b(?:t|tParts)\(\s*'((?:[^'\\\n]|\\.)*)'(\s*\+)?")
 WRONG_CALL = re.compile(r"\b(?:t|tParts)\(\s*[`\"]")
