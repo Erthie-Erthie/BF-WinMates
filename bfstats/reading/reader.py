@@ -12,6 +12,7 @@ from ..columns import DEFEAT, MAX_PLAYERS, MULTIPLAYER_MODES, RANKED, SQUAD_SIZE
 from . import layout
 from .digits import read_number, whiteness
 from .east_asian import is_east_asian
+from .glyphs import exact_lookalikes
 from .text import PADDING, WIDE_PADDING, read_lines, read_other_script
 
 # Lettere che l'OCR confonde con cifre nel piazzamento ("IST PLACE" = 1ST)
@@ -102,20 +103,24 @@ class _Screen:
         self._image = image
         self._numbers = {}      # zona -> numero: le schede dei giocatori si leggono prima per trovarle, poi per i dati
 
-    def lines(self, region, white_above=None, padding=PADDING):
+    def lines(self, region, white_above=None, padding=PADDING, threshold=None):
         """white_above: per i testi bianchi su uno sfondo chiaro. Ciò che è meno bianco diventa nero, il resto
-        si allunga fino al bianco pieno: una soglia netta assottiglierebbe le lettere."""
+        si allunga fino al bianco pieno: una soglia netta assottiglierebbe le lettere. threshold: la soglia netta,
+        ma dopo l'ingrandimento (vedi _read_name)."""
         image = self._crop(region)
         if white_above:
             stretch = 255 / (255 - white_above)
             image = whiteness(image).point(lambda value: max(0, round((value - white_above) * stretch))).convert("RGB")
-        return read_lines(image, padding=padding)
+        return read_lines(image, padding=padding, threshold=threshold)
 
     def other_script(self, region):
         return read_other_script(self._crop(region))
 
     def east_asian(self, region):
         return is_east_asian(self._crop(region))
+
+    def lookalikes(self, region, name):
+        return exact_lookalikes(name, self._crop(region))
 
     def number(self, region):
         if region not in self._numbers:
@@ -301,16 +306,26 @@ def _read_card(screen, offset, drop, with_numbers=True):
 def _read_name(screen, region):
     """Il nome in lettere latine, su una riga sola. Sullo sfondo chiaro di alcuni stemmi l'OCR lo spezza (un nick con
     il trattino basso diventava due pezzi): allora si riprova tenendo solo il bianco del testo, come per la testata, e
-    poi con più margine (WIDE_PADDING)."""
+    poi con più margine (WIDE_PADDING) e infine con una soglia netta (_NAME_THRESHOLDS).
+    Accanto allo stemma chiaro l'OCR perde la prima lettera ("ilvestro84" per Silvestro84), che la lettura del solo
+    bianco trova: se questa contiene la lettura normale e qualcosa in più, è la più completa.
+    Infine o, O, 0, 1, l e I si decidono dalla forma (glyphs.py): l'OCR le scambia, il font del gioco no."""
     lines = screen.lines(region)
     if len(lines) != 1:
-        attempts = [{"white_above": white_above} for white_above in WHITE_LEVELS[1:]] + [{"padding": WIDE_PADDING}]
+        attempts = ([{"white_above": white_above} for white_above in WHITE_LEVELS[1:]] + [{"padding": WIDE_PADDING}]
+                    + [{"threshold": threshold} for threshold in _NAME_THRESHOLDS])
         lines = next((read for options in attempts if len(read := screen.lines(region, **options)) == 1), lines)
-    return " ".join(lines).translate(_DASHES) or None
+    elif len(whiter := screen.lines(region, WHITE_LEVELS[1])) == 1 and lines[0] in whiter[0]:
+        lines = whiter
+    name = " ".join(lines).translate(_DASHES)
+    return screen.lookalikes(region, name) if name else None
 
 
 # L'OCR allunga il trattino dei nick ("Nome—X"): nei nomi dei giocatori c'è sempre quello normale
 _DASHES = str.maketrans({"—": "-", "–": "-"})
+# Un nick lungo e fitto, con cifre e trattini bassi, l'OCR non lo legge con nessun livello di bianco né margine:
+# lo legge solo in bianco e nero netto dopo l'ingrandimento, con queste soglie (provate da 120 a 240 su due screenshot)
+_NAME_THRESHOLDS = (180, 190)
 
 
 def _known_highlight(text):

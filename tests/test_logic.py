@@ -160,6 +160,20 @@ class NamesTest(unittest.TestCase):
             storage.save_rename("Mirko", "Mirco")       # ci si può ripensare
             self.assertEqual(storage.renames(), {"Mirko": "Mirco", "Marco": "Mirco", "Mirco": "Mirco"})
 
+    def test_taught_names_are_recognised_with_a_few_errors(self):
+        taught = {"Silvestr084": "Silvestro84", "Bruno300": "Bruno300", "Nino": "Nino", "Player123": "Player123"}
+        match = {"p1_name": "Erthie", "p2_name": "ilvestr084", "p3_name": "Bruno3@O", "p4_name": "Nini"}
+        NameBook([], "Erthie", taught).apply(match)
+        self.assertEqual(match, {"p1_name": "Erthie", "p2_name": "Silvestro84", "p3_name": "Bruno300",
+                                 "p4_name": "Nini"})        # sotto le 5 lettere deve essere letto giusto
+        # Un numero diverso è un altro giocatore; e nella stessa partita non ci sono due volte lo stesso
+        for read in ({"p2_name": "Player124"}, {"p2_name": "Player123", "p3_name": "Player12"}):
+            with self.subTest(read):
+                match = dict(read)
+                NameBook([], "Erthie", taught).apply(match)
+                self.assertEqual(match["p2_name"], read["p2_name"])
+                self.assertEqual(match.get("p3_name"), read.get("p3_name"))
+
     def test_rename(self):
         match = {"p2_name": "a", "p3_name": "b"}
         self.assertTrue(rename(match, "a", "c"))
@@ -991,6 +1005,19 @@ class RenamePlayerTest(unittest.TestCase):
                         app.rename_player(old, new)
             self.assertEqual(storage.match("p-1")["p2_name"], "Amica")
             self.assertEqual(storage.renames(), {"Amico": "Amica", "Amica": "Amica"})
+
+    def test_a_name_fixed_in_one_match_is_learnt(self):
+        """Corretto nella finestra di una partita: cambia anche nelle altre e vale per le letture future. Un nome del
+        tutto diverso è un altro giocatore, non un errore di lettura: non si impara."""
+        with tempfile.TemporaryDirectory() as folder:
+            storage = Storage(Path(folder) / "test.db")
+            storage.save_match(make_match(p2_name="ilvestr084", p3_name="Nino"))
+            storage.save_match(make_match("p-2", p2_name="ilvestr084"))
+            app = App(Config(nickname="Io"), storage)
+            with patch.object(app.updater, "start"):
+                app.edit_match("p-1", {"p2_name": "Silvestro84", "p3_name": "Bruno300"})
+            self.assertEqual(storage.match("p-2")["p2_name"], "Silvestro84")
+            self.assertEqual(storage.renames(), {"ilvestr084": "Silvestro84", "Silvestro84": "Silvestro84"})
 
 
 class AliasTest(unittest.TestCase):

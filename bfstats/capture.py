@@ -51,21 +51,24 @@ MESSAGES = {
 
 
 def tokens(now, number):
-    """I valori che si possono usare nei nomi, fra graffe. La settimana è quella ISO, con il suo anno: 2026-W51."""
+    """I valori che si possono usare nei nomi, fra graffe. La settimana è quella ISO, senza l'anno: W51."""
     return {
-        "year": f"{now:%Y}", "month": f"{now:%m}", "day": f"{now:%d}", "week": f"{now:%G}-W{now:%V}",
+        "year": f"{now:%Y}", "month": f"{now:%m}", "day": f"{now:%d}", "week": f"W{now:%V}",
         "hour": f"{now:%H}", "minute": f"{now:%M}", "second": f"{now:%S}", "number": str(number),
     }
 
 
 def target_path(root, folder_pattern, name_pattern, now):
-    """Dove salvare lo screenshot. Non sovrascrive mai un file che c'è già."""
+    """Dove salvare lo screenshot. Non sovrascrive mai un file che c'è già. {number} conta le immagini della sola
+    cartella di destinazione: con una sottocartella a settimana riparte da 1 ogni settimana."""
     root = Path(root)
-    values = tokens(now, 1 + sum(1 for path in root.rglob("*") if path.suffix.lower() in IMAGE_TYPES))
+    values = tokens(now, 0)
     fill = lambda pattern: _NOT_ALLOWED.sub("", _TOKEN.sub(lambda m: values.get(m[1], m[0]), pattern))
     # La sottocartella può averne altre dentro ("{year}/{month}"), ma non uscire dalla cartella scelta
     parts = [part.strip(" .") for part in re.split(r"[\\/]", fill(folder_pattern))]
     folder = root.joinpath(*[part for part in parts if part])
+    existing = folder.iterdir() if folder.is_dir() else []
+    values["number"] = str(1 + sum(1 for path in existing if path.is_file() and path.suffix.lower() in IMAGE_TYPES))
     name = re.sub(r"[\\/]", "-", fill(name_pattern)).strip(" .") or fill("{year}-{month}-{day} {hour}-{minute}-{second}")
     path, copy = folder / f"{name}.jpg", 2
     while path.exists():

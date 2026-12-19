@@ -12,7 +12,7 @@ from .checks import find_issues
 from .columns import COLUMNS, EDITABLE, NAME_KEYS, parse_value
 from .duplicates import merge_duplicates
 from .importer import folder_usage, import_folder
-from .names import rename
+from .names import rename, similar
 
 WATCH_SECONDS = 5 * 60
 THREAD_MODE_BACKGROUND_BEGIN = 0x00010000
@@ -75,6 +75,7 @@ class App:
         match = self.storage.match(match_id)
         if match is None:
             raise ValueError("Partita non trovata")
+        read = {key: match.get(key) for key in NAME_KEYS}
         for column in EDITABLE:
             if column.key in values:
                 try:
@@ -82,6 +83,12 @@ class App:
                 except ValueError:
                     raise ValueError(f"{column.label}: {_EXPECTED.get(column.key, 'serve un numero')}") from None
         self.storage.save_match(match)
+        # Un nick letto male e corretto qui vale come una correzione in Controlli: anche nelle altre partite e in
+        # quelle future. Non un nome del tutto diverso: è un altro giocatore messo al suo posto, non un errore di lettura.
+        for key, old in read.items():
+            new = match.get(key)
+            if old and new and old != new and similar(old, new):
+                self._rename_everywhere(old, new)
         self.updater.start(only_sheet=True)
 
     def rename_player(self, old, new):
@@ -91,14 +98,19 @@ class App:
             raise ValueError("Scrivi il nickname corretto")
         if new == old:
             raise ValueError(f"{old} è già scritto così: modifica il nome prima di premere Correggi")
-        changed = [match for match in self.storage.matches() if rename(match, old, new)]
-        if not changed:
+        if not any(old in (match.get(key) for key in NAME_KEYS) for match in self.storage.matches()):
             raise ValueError("Nickname non trovato: ricarica la pagina")
+        changed = self._rename_everywhere(old, new)
+        self.updater.start(only_sheet=True)
+        return changed
+
+    def _rename_everywhere(self, old, new):
+        """Corregge il nick nelle partite salvate e lo ricorda per le letture future."""
+        changed = [match for match in self.storage.matches() if rename(match, old, new)]
         for match in changed:
             self.storage.save_match(match)
         self.storage.save_rename(old, new)
         self._move_alias(old, new)
-        self.updater.start(only_sheet=True)
         return len(changed)
 
     def confirm_player(self, name, confirmed):

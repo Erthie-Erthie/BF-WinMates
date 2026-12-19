@@ -1,4 +1,5 @@
 """Nomi degli screenshot fatti dal programma e tasto rapido."""
+import json
 import re
 import tempfile
 import unittest
@@ -6,8 +7,9 @@ from datetime import datetime
 from pathlib import Path
 from unittest.mock import patch
 
-from bfstats import capture, hotkey, toast
+from bfstats import capture, config, hotkey, toast
 from bfstats.capture import target_path
+from bfstats.config import Config
 from bfstats.importer import played_at
 
 NIGHT = datetime(2026, 12, 31, 21, 5, 9)
@@ -23,16 +25,33 @@ class Names(unittest.TestCase):
         return target_path(self.root, folder, name, NIGHT).relative_to(self.root).as_posix()
 
     def test_tokens(self):
-        self.assertEqual("2026-W53/1 - 2026-12-31 - 21h.jpg",
-                         self.relative("{week}", "{number} - {year}-{month}-{day} - {hour}h"))
+        self.assertEqual("2026 - W53/1 - 2026-12-31 - 21h.jpg",
+                         self.relative(Config.capture_folder, Config.capture_file_name))
         self.assertEqual("2026/12/BF6 21-05-09.jpg", self.relative("{year}/{month}", "BF6 {hour}-{minute}-{second}"))
         self.assertEqual("{nope}.jpg", self.relative("", "{nope}"))
 
-    def test_number_counts_the_screenshots_already_there(self):
-        (self.root / "old").mkdir()
-        (self.root / "old" / "1.png").write_bytes(b"")
-        (self.root / "notes.txt").write_bytes(b"")
-        self.assertEqual("2.jpg", self.relative("", "{number}"))
+    def test_a_week_across_new_year_is_split(self):
+        """L'1/1/2027 è nella W53 ISO, ma l'anno è quello del calendario: la settimana si divide (deciso dall'utente)."""
+        path = target_path(self.root, Config.capture_folder, Config.capture_file_name, datetime(2027, 1, 1, 22))
+        self.assertEqual("2027 - W53/1 - 2027-01-01 - 22h.jpg", path.relative_to(self.root).as_posix())
+
+    def test_number_counts_only_the_screenshots_in_the_destination(self):
+        """Con una sottocartella a settimana il numero riparte da 1 ogni settimana."""
+        (self.root / "2026 - W52").mkdir()
+        (self.root / "2026 - W52" / "1.png").write_bytes(b"")
+        (self.root / "2026 - W53").mkdir()
+        (self.root / "2026 - W53" / "1.jpg").write_bytes(b"")
+        (self.root / "2026 - W53" / "notes.txt").write_bytes(b"")
+        self.assertEqual("2026 - W53/2.jpg", self.relative("{year} - {week}", "{number}"))
+        self.assertEqual("1.jpg", self.relative("", "{number}"))
+
+    def test_old_default_folder_becomes_the_new_one(self):
+        """Il vecchio predefinito "{week}" conteneva l'anno: ora darebbe solo "W53"."""
+        path = self.root / "config.json"
+        path.write_text(json.dumps({"capture_folder": "{week}"}), encoding="utf-8")
+        self.assertEqual("{year} - {week}", config.load(path).capture_folder)
+        path.write_text(json.dumps({"capture_folder": "BF6/{week}"}), encoding="utf-8")
+        self.assertEqual("BF6/{week}", config.load(path).capture_folder)
 
     def test_never_overwrites(self):
         (self.root / "shot.jpg").write_bytes(b"")

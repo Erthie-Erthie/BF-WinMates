@@ -14,7 +14,8 @@ def skeleton(name):
 
 
 class NameBook:
-    """Riporta ogni nick letto alla grafia già usata nelle partite salvate."""
+    """Riporta ogni nick letto alla grafia già usata nelle partite salvate. I nick corretti o confermati a mano
+    (renames) si riconoscono anche letti con qualche lettera diversa o mancante (vedi _close)."""
 
     def __init__(self, matches, my_name="", renames=None):
         self._my_name = my_name
@@ -23,12 +24,15 @@ class NameBook:
             for match in matches for key in NAME_KEYS if match.get(key)
         }
         self._known.update({skeleton(old): new for old, new in (renames or {}).items()})
+        self._taught = set((renames or {}).values())
 
     def apply(self, match):
         for key in NAME_KEYS:
             name = match.get(key)
             if name:
-                match[key] = self._known.setdefault(skeleton(name), name)
+                others = [match.get(other) for other in NAME_KEYS if other != key]
+                found = self._known.get(skeleton(name)) or self._closest_taught(name, others) or name
+                match[key] = self._known.setdefault(skeleton(name), found)
         # La scheda 1 è quella con l'etichetta YOU: basta una forte somiglianza. Non se sono già in un'altra scheda:
         # lo screenshot è di un compagno, che può avere un nick simile (per esempio lo stesso clan).
         read_name = match.get(NAME_KEYS[0]) or ""
@@ -37,10 +41,43 @@ class NameBook:
             match[NAME_KEYS[0]] = self._my_name
         _put_first(match, self._my_name)
 
+    def _closest_taught(self, name, others):
+        """Il nick insegnato più vicino al nome letto, se è uno solo e non è già un altro giocatore della partita."""
+        distances = {}
+        for taught in self._taught - set(others):
+            distance = _distance(skeleton(name), skeleton(taught))
+            if distance <= max(len(name), len(taught)) // _LETTERS_PER_ERROR:
+                distances.setdefault(distance, []).append(taught)
+        closest = distances[min(distances)] if distances else []
+        return closest[0] if len(closest) == 1 else None
+
+
+# Una lettera sbagliata o mancante ogni tanti caratteri: un nick di meno di 5 lettere deve essere letto giusto,
+# uno di 5-9 può avere un errore ("Bruno3@O" è Bruno300), uno di 10-14 due ("ilvestr0084" è Silvestro84)
+_LETTERS_PER_ERROR = 5
+
+
+def _distance(first, second):
+    """Quante lettere aggiungere, togliere o cambiare per passare da un nome all'altro. Una cifra al posto di un'altra
+    non si accetta mai: l'OCR non le confonde, mentre due giocatori possono avere lo stesso nome con numeri diversi."""
+    previous = list(range(len(second) + 1))
+    for i, a in enumerate(first, start=1):
+        current = [i]
+        for j, b in enumerate(second, start=1):
+            change = 0 if a == b else len(first) + len(second) if a.isdigit() and b.isdigit() else 1
+            current.append(min(previous[j] + 1, current[j - 1] + 1, previous[j - 1] + change))
+        previous = current
+    return previous[-1]
+
 
 def includes(match, my_name):
     """L'utente è fra i giocatori, anche con il nick letto un po' male (poi lo si corregge in Controlli)."""
-    return any(_similarity(match[key], my_name) >= MIN_SIMILARITY for key in NAME_KEYS if match.get(key))
+    return any(similar(match[key], my_name) for key in NAME_KEYS if match.get(key))
+
+
+def similar(first, second):
+    """Abbastanza simili da poter essere due letture dello stesso nick."""
+    return _similarity(first, second) >= MIN_SIMILARITY
 
 
 def _put_first(match, my_name):

@@ -37,7 +37,7 @@ class Config:
     # Screenshot fatti dal programma con un tasto rapido (capture.py)
     capture_enabled: bool = False
     capture_hotkey: str = "Ctrl+F12"
-    capture_folder: str = "{week}"                                      # sottocartella; vuota: nessuna
+    capture_folder: str = "{year} - {week}"                             # sottocartella; vuota: nessuna
     capture_file_name: str = "{number} - {year}-{month}-{day} - {hour}h"     # come lo legge importer.played_at
 
     def update(self, values):
@@ -61,6 +61,8 @@ def load(path=CONFIG_PATH):
     config = Config(**{name: value for name, value in stored.items() if name in known})
     if not config.screenshots_dir:
         config.screenshots_dir = default_screenshots_dir()
+    if config.capture_folder == "{week}":       # il vecchio predefinito: ora {week} non ha l'anno ("W52")
+        config.capture_folder = Config.capture_folder
     return config
 
 

@@ -2,13 +2,14 @@
 import { card, el, explained } from '../dom.js';
 import { t, translated } from '../i18n.js';
 
-// Valori come in capture.tokens: la settimana è quella ISO, con il suo anno
+// Valori come in capture.tokens: la settimana è quella ISO, senza l'anno
 const TOKENS = [
-  ['{year}', t('anno')], ['{month}', t('mese')], ['{day}', t('giorno')], ['{week}', t('settimana, es. 2026-W51')],
-  ['{hour}', t('ora')], ['{minute}', t('minuti')], ['{second}', t('secondi')], ['{number}', t('numero progressivo')],
+  ['{year}', t('anno')], ['{month}', t('mese')], ['{day}', t('giorno')], ['{week}', t('settimana, es. W51')],
+  ['{hour}', t('ora')], ['{minute}', t('minuti')], ['{second}', t('secondi')],
+  ['{number}', t('numero progressivo, da 1 in ogni sottocartella')],
 ];
 const FOLDERS = [
-  ['{week}', t('Una a settimana')], ['{year}-{month}', t('Una al mese')], ['{year}-{month}-{day}', t('Una al giorno')],
+  ['{year} - {week}', t('Una a settimana')], ['{year}-{month}', t('Una al mese')], ['{year}-{month}-{day}', t('Una al giorno')],
   ['', t('Nessuna: tutto nella stessa cartella')],
 ];
 const CUSTOM = 'custom';
@@ -120,10 +121,10 @@ function examplePath(root, folder, name) {
   return [root.replace(/[\\/]+$/, ''), ...parts, `${file}.jpg`].join('\\');
 }
 
-// "2026-W51": la settimana ISO, da lunedì; l'anno è quello del suo giovedì
+// "W51": la settimana ISO, da lunedì; si conta nell'anno del suo giovedì
 function isoWeek(date) {
   const thursday = new Date(Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()));
   thursday.setUTCDate(thursday.getUTCDate() + 4 - (thursday.getUTCDay() || 7));
   const year = thursday.getUTCFullYear();
-  return `${year}-W${pad(Math.ceil(((thursday - Date.UTC(year, 0, 1)) / 86400000 + 1) / 7))}`;
+  return `W${pad(Math.ceil(((thursday - Date.UTC(year, 0, 1)) / 86400000 + 1) / 7))}`;
 }

@@ -20,9 +20,11 @@ _LATIN_LOOKALIKES = set("АВЕЗКМНОРСТУХаеорсухіјѕІЈЅΑ�
 _CJK = r"぀-ヿ㐀-鿿가-힯豈-﫿"
 
 
-def read_lines(image, language=None, padding=PADDING):
-    """Righe di testo trovate nel ritaglio, dall'alto in basso. language: una lingua diversa da quella di Windows."""
-    return [line.text.strip() for line in asyncio.run(_recognize(_prepare(image, padding), language)).lines]
+def read_lines(image, language=None, padding=PADDING, threshold=None):
+    """Righe di testo trovate nel ritaglio, dall'alto in basso. language: una lingua diversa da quella di Windows.
+    threshold: da 0 a 255, solo bianco e nero dopo l'ingrandimento (più chiaro di così = testo)."""
+    prepared = _prepare(image, padding, threshold)
+    return [line.text.strip() for line in asyncio.run(_recognize(prepared, language)).lines]
 
 
 def read_other_script(image):
@@ -49,10 +51,12 @@ def _other_script(char):
     return char.isalpha() and ord(char) > 0x24F and char not in _LATIN_LOOKALIKES
 
 
-def _prepare(image, padding=PADDING):
+def _prepare(image, padding=PADDING, threshold=None):
     gray = image.convert("L")
-    gray = gray.resize((gray.width * TEXT_SCALE, gray.height * TEXT_SCALE), Image.LANCZOS)
-    dark_on_light = ImageOps.invert(ImageOps.autocontrast(gray))
+    gray = ImageOps.autocontrast(gray.resize((gray.width * TEXT_SCALE, gray.height * TEXT_SCALE), Image.LANCZOS))
+    if threshold:
+        gray = gray.point(lambda value: 255 if value > threshold else 0)
+    dark_on_light = ImageOps.invert(gray)
     background = dark_on_light.getpixel((0, 0))
     return ImageOps.expand(dark_on_light, padding, background).convert("RGBA")
 

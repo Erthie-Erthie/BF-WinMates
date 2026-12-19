@@ -3,11 +3,12 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from PIL import Image
+from PIL import Image, ImageDraw
 
 from bfstats.columns import NAME_KEYS
 from bfstats.names import skeleton
 from bfstats.reading import layout
+from bfstats.reading.glyphs import exact_lookalikes
 from bfstats.reading.reader import NotAMatchScreenshot, _battle_royale, _read_duration, _read_name, read_match
 from bfstats.reading.text import best_other_script
 from tests.local_data import load_verified
@@ -199,7 +200,27 @@ class NameTest(unittest.TestCase):
             def other_script(self, region):
                 return None
 
+            def lookalikes(self, region, name):
+                return name
+
         self.assertEqual(_read_name(Screen(), None), "Nome-X")
+
+    def test_lookalikes_by_shape(self):
+        """Disegnate con le misure del font a 1440p: O alta, o bassa, 0 con la barra, 1 con il trattino, l un'asta."""
+        image = Image.new("RGB", (288, 40), (30, 35, 40))
+        draw, white = ImageDraw.Draw(image), (230, 230, 230)
+        # Da sinistra: O, o, 0, 1, una minuscola qualsiasi, l. Il fondo delle lettere è a 32, le alte iniziano a 11
+        draw.ellipse((4, 11, 17, 32), outline=white, width=3)
+        draw.ellipse((24, 17, 37, 32), outline=white, width=3)
+        draw.ellipse((44, 11, 57, 32), outline=white, width=3)
+        draw.line((46, 30, 55, 13), fill=white, width=3)
+        draw.rectangle((69, 11, 71, 32), fill=white)
+        draw.line((64, 15, 69, 11), fill=white, width=2)
+        draw.rectangle((78, 17, 90, 32), fill=white)
+        draw.rectangle((97, 11, 99, 32), fill=white)
+        self.assertEqual(exact_lookalikes("0OO|a1", image), "Oo01al")
+        self.assertEqual(exact_lookalikes("0OO|a1", image.resize((216, 30), Image.LANCZOS)), "Oo01al")    # 1080p
+        self.assertEqual(exact_lookalikes("0OO|1", image), "0OO|1")     # una lettera in meno: non si sa quale
 
     def test_other_scripts(self):
         # Gli ideogrammi senza gli spazi che l'OCR mette fra l'uno e l'altro
