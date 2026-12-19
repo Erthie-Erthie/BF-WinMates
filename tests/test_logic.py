@@ -813,12 +813,12 @@ class RecorderTest(unittest.TestCase):
         self.read("2026-01-02T15:05:00", GraniteDuo0={"matches": 11, "wins": 1, "kills": 3, "assists": 1, "score": 1100})
         wrong = make_match(p1_kills=8, p1_score=1001)       # numeri letti male, ma è la sola partita di quel momento
         self.assertEqual(self.without_screenshot(wrong), [])        # contata una volta sola
-        [issue] = recorder.disagreements(self.storage.other_matches(), [wrong], "Io")["p-1"]
+        [issue] = recorder.compare(self.storage.other_matches(), [wrong], "Io")[1]["p-1"]
         self.assertEqual(issue["field"], "p1_score")
         self.assertIn("punteggio 1.100 invece di 1.001, kill 3 invece di 8", issue["message"])
-        self.assertEqual(recorder.disagreements(self.storage.other_matches(), [{**wrong, "confirmed": CONFIRMED}], "Io"), {})
+        self.assertEqual(recorder.compare(self.storage.other_matches(), [{**wrong, "confirmed": CONFIRMED}], "Io")[1], {})
         right = make_match(p1_score=1100)
-        self.assertEqual(recorder.disagreements(self.storage.other_matches(), [right], "Io"), {})
+        self.assertEqual(recorder.compare(self.storage.other_matches(), [right], "Io")[1], {})
 
     def test_a_multiplayer_screenshot_replaces_the_recorded_match(self):
         self.read("2026-01-02T14:30:00", Rush0={"matches": 10})

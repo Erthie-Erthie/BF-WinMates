@@ -69,7 +69,7 @@ function byPlayer(people) {
 // "3 partite" per il giocatore, "3 partite insieme" per i compagni
 function gameCount(n, isTogether) {
   if (isTogether) return n === 1 ? t('{n} partita insieme', { n }) : t('{n} partite insieme', { n });
-  return n === 1 ? t('{n} partita', { n }) : t('{n} partite', { n });
+  return format.matchCount(n);
 }
 
 function comparison(people) {
@@ -79,7 +79,7 @@ function comparison(people) {
   const detail = el('div');
   const select = el('select', { 'aria-label': t('Specialità'), onchange: () => choose(select.value) },
     available.map(({ label, times }) => el('option', { value: label },
-      `${label} · ${times === 1 ? t('{n} volta', { n: times }) : t('{n} volte', { n: times })}`)));
+      `${label} · ${format.timesCount(times)}`)));
   function choose(label) {
     chosenHighlight = available.some((each) => each.label === label) ? label : available[0].label;
     select.value = chosenHighlight;

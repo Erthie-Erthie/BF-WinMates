@@ -11,7 +11,6 @@ PROJECT_DIR = Path(__file__).resolve().parent.parent
 DATA_DIR = PROJECT_DIR / "data"
 CONFIG_PATH = DATA_DIR / "config.json"
 PORT = 8626
-SCREENSHOTS_FOLDER_NAME = NAME
 
 
 def default_screenshots_dir():
@@ -19,7 +18,7 @@ def default_screenshots_dir():
     buffer = ctypes.create_unicode_buffer(260)
     found = ctypes.windll.shell32.SHGetFolderPathW(None, 5, None, 0, buffer) == 0      # 5: Documenti
     documents = Path(buffer.value) if found and buffer.value else Path.home() / "Documents"
-    return str(documents / SCREENSHOTS_FOLDER_NAME)
+    return str(documents / NAME)
 
 
 @dataclass

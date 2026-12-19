@@ -6,7 +6,7 @@ import { t } from '../i18n.js';
 import { tile } from '../tiles.js';
 
 // count: il campo con il numero di partite in cui il valore è noto
-export const DAMAGES = [
+const DAMAGES = [
   { label: t('Danni'), tileLabel: t('Danni a partita'), field: 'damage', count: 'damageMatches', icon: 'damage' },
   {
     label: t('Danni ai veicoli'), tileLabel: t('Danni ai veicoli a partita'), field: 'vehicleDamage',

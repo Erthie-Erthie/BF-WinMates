@@ -109,13 +109,14 @@ def without_screenshot(records, matches, nickname):
     return _pair(records, matches, nickname)[0]
 
 
-def disagreements(records, matches, nickname):
-    """Gli screenshot che i totali ufficiali contraddicono: {id: [{"field", "message"}]}, per Controlli.
-    Una partita confermata a mano non si segnala più."""
+def compare(records, matches, nickname):
+    """In un solo abbinamento, le partite registrate senza screenshot (come without_screenshot) e gli screenshot che
+    i totali ufficiali contraddicono: {id: [{"field", "message"}]}, per Controlli. Una partita confermata a mano non
+    si segnala più."""
+    remaining, differences = _pair(records, matches, nickname)
     numbers = {match["id"]: match for match in matches}
-    return {match_id: [{"field": f"p1_{differences[0][0]}", "message": _disagreement_text(differences)}]
-            for match_id, differences in _pair(records, matches, nickname)[1].items()
-            if numbers[match_id].get("confirmed") != CONFIRMED}
+    return remaining, {match_id: [{"field": f"p1_{found[0][0]}", "message": _disagreement_text(found)}]
+                       for match_id, found in differences.items() if numbers[match_id].get("confirmed") != CONFIRMED}
 
 
 _NUMBER_NAMES = {"kills": "kill", "deaths": "morti", "assists": "assist", "score": "punteggio"}
@@ -152,7 +153,10 @@ def _pair(records, matches, nickname):
     for record_ in list(remaining):
         if record_["matches"] != 1 or record_.get("screenshots"):
             continue
-        same = [match for match in free.values() if _played_during(match, record_)
+        # Lo screenshot è stato fatto fra le due letture dei totali (con qualche minuto di margine dopo)
+        first, last = _window(record_, early=timedelta(0))
+        same = [match for match in free.values() if match.get("mode") == record_["mode"]
+                and first <= _moment(match) <= last
                 and any(match.get(f"p1_{field}") is not None for field in PLAYER_NUMBERS)]
         if len(same) == 1:
             match = same[0]
@@ -162,12 +166,6 @@ def _pair(records, matches, nickname):
                 (field, record_[field], match[f"p1_{field}"]) for field in PLAYER_NUMBERS
                 if match.get(f"p1_{field}") is not None and match[f"p1_{field}"] != record_[field]]
     return remaining, {match_id: found for match_id, found in differences.items() if found}
-
-
-def _played_during(match, record_):
-    """Lo screenshot è stato fatto fra le due letture dei totali (con qualche minuto di margine dopo)."""
-    first, last = _window(record_, early=timedelta(0))
-    return match.get("mode") == record_["mode"] and first <= _moment(match) <= last
 
 
 def _moment(match):
@@ -184,15 +182,17 @@ def complete_screenshots(storage, nickname):
     """Uno screenshot fatto con le armi non ha i numeri: i propri si prendono dalla partita registrata nello stesso
     periodo, se è una sola. Così poi la partita registrata riconosce il suo screenshot e non si conta due volte.
     Restituisce quante partite ha completato."""
-    free = without_screenshot(storage.other_matches(), storage.matches(), nickname)     # non quelle già abbinate
-    records = [record_ for record_ in free if record_["matches"] == 1]
+    matches = storage.matches()
+    free = without_screenshot(storage.other_matches(), matches, nickname)     # non quelle già abbinate
+    windows = {record_["id"]: _window(record_) for record_ in free if record_["matches"] == 1}
+    records = [record_ for record_ in free if record_["id"] in windows]
     used = set()
     completed = 0
-    for match in storage.matches():
+    for match in matches:
         if match.get("p1_name") != nickname or any(match.get(f"p1_{field}") is not None for field in PLAYER_NUMBERS):
             continue
         same = [record_ for record_ in records if record_["id"] not in used and record_["mode"] == match.get("mode")
-                and _window(record_)[0] <= _moment(match) <= _window(record_)[1]]
+                and windows[record_["id"]][0] <= _moment(match) <= windows[record_["id"]][1]]
         if len(same) == 1:          # con più candidate non si sa quale sia
             used.add(same[0]["id"])
             storage.save_match({**match, **{f"p1_{field}": same[0][field] for field in PLAYER_NUMBERS}})

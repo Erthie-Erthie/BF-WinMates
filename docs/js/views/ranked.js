@@ -103,7 +103,7 @@ function dailyPoints(matches, points, known) {
       return {
         label: format.shortDate(date), tableLabel: format.date(date), value, count: played.length,
         title: t('{gain} RP a partita', { gain: format.signed(value) }),
-        lines: [format.date(date), played.length === 1 ? t('{n} partita', { n: 1 }) : t('{n} partite', { n: played.length })],
+        lines: [format.date(date), format.matchCount(played.length)],
       };
     });
   return {
@@ -142,7 +142,7 @@ export function readingsCard({ season, readings }, refresh) {
     readings.length ? table([
       {
         label: t('Letti il'), text: true, get: (reading) => reading.at,
-        show: (at) => `${format.date(at.slice(0, 10))} ${at.slice(11, 16)}`,
+        show: format.dateTime,
       },
       { label: 'RP', get: (reading) => reading.points, show: format.whole },
       {

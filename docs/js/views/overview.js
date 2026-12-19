@@ -204,7 +204,7 @@ function placementChart(games) {
     note: t('Quante volte la squadra è arrivata in ogni posizione'),
     draw: () => columnChart(placements(games).map(({ place, count }) => ({
       label: format.place(place), value: count, muted: place > 3,
-      title: count === 1 ? t('{n} volta', { n: count }) : t('{n} volte', { n: count }),
+      title: format.timesCount(count),
       lines: [t('{place} posto', { place: format.place(place) })],
     })), { format: format.whole, valueLabel: t('Partite'), legend: ['Top 3', t('Altre posizioni')] }),
   };

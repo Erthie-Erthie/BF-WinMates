@@ -89,8 +89,7 @@ function rankingTable(me, mates, usual, metrics, ranked) {
     el('div', { class: 'ranking metrics' }, table([
       {
         label: t('Teammate'), text: true, get: (row) => row.name,
-        show: (name, row) => [name, el('small', {}, row.isMe ? t('la tua media con chiunque')
-          : row.matches === 1 ? t('{n} partita', { n: row.matches }) : t('{n} partite', { n: row.matches }))],
+        show: (name, row) => [name, el('small', {}, row.isMe ? t('la tua media con chiunque') : format.matchCount(row.matches))],
       },
       ...metrics.map((metric) => metricColumn(metric, usual)),
     ], mates, { id: 'classifica-teammates', pinned: { ...usual, name: me, isMe: true } })),

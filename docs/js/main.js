@@ -6,7 +6,7 @@ import { language, t, translated } from './i18n.js';
 import { languagePicker, themeButton } from './preferences.js';
 import {
   FREQUENT_MATCHES, RANKED_CHOICES, SCREENSHOT_MODES, chosenModes, filterMatches, filterOthers, hasRankedChoice,
-  modeLabel, onlyRanked, playerNames, RANKED, withAliases, withoutTeammateDamage,
+  modeLabel, onlyRanked, playerNames, players, RANKED, withAliases, withoutTeammateDamage,
 } from './stats.js';
 import { showTeammateDamage } from './views/damage.js';
 import { isFirstVisit, startTour } from './views/welcome.js';
@@ -155,7 +155,7 @@ function draw() {
   showTeammateDamage(teammateDamage);
   const shown = teammateDamage ? state.matches : withoutTeammateDamage(state.matches, state.config.nickname);
   const allMatches = view.filtered ? withAliases(shown, state.aliases) : state.matches;
-  if (view.filtered && !playerNames(allMatches).some(({ name }) => name === filters.player)) {
+  if (view.filtered && !allMatches.some((match) => players(match).some(({ name }) => name === filters.player))) {
     filters.player = state.config.nickname;
   }
   const player = view.player ? filters.player : state.config.nickname;

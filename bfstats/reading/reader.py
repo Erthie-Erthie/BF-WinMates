@@ -1,7 +1,10 @@
 """Da screenshot della schermata "YOUR SQUAD" a dati della partita."""
+import copy
+import os
 import re
 from collections import Counter
 from difflib import SequenceMatcher, get_close_matches
+from functools import lru_cache
 
 from PIL import Image, ImageStat
 
@@ -51,6 +54,14 @@ class NotAMatchScreenshot(Exception):
 
 
 def read_match(path):
+    """Lo stesso file non si legge due volte: lo screenshot del tasto rapido lo controlla capture.py e subito dopo lo
+    importa importer.py. Il file è riconosciuto da percorso, dimensione e data: se cambia, si rilegge."""
+    info = os.stat(path)
+    return copy.deepcopy(_read_once(str(path), info.st_size, info.st_mtime_ns))
+
+
+@lru_cache(maxsize=2)
+def _read_once(path, size, modified):
     with Image.open(path) as source:
         image = source.convert("RGB")
     screen = _Screen(image)
@@ -89,6 +100,7 @@ def read_match(path):
 class _Screen:
     def __init__(self, image):
         self._image = image
+        self._numbers = {}      # zona -> numero: le schede dei giocatori si leggono prima per trovarle, poi per i dati
 
     def lines(self, region, white_above=None, padding=PADDING):
         """white_above: per i testi bianchi su uno sfondo chiaro. Ciò che è meno bianco diventa nero, il resto
@@ -106,7 +118,9 @@ class _Screen:
         return is_east_asian(self._crop(region))
 
     def number(self, region):
-        return read_number(self._crop(region))
+        if region not in self._numbers:
+            self._numbers[region] = read_number(self._crop(region))
+        return self._numbers[region]
 
     def brightness(self, region):
         """Luminosità media, da 0 a 255."""

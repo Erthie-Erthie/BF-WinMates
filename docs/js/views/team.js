@@ -25,7 +25,6 @@ let picked = [];
 
 const byName = (a, b) => a.localeCompare(b);
 const keyOf = (names) => [...names].sort(byName).join('\n');
-const matchCount = (count) => (count === 1 ? t('{n} partita', { n: count }) : t('{n} partite', { n: count }));
 // "A", "A e B", "A, B e C"
 const together = (names) => (names.length > 1
   ? t('{list} e {last}', { list: names.slice(0, -1).join(', '), last: names.at(-1) }) : names.join(''));
@@ -137,7 +136,7 @@ function squadTable(rows, mine, onRowClick) {
   return el('div', { class: 'ranking teams' }, table([
     {
       label: t('Tu con'), text: true, get: (row) => together(row.others),
-      show: (label, row) => [label, el('small', {}, matchCount(row.matches))],
+      show: (label, row) => [label, el('small', {}, format.matchCount(row.matches))],
     },
     ...KEY_RESULTS.map((result) => ({
       label: result.label, get: (row) => row[result.field],

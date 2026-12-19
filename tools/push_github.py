@@ -13,8 +13,9 @@ from bfstats import config
 from bfstats.columns import NAME_KEYS
 from bfstats.config import PROJECT_DIR
 from bfstats.storage import Storage
-from bfstats.updates import BRANCH, REPOSITORY
+from bfstats.updates import REPOSITORY
 
+BRANCH = "main"
 AUTHOR = {"name": "Erthie-Erthie", "email": "Erthie-Erthie@users.noreply.github.com"}
 
 PUBLISHED = [

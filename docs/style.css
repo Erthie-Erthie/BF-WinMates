@@ -349,7 +349,7 @@ h2.explained { width: fit-content; }
 .hbars { display: grid; grid-template-columns: minmax(90px, max-content) 1fr; gap: 12px; align-items: center; }
 .hbars .name { overflow-wrap: anywhere; }
 .hbars .track { display: flex; align-items: center; gap: 8px; border-left: 1px solid var(--axis); min-height: 26px; font-weight: 600; }
-.hbars .fill { height: 18px; background: var(--mark, var(--s1)); border-radius: 0 4px 4px 0; }
+.hbars .fill { height: 18px; background: var(--s1); border-radius: 0 4px 4px 0; }
 .hbars .track:hover .fill { opacity: 0.75; }
 .donut { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 16px 28px; }
 .donut svg { width: 200px; flex: none; }
@@ -539,11 +539,9 @@ dialog > .close { position: sticky; top: 0; float: right; z-index: 1; margin: -8
 .tour-head img { width: 44px; height: 44px; margin: 0; }
 /* La finestra finale con lo screenshot da fare */
 dialog.welcome { width: min(1000px, 96vw); display: grid; gap: 14px; }
-dialog.welcome[open] { display: grid; }
 dialog.welcome:not([open]) { display: none; }
 dialog.welcome h2, dialog.welcome ul { margin: 0; }
 dialog.welcome img { margin: 0; }
-dialog.welcome .tour-head img { width: 44px; }
 dialog.welcome .actions { justify-content: flex-end; }
 .important {
   display: grid; gap: 4px; padding: 12px 14px; border-radius: 8px;

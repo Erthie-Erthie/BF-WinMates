@@ -12,7 +12,15 @@ export function average(values) {
   return valid.length ? sum(valid) / valid.length : NaN;
 }
 
+// I giocatori di una partita. Si calcolano una volta per partita: le partite non si modificano mai, ogni
+// aggiornamento ne crea di nuove (anche withAliases). Il risultato è condiviso: non va modificato.
+const playersCache = new WeakMap();
 export function players(match) {
+  if (!playersCache.has(match)) playersCache.set(match, readPlayers(match));
+  return playersCache.get(match);
+}
+
+function readPlayers(match) {
   return SLOTS.filter((slot) => match[`p${slot}_name`]).map((slot) => {
     const [kills, assists] = [match[`p${slot}_kills`], match[`p${slot}_assists`]];
     return {
@@ -337,12 +345,13 @@ function weightedWinRate(games, overall) {
 export const byWinRate = (a, b) => b.weightedWinRate - a.weightedWinRate || b.matches - a.matches
   || a.placement - b.placement;
 
-// Come va "name" con ogni compagno: risultati insieme e medie di entrambi (quelle di "name" sono in "mine")
-export function teammates(name, matches) {
+// Come va "name" con ogni compagno (solo quelli in "only"): risultati insieme e medie di entrambi (quelle di "name"
+// sono in "mine")
+function teammates(name, matches, only) {
   const games = gamesOf(name, matches);
   const together = games.map(({ match }) => match);
   const usualWinRate = summarize(games).winRate;
-  return playerNames(together).filter((other) => other.name !== name).map((other) => {
+  return playerNames(together).filter((other) => only.has(other.name)).map((other) => {
     const shared = gamesOf(other.name, together);
     return {
       name: other.name,
@@ -377,10 +386,10 @@ export function rankTeammates(mates, usual, field) {
 // Il minimo si conta su tutte le partite, le statistiche solo su quelle del periodo scelto.
 export const FREQUENT_MATCHES = 5;
 export function frequentTeammates(name, matches, allMatches = matches) {
-  const frequent = new Set(teammates(name, allMatches)
-    .filter((mate) => mate.matches >= FREQUENT_MATCHES).map((mate) => mate.name));
-  return teammates(name, matches).filter((mate) => frequent.has(mate.name))
-    .sort((a, b) => b.matches - a.matches);
+  const together = gamesOf(name, allMatches).map(({ match }) => match);
+  const frequent = new Set(playerNames(together)
+    .filter((other) => other.name !== name && other.matches >= FREQUENT_MATCHES).map((other) => other.name));
+  return teammates(name, matches, frequent).sort((a, b) => b.matches - a.matches);
 }
 
 // Le partite di "name" in cui c'erano anche tutti gli "others", chiunque fosse al posto rimasto.

@@ -23,8 +23,8 @@ Windows 10 o 11. Serve anche Python 3.10 o successivo: se manca, lo installa `in
 
 Tre passaggi, circa 3 minuti in tutto:
 
-1. Scarica l'ultima versione dalla pagina [Releases](https://github.com/Erthie-Erthie/BF-WinMates/releases/latest)
-   (**Source code (zip)**) ed estraila.
+1. Scarica l'ultima versione, [BF-WinMates.zip](https://github.com/Erthie-Erthie/BF-WinMates/releases/latest/download/BF-WinMates.zip),
+   ed estraila. Si trova anche nella pagina [Releases](https://github.com/Erthie-Erthie/BF-WinMates/releases/latest).
 2. Fai doppio clic su `installa.bat`, una volta sola. Dopo circa un minuto crea l'icona
    **BF WinMates** sul desktop e apre il programma.
 3. Nella pagina che si apre vai in **Impostazioni**, scegli la cartella degli screenshot e scrivi il tuo nickname.

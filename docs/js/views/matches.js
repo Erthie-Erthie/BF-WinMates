@@ -151,7 +151,7 @@ function playerSearch(poolOf, known, changed) {
     list.replaceChildren(...options.map(([name, count], i) => el('li', {
       id: optionId(i), role: 'option', 'aria-selected': String(i === active),
       onpointerdown: (event) => { event.preventDefault(); use(name); },
-    }, el('span', {}, name), el('small', {}, count === 1 ? t('{n} partita', { n: count }) : t('{n} partite', { n: count })))));
+    }, el('span', {}, name), el('small', {}, format.matchCount(count)))));
     list.hidden = !options.length;
     input.setAttribute('aria-expanded', String(!list.hidden));
     if (list.hidden) input.removeAttribute('aria-activedescendant');

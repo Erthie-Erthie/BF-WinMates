@@ -3,6 +3,7 @@
 Il foglio è raggiunto tramite un piccolo script (google/Code.gs) che l'utente
 incolla nel foglio stesso: nessuna libreria Google e nessuna chiave da gestire.
 """
+import functools
 import hashlib
 import json
 import urllib.error
@@ -44,8 +45,10 @@ class Table:
 MATCHES = Table("Partite", COLUMNS, hide_id=True)
 
 
+@functools.cache
 def script_version():
-    """Ricavata dal contenuto: cambia da sola ogni volta che cambia Code.gs."""
+    """Ricavata dal contenuto: cambia da sola ogni volta che cambia Code.gs (che cambia solo con un aggiornamento,
+    dopo il quale il programma riparte)."""
     return hashlib.sha1(SCRIPT_PATH.read_text(encoding="utf-8").encode()).hexdigest()[:8]
 
 

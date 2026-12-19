@@ -21,7 +21,6 @@ from pathlib import Path
 from .config import DATA_DIR, PROJECT_DIR, USER_AGENT
 
 REPOSITORY = "Erthie-Erthie/BF-WinMates"
-BRANCH = "main"
 LATEST_URL = f"https://api.github.com/repos/{REPOSITORY}/releases/latest"
 ARCHIVE_URL = f"https://codeload.github.com/{REPOSITORY}/zip/refs/tags/"
 HEADERS = {"User-Agent": USER_AGENT}

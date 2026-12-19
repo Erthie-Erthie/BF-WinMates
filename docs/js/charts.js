@@ -172,7 +172,7 @@ function roundedBar(x, y, width, zero) {
     + `h${width - 2 * radius}q${radius},0 ${radius},${toZero}V${zero}Z`;
 }
 
-function niceTicks(max, min = 0) {
+function niceTicks(max, min) {
   if (!(max > min)) return [min, min + 1];
   const rough = (max - min) / 4;
   const power = 10 ** Math.floor(Math.log10(rough));
@@ -194,11 +194,11 @@ function dataTable(data, { format, valueLabel, countLabel }) {
   ], data, { id: `dati-${valueLabel}` }));
 }
 
-// Barre orizzontali con il valore alla fine. data: [{ label, value, detail?, color?, title, lines }]
+// Barre orizzontali con il valore alla fine. data: [{ label, value, detail?, title, lines }]
 export function horizontalBars(data, { format, max }) {
   const top = max ?? Math.max(...data.map((item) => item.value || 0));
   return el('div', { class: 'hbars' }, data.flatMap((item) => {
-    const fill = el('div', { class: `fill ${item.color ?? ''}`, style: `width: ${((item.value || 0) / (top || 1)) * 80}%` });
+    const fill = el('div', { class: 'fill', style: `width: ${((item.value || 0) / (top || 1)) * 80}%` });
     const track = el('div', { class: 'track', tabindex: '0' }, fill,
       el('span', {}, format(item.value), item.detail ? el('small', {}, ` ${item.detail}`) : null));
     attachTooltip(track, item.title, item.lines);
@@ -256,7 +256,7 @@ export function sparkline(values) {
 }
 
 // Grafici, o altri contenuti, che si possono mostrare o nascondere; la scelta resta salvata nel browser.
-// charts: [{ key, title, note?, wide?: occupa tutta la riga, plain?: ha già le sue schede, draw: () => grafico }]
+// charts: [{ key, title, note?, wide?: occupa tutta la riga, draw: () => grafico }]
 // options: { label, closed: la prima volta sono tutti nascosti }
 export function chartGrid(id, charts, { label = t('Grafici'), closed = false } = {}) {
   const storageKey = `hidden-charts-${id}`;
@@ -264,8 +264,8 @@ export function chartGrid(id, charts, { label = t('Grafici'), closed = false } =
   const hidden = new Set(saved ? JSON.parse(saved) : charts.filter(() => closed).map(({ key }) => key));
   const grid = el('div', { class: 'grid' });
   const draw = () => grid.replaceChildren(...charts.filter(({ key }) => !hidden.has(key)).map(
-    ({ title, note, wide, plain, draw: drawChart }) => {
-      const chart = plain ? drawChart() : card(title, note, drawChart());
+    ({ title, note, wide, draw: drawChart }) => {
+      const chart = card(title, note, drawChart());
       chart.classList.toggle('wide', Boolean(wide));
       return chart;
     },

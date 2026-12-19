@@ -152,13 +152,15 @@ class Capturer:
     def take(self):
         """Scatta, salva e controlla. Uno screenshot che non è la schermata di fine partita non si tiene."""
         config = self._config
+        self._toasts.hide()         # l'avviso di prima non deve finire nello screenshot
+        image = screen.grab()       # subito: il nome del file conta gli screenshot della cartella, e può richiedere tempo
         path = target_path(config.screenshots_dir, config.capture_folder, config.capture_file_name, datetime.now())
         path.parent.mkdir(parents=True, exist_ok=True)
-        self._toasts.hide()         # l'avviso di prima non deve finire nello screenshot
         for attempt in range(ATTEMPTS):
             if attempt:
                 time.sleep(RETRY_SECONDS)
-            screen.grab().save(path, quality=95)
+                image = screen.grab()
+            image.save(path, quality=95)
             verdict, message = judge(path, config.nickname)
             if verdict != "incomplete":
                 break

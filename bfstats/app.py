@@ -1,4 +1,5 @@
 """Le operazioni disponibili all'interfaccia, senza dettagli HTTP."""
+import ctypes
 import subprocess
 import sys
 import threading
@@ -14,6 +15,7 @@ from .importer import folder_usage, import_folder
 from .names import rename
 
 WATCH_SECONDS = 5 * 60
+THREAD_MODE_BACKGROUND_BEGIN = 0x00010000
 _EXPECTED = {"date": "serve una data, per esempio 2026-12-13", "time": "serve un orario, per esempio 18:30"}
 
 _FOLDER_DIALOG = """
@@ -40,13 +42,16 @@ class App:
         records = self.storage.other_matches()
         snapshots = self.storage.snapshots()
         issues = find_issues(matches, self.config.nickname)
-        for match_id, found in recorder.disagreements(records, matches, self.config.nickname).items():
-            issues.setdefault(match_id, []).extend(found)
+        # La colonna Verifica dice solo dei dati letti, non del confronto con i totali ufficiali
+        checked = sheets.with_check(matches, issues)
+        others, disagreements = recorder.compare(records, matches, self.config.nickname)
+        for match_id, found in disagreements.items():
+            issues[match_id] = [*issues.get(match_id, []), *found]
         settings = {k: v for k, v in vars(self.config).items() if k != "sheet_token"}
         return {
             "columns": [vars(column) for column in COLUMNS],
-            "matches": sheets.with_check(matches, self.config.nickname),
-            "others": recorder.without_screenshot(records, matches, self.config.nickname),
+            "matches": checked,
+            "others": others,
             "issues": issues,
             "rejected": self.storage.rejected_files(),
             "renames": self.storage.renames(),
@@ -61,7 +66,7 @@ class App:
             "config": settings,
             "job": self.updater.status,
             "capture": self.capturer.status,
-            "folder": folder_usage(self.config.screenshots_dir),
+            "folder": self.updater.folder,
             "script_outdated": self.updater.script_outdated,
             "version": updates.status(),
         }
@@ -192,6 +197,13 @@ class App:
         return sheet_client.script_for(self.config.sheet_token)
 
 
+def _yield_to_game():
+    """Il lavoro in sottofondo cede processore, disco e memoria al gioco: priorità bassa, solo per questo thread
+    (il tasto rapido e lo screenshot restano pronti)."""
+    kernel32 = ctypes.windll.kernel32
+    kernel32.SetThreadPriority(kernel32.GetCurrentThread(), THREAD_MODE_BACKGROUND_BEGIN)
+
+
 class Updater:
     """Esegue importazione e sincronizzazione in sottofondo, una alla volta."""
 
@@ -202,6 +214,8 @@ class Updater:
         self._requested = None      # None, "sheet" oppure "all"
         self.status = {"running": False, "text": "", "errors": []}
         self.script_outdated = False        # lo script nel foglio va sostituito
+        # Screenshot nella cartella e spazio occupato: si contano a ogni importazione, non a ogni richiesta della pagina
+        self.folder = None
 
     def start(self, only_sheet=False):
         with self._lock:
@@ -224,6 +238,7 @@ class Updater:
 
     def watch(self, stopped):
         """Legge i totali ufficiali a intervalli, per registrare le partite una per volta mentre si gioca."""
+        _yield_to_game()
         while not stopped.wait(WATCH_SECONDS):
             try:
                 with self._working:
@@ -233,6 +248,7 @@ class Updater:
                 pass
 
     def _run(self):
+        _yield_to_game()
         while True:
             with self._lock:
                 requested, self._requested = self._requested, None
@@ -260,8 +276,11 @@ class Updater:
             self.status["text"] = f"Lettura screenshot {done + 1} di {total}…"
 
         self.status["text"] = "Ricerca di nuovi screenshot…"
-        added = import_folder(
-            self._config.screenshots_dir, self._storage, self._config.nickname, progress)
+        try:
+            added = import_folder(
+                self._config.screenshots_dir, self._storage, self._config.nickname, progress)
+        finally:
+            self.folder = folder_usage(self._config.screenshots_dir)
         self.status["text"] = {0: "Nessuna nuova partita", 1: "1 nuova partita"}.get(added, f"{added} nuove partite")
 
     def _merge_duplicates(self):

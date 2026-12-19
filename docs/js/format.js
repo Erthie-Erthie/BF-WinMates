@@ -1,4 +1,4 @@
-import { language, locale } from './i18n.js';
+import { language, locale, t } from './i18n.js';
 
 const orDash = (format) => (value) => (Number.isFinite(value) ? format(value) : '–');
 
@@ -31,3 +31,7 @@ export const shortDate = (text) => (text ? text.split('-').slice(1).reverse().jo
 // Dell'orario interessa solo l'ora
 export const hour = (text) => (text ? `${text.split(':')[0]}h` : '–');
 export const dateTime = (text) => `${date(text.slice(0, 10))} ${text.slice(11, 16)}`;
+
+// "1 partita", "3 partite"; "1 volta", "2 volte"
+export const matchCount = (n) => (n === 1 ? t('{n} partita', { n }) : t('{n} partite', { n }));
+export const timesCount = (n) => (n === 1 ? t('{n} volta', { n }) : t('{n} volte', { n }));

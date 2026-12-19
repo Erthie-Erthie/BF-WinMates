@@ -46,7 +46,8 @@ def _sync_matches(client, storage, nickname, remote, restore):
     merged_ids = merge_duplicates(storage)      # una correzione o il ripristino può rivelarne altre
     copies |= merged_ids & remote.keys()
 
-    matches = with_check(storage.matches(), nickname)
+    saved = storage.matches()
+    matches = with_check(saved, find_issues(saved, nickname))
     client.write_changes(MATCHES, matches, remote, copies)
     storage.mark_synced(matches)
     return len(restored - merged_ids)
@@ -105,7 +106,6 @@ def merge(local, base, remote):
     return merged
 
 
-def with_check(matches, nickname):
-    """Partite con la colonna "Verifica" calcolata."""
-    issues = find_issues(matches, nickname)
+def with_check(matches, issues):
+    """Partite con la colonna "Verifica" calcolata dai problemi trovati (checks.find_issues)."""
     return [{**match, "check": summary(issues.get(match["id"], []))} for match in matches]

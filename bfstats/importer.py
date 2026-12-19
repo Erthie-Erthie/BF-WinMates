@@ -55,11 +55,13 @@ def import_folder(folder, storage, nickname="", on_progress=lambda done, total: 
     added = 0
     for done, path in enumerate(new_files):
         on_progress(done, len(new_files))
-        added += _import_file(path, storage, names, seen, nickname)
+        added += _import_file(path, storage, names, (matches, seen), nickname)
     return added
 
 
-def _import_file(path, storage, names, seen, nickname):
+def _import_file(path, storage, names, saved, nickname):
+    """saved: (partite salvate, i loro id), aggiornati qui man mano, per non rileggere tutto a ogni file."""
+    matches, seen = saved
     stamp = _stamp(path)
     match_id = _content_id(path)
     if match_id in seen:        # stesso file spostato o copiato
@@ -75,15 +77,17 @@ def _import_file(path, storage, names, seen, nickname):
     except (NotAMatchScreenshot, OSError) as error:
         storage.save_file(str(path), _rejected_stamp(path, nickname), error=str(error))
         return False
-    original = find_same(match, storage.matches())
+    original = find_same(match, matches)
     if original:
         fill_missing(original, match)
         storage.save_match(original)
         storage.save_file(str(path), stamp, original["id"])
         return False
     date, time = played_at(path)
-    storage.save_match({"id": match_id, "date": date, "time": time, "file": path.name, **match})
+    new = {"id": match_id, "date": date, "time": time, "file": path.name, **match}
+    storage.save_match(new)
     storage.save_file(str(path), stamp, match_id)
+    matches.append(new)
     seen.add(match_id)
     return True
 

@@ -140,11 +140,18 @@ def _growth(before, current, field):
 def fill(storage):
     """Scrive i danni negli screenshot delle stesse partite. Restituisce quante partite ha completato."""
     matches = {match["id"]: match for match in storage.matches()}
+    by_mode = {}        # modalità -> [(momento, partita)], calcolati una volta per tutti gli eventi
+    for match in matches.values():
+        try:
+            moment = datetime.fromisoformat(f"{match.get('date')}T{match.get('time')}")
+        except ValueError:      # manca la data o l'ora
+            continue
+        by_mode.setdefault(match.get("mode"), []).append((moment, match))
     changed = set()
     for event in storage.damage_events():
         if event["match"]:
             continue
-        found = _find(event, matches.values())
+        found = _find(event, by_mode.get(event["mode"], ()))
         if found:
             match, slot = found
             for field in DAMAGES:
@@ -157,16 +164,13 @@ def fill(storage):
     return len(changed)
 
 
-def _find(event, matches):
-    """(partita, posto del giocatore) dello screenshot più vicino all'evento, se ce n'è uno compatibile."""
+def _find(event, timed):
+    """(partita, posto del giocatore) dello screenshot più vicino all'evento, se ce n'è uno compatibile.
+    timed: [(momento, partita)] della modalità dell'evento."""
     since, until = datetime.fromisoformat(event["since"]), datetime.fromisoformat(event["until"])
     candidates = []
-    for match in matches:
-        try:
-            moment = datetime.fromisoformat(f"{match.get('date')}T{match.get('time')}")
-        except ValueError:      # manca la data o l'ora
-            continue
-        if match.get("mode") != event["mode"] or not since - EARLY <= moment <= until + LATE:
+    for moment, match in timed:
+        if not since - EARLY <= moment <= until + LATE:
             continue
         for slot in range(1, MAX_PLAYERS + 1):
             if match.get(player_key(slot, "name")) == event["name"] and match.get(player_key(slot, "damage")) is None \
