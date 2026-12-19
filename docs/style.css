@@ -290,6 +290,7 @@ h2.explained { width: fit-content; }
 .squad-totals { gap: 8px 40px; }
 .squad-totals strong { font-size: 32px; }
 .squad-totals span { font-size: 13px; }
+.squad-totals .comparison { margin-left: 8px; font: 600 14px/1 system-ui, sans-serif; vertical-align: middle; }
 .tile .value .count, .ranking td .count { margin-left: 6px; font-size: 0.6em; color: var(--text-2); font-weight: 500; }
 .squad .grid h3 { margin-bottom: 8px; }
 .ranking.teams td { width: 22%; }

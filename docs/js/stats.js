@@ -393,17 +393,22 @@ export function frequentTeammates(name, matches, allMatches = matches) {
 }
 
 // Le partite di "name" in cui c'erano anche tutti gli "others", chiunque fosse al posto rimasto.
-// Con le kill e le morti di tutta la squadra, sommate su quelle partite.
+// Con kill, morti, K/D e KDA di tutta la squadra, sommati su quelle partite (zero morti contano come una).
 export function squad(name, matches, others) {
   const games = gamesOf(name, matches)
     .filter(({ match }) => others.every((other) => players(match).some((player) => player.name === other)));
   const played = games.map(({ match }) => match);
+  const total = (field) => sum(played.flatMap(players).map((player) => player[field]));
+  const squadKillsTotal = sum(played.map(squadKills));
+  const squadDeathsTotal = total('deaths');
   return {
     others,
     games,
     ...summarize(games),
-    squadKillsTotal: sum(played.map(squadKills)),
-    squadDeathsTotal: sum(played.flatMap(players).map((player) => player.deaths)),
+    squadKillsTotal,
+    squadDeathsTotal,
+    squadKillDeath: squadKillsTotal / Math.max(1, squadDeathsTotal),
+    squadKda: (squadKillsTotal + total('assists')) / Math.max(1, squadDeathsTotal),
   };
 }
 

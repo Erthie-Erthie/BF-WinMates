@@ -9,9 +9,7 @@ dati in un foglio Google e mostra le statistiche in una pagina web locale.
 
 - Legge gli screenshot 21:9 e 16:9 sul tuo PC, senza servizi a pagamento
 - Separa Quad, Duo e Trio, le ranked e il multiplayer
-- Confronta i compagni: chi gioca meglio e con chi giochi meglio anche tu. A richiesta, vittorie insieme e team
-- Segnala dati mancanti e totali che non tornano
-- Non conta mai due volte la stessa partita: le copie vengono riconosciute e unite
+- Confronta le statistiche dei compagni: chi gioca meglio e con chi giochi meglio anche tu
 - Confronta i risultati con i totali ufficiali del giocatore
 - Può offrire agli amici una pagina in sola lettura
 
@@ -25,18 +23,15 @@ Tre passaggi, circa 3 minuti in tutto:
 
 1. Scarica l'ultima versione, [BF-WinMates.zip](https://github.com/Erthie-Erthie/BF-WinMates/releases/latest/download/BF-WinMates.zip),
    ed estraila. Si trova anche nella pagina [Releases](https://github.com/Erthie-Erthie/BF-WinMates/releases/latest).
-2. Fai doppio clic su `installa.bat`, una volta sola. Dopo circa un minuto crea l'icona
-   **BF WinMates** sul desktop e apre il programma.
+2. Fai doppio clic su `installa.bat`, che crea l'icona di **BF WinMates** sul desktop e apre il programma.
 3. Nella pagina che si apre vai in **Impostazioni**, scegli la cartella degli screenshot e scrivi il tuo nickname.
 
 Da lì in poi basta l'icona. Il programma si chiude da solo 30 secondi dopo aver chiuso la pagina.
 Se sposti la cartella, esegui di nuovo `installa.bat`.
 
-Gli screenshot nuovi vengono importati a ogni avvio e con il pulsante **Aggiorna**.
-La schermata giusta è **Your squad**, dopo che sono comparsi tutti i numeri.
+La schermata di fine partita da catturare è **Your squad**, dopo che sono comparsi tutti i numeri. Gli screenshot nuovi vengono importati a ogni avvio e con il pulsante **Aggiorna**.
 
-Data e ora si ricavano da nomi come `3 - 2026-12-13 - 16h.png`. Per gli altri
-file si usa la data di modifica.
+Data e ora si ricavano da nomi come `3 - 2026-12-13 - 16h.png`. Per gli altri file si usa la data di modifica.
 
 ## Disinstallazione
 
@@ -107,18 +102,15 @@ del nickname in tutte le statistiche, anche nella pagina per gli amici. Le parti
 
 ## Pagina per gli amici
 
-La cartella `docs` può essere pubblicata con GitHub Pages. Aperta con
-`?sheet=ID_DEL_FOGLIO` mostra i dati del foglio in sola lettura, anche a PC
-spento. Il foglio deve essere visibile a chiunque abbia il link. Quando tutto è pronto, il link
-da condividere compare in **Impostazioni > Pagina per gli amici**.
+Le statistiche possono essere pubblicate con GitHub Pages, prendendo i dati del foglio Google in sola lettura.
+Il foglio deve essere visibile a chiunque abbia il link. Il link da condividere compare in **Impostazioni > Pagina per gli amici**.
 
 ## Dati personali
 
 Impostazioni, partite e screenshot restano nella cartella `data` e nella
-cartella scelta: non fanno parte di questo repository. Le statistiche ufficiali
-arrivano da [gametools.network](https://gametools.network), un servizio non
+cartella scelta. Le statistiche ufficiali arrivano da [gametools.network](https://gametools.network), un servizio non
 ufficiale a cui viene inviato solo il numero utente EA. Il pulsante **Trova il numero** lo cerca
-sul sito EA a partire dal nome dell'account. Vale anche per chi gioca da Steam.
+sul sito EA a partire dal nome dell'account.
 
 Progetto amatoriale, non affiliato a Electronic Arts né approvato da EA. Le immagini di Battlefield 6
-sono © Electronic Arts: vengono caricate dalla pagina Steam del gioco e non sono incluse nel progetto.
+sono © Electronic Arts: caricate dalla pagina Steam del gioco e non sono incluse nel progetto.

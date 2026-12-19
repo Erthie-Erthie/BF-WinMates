@@ -41,9 +41,9 @@ function answers(rows) {
   const top = (field) => rows.reduce((best, row) => (row[field] > best[field] ? row : best));
   const [best, strongest, helpful] = [rows[0], top('weightedTheirs'), top('weightedMine')];
   const isSame = strongest === helpful;     // allora è anche il primo della classifica: basta un riquadro
-  // Il valore seguito da "(▲ 12%)": quanto è sopra o sotto la media generale
-  const withChange = (value, usual) => el('span', {}, show(value), ' ',
-    comparison(value / usual, 1, { show: format.percent, inline: true }));
+  // "(▲ 12%)": quanto il valore è sopra o sotto la media generale
+  const change = (value, usual) => comparison(value / usual, 1, { show: format.percent, inline: true });
+  const withChange = (value, usual) => el('span', {}, show(value), ' ', change(value, usual));
   const winner = tile({
     icon: 'trophy', label: t('Il miglior teammate per te'), value: best.name,
     detail: [
@@ -56,10 +56,14 @@ function answers(rows) {
     ],
   });
   return el('div', { class: 'tiles answers' }, winner, isSame ? [] : [
-    tile({ icon: 'score', label: t('Chi gioca meglio'), value: strongest.name, detail: `${show(strongest.theirs)} ${unit}` }),
+    // Le stesse medie generali del miglior teammate: quella dei teammates abituali e quella dell'utente con chiunque
+    tile({
+      icon: 'score', label: t('Chi gioca meglio'), value: strongest.name,
+      detail: [`${show(strongest.theirs)} ${unit} `, change(strongest.theirs, strongest.usualTheirs)],
+    }),
     tile({
       icon: 'assists', label: t('Con chi giochi meglio tu'), value: helpful.name,
-      detail: t('Tu fai {value} {unit}', { value: show(helpful.mine), unit }),
+      detail: [`${t('Tu fai {value} {unit}', { value: show(helpful.mine), unit })} `, change(helpful.mine, helpful.usualMine)],
     }),
   ]);
 }

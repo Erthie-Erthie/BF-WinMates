@@ -40,7 +40,7 @@ export function squads(me, mates, matches, mine) {
   const head = el('div', { class: 'squad-head' });
   const result = el('div', { class: 'stack' });
   const list = el('div');
-  const chosen = card(t('La tua squadra'), t('Scegli chi c’era insieme a te: contano tutte le partite in cui c’erano tutti quelli scelti, chiunque fosse negli altri posti. Il numero accanto a ogni nome dice quante partite restano aggiungendolo. ▲ e ▼ confrontano la squadra con la tua media con chiunque.'), head, result);
+  const chosen = card(t('La tua squadra'), t('Scegli chi c’era insieme a te: contano tutte le partite in cui c’erano tutti quelli scelti, chiunque fosse negli altri posti. Il numero accanto a ogni nome dice quante partite restano aggiungendolo. ▲ e ▼ confrontano la squadra con la tua media con chiunque; K/D e KDA della squadra, con quelli delle altre squadre.'), head, result);
   chosen.classList.add('squad');
 
   function pick(choice) {
@@ -48,13 +48,19 @@ export function squads(me, mates, matches, mine) {
     const current = squad(me, matches, picked);
     picker.replaceChildren(el('span', {}, t('Tu +')), ...names.map((name) => chip(name, current)));
     head.replaceChildren(el('div', { class: 'stack' }, picker,
-      picked.length ? el('h3', {}, together([t('Tu'), ...picked])) : null), ...(picked.length ? [totals(current)] : []));
+      picked.length ? el('h3', {}, together([t('Tu'), ...picked])) : null), ...(picked.length ? [totals(current, rest(current))] : []));
     result.replaceChildren(...(picked.length ? squadResult(me, current, mine)
       : [el('p', { class: 'note' }, t('Scegli almeno un teammate.'))]));
     list.replaceChildren(squadTable(frequent, mine, (row) => {
       pick(row.others);
       chosen.scrollIntoView({ behavior: 'smooth', block: 'start' });
     }));
+  }
+
+  // Le partite dell'utente con le altre squadre: quelle in cui non c'erano tutti quelli scelti
+  function rest(current) {
+    const inSquad = new Set(current.games.map(({ match }) => match));
+    return squad(me, matches.filter((match) => !inSquad.has(match)), []);
   }
 
   function chip(name, current) {
@@ -78,13 +84,19 @@ export function squads(me, mates, matches, mine) {
     card(t('Le squadre più giocate'), t('Quelle con almeno {n} partite. Ogni riga conta tutte le partite in cui c’erano quei teammates, quindi le righe possono condividere delle partite. La riga in alto è la tua media con chiunque. Clicca una riga per sceglierla come squadra.', { n: FREQUENT_MATCHES }), list));
 }
 
-// I totali di tutta la squadra nelle partite scelte
-function totals({ matches, squadKillsTotal, squadDeathsTotal }) {
-  const figure = (value, label) => el('div', {}, el('strong', {}, format.whole(value)), el('span', {}, label));
+// I totali di tutta la squadra nelle partite scelte. K/D e KDA con "(▲ 12%)": lo scarto da quelli delle altre
+// squadre, cioè delle partite dell'utente senza tutti quelli scelti
+function totals(current, rest) {
+  const { matches, squadKillsTotal, squadDeathsTotal } = current;
+  const figure = (value, label, change = null) => el('div', {}, el('strong', {}, value, change), el('span', {}, label));
+  const ratio = (field, label) => figure(format.ratio(current[field]), label,
+    rest.matches ? comparison(current[field] / rest[field], 1, { show: format.percent, inline: true }) : null);
   return el('div', { class: 'figures squad-totals' },
-    figure(matches, matches === 1 ? t('partita giocata') : t('partite giocate')),
-    figure(squadKillsTotal, t('kill della squadra')),
-    figure(squadDeathsTotal, t('morti della squadra')));
+    figure(format.whole(matches), matches === 1 ? t('partita giocata') : t('partite giocate')),
+    figure(format.whole(squadKillsTotal), t('kill della squadra')),
+    figure(format.whole(squadDeathsTotal), t('morti della squadra')),
+    ratio('squadKillDeath', t('K/D della squadra')),
+    ratio('squadKda', t('KDA della squadra')));
 }
 
 function squadResult(me, current, mine) {
