@@ -9,11 +9,13 @@ Si seguono l'utente e, se attivati nelle Impostazioni, i compagni abituali trann
 compagno costa una risposta in più a ogni lettura (circa 300 KB). Il numero EA di un compagno si
 cerca dal suo nickname, che nel gioco è il nome dell'account EA: chi ha il profilo privato o un nome diverso
 resta senza danni.
+
+Quando manca un solo giocatore, i suoi danni sono quelli di squadra dello screenshot meno quelli degli altri.
 """
 from collections import Counter
 from datetime import datetime, timedelta
 
-from .columns import MAX_PLAYERS, MULTIPLAYER_MODES, player_key
+from .columns import MAX_PLAYERS, MULTIPLAYER_MODES, player_key, slots_used
 from .official import MODES, NoAccount, OfficialError, find_user_id, season_stats
 from .recorder import CONFIRMED_FIELDS, EARLY, LATE, growth, mode_label
 
@@ -86,6 +88,8 @@ def record(answers, players_, storage, now=None):
     added = 0
     for user_id, name in players_.items():
         counts, base = _read(answers.get(user_id, {})), storage.damage_baseline(user_id)
+        if not counts:      # nessun dato: resta la lettura precedente col suo orario, da cui si cercano gli screenshot
+            continue
         if base:
             since = datetime.fromisoformat(base["taken_at"])
             for key, current in list(counts.items()):
@@ -159,9 +163,28 @@ def fill(storage):
                     match[player_key(slot, field)] = event[field]
             changed.add(match["id"])
             storage.save_damage_event({**event, "match": match["id"]})
+    for match in matches.values():
+        found = _by_subtraction(match)
+        if found:
+            match[player_key(found[0], "damage")] = found[1]
+            changed.add(match["id"])
     for match_id in changed:
         storage.save_match(matches[match_id])
     return len(changed)
+
+
+def _by_subtraction(match):
+    """(posto, danni) dell'unico giocatore senza danni: il danno di squadra dello screenshot è la somma dei danni dei
+    giocatori senza quelli ai veicoli, come Dmg_Dealt_Total (verificato il 20/12 su 15 partite, anche con danni ai
+    veicoli). Solo con tutte le schede: in una squadra incompleta il totale può avere i danni di chi è uscito."""
+    total, slots = match.get("squad_damage"), range(1, slots_used(match) + 1)
+    if total is None or any(match.get(player_key(slot, "kills")) is None for slot in slots):
+        return None
+    missing = [slot for slot in slots if match.get(player_key(slot, "damage")) is None]
+    if len(missing) != 1:
+        return None
+    rest = total - sum(match[player_key(slot, "damage")] for slot in slots if slot != missing[0])
+    return (missing[0], rest) if rest >= 0 else None       # sotto zero: un totale letto male o ancora in crescita
 
 
 def _find(event, timed):

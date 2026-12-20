@@ -22,6 +22,8 @@ import { scriptNotice } from './views/sheet.js';
 import { specialties } from './views/specialties.js';
 
 const POLL_MS = 700;
+// Il programma registra partite e danni anche da solo, ogni 5 minuti (WATCH_SECONDS in bfstats/app.py)
+const WATCH_MS = 60_000;
 const LATEST_RELEASE = 'https://github.com/Erthie-Erthie/BF-WinMates/releases/latest';
 const PERIODS = [[0, t('Sempre')], [1, t('Oggi')], [7, t('Ultimi 7 giorni')], [30, t('Ultimi 30 giorni')], [90, t('Ultimi 90 giorni')]];
 
@@ -130,8 +132,8 @@ async function pollJob() {
 const isBusy = () => Boolean(document.querySelector('dialog[open]')
   || document.activeElement?.matches('#view input') || currentView().id === 'impostazioni');
 
-// Mentre si gioca il programma registra le partite e, con il tasto rapido, importa gli screenshot: tornando sulla
-// pagina si vedono quelle nuove
+// Mentre si gioca il programma registra le partite e i danni e, con il tasto rapido, importa gli screenshot: si
+// vedono tornando sulla pagina e, se resta in vista, entro un minuto
 const played = ({ matches, others }) => JSON.stringify([matches, others]);
 async function showNewMatches() {
   if (readOnly || document.hidden || !state || polling || isBusy()) return;
@@ -273,6 +275,7 @@ find('preferences').replaceChildren(...[readOnly ? null : helpButton(), language
 find('tabs').setAttribute('aria-label', t('Sezioni'));
 find('footer').replaceChildren(t('Progetto amatoriale, non affiliato a Electronic Arts né approvato da EA. Immagini di Battlefield 6 © Electronic Arts, dalla pagina Steam del gioco.'));
 document.addEventListener('visibilitychange', showNewMatches);
+setInterval(showNewMatches, WATCH_MS);
 window.addEventListener('hashchange', () => {
   if (state) changePage(draw, VIEWS.indexOf(currentView()) > VIEWS.indexOf(shownView));
 });

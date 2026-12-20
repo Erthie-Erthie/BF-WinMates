@@ -1,4 +1,5 @@
 """Nickname: rimedia alle lettere che l'OCR non può distinguere (I, l, 1, O, Q, 0, _)."""
+import re
 from difflib import SequenceMatcher
 
 from .columns import ALL_PLAYER_FIELDS, MAX_PLAYERS, NAME_KEYS, foreign_name_slots, player_key
@@ -46,7 +47,7 @@ class NameBook:
         distances = {}
         for taught in self._taught - set(others):
             distance = _distance(skeleton(name), skeleton(taught))
-            if distance <= max(len(name), len(taught)) // _LETTERS_PER_ERROR:
+            if distance <= max(len(name), len(taught)) // _LETTERS_PER_ERROR + _same_number(name, taught):
                 distances.setdefault(distance, []).append(taught)
         closest = distances[min(distances)] if distances else []
         return closest[0] if len(closest) == 1 else None
@@ -55,6 +56,13 @@ class NameBook:
 # Una lettera sbagliata o mancante ogni tanti caratteri: un nick di meno di 5 lettere deve essere letto giusto,
 # uno di 5-9 può avere un errore ("Bruno3@O" è Bruno300), uno di 10-14 due ("ilvestr0084" è Silvestro84)
 _LETTERS_PER_ERROR = 5
+
+
+def _same_number(first, second):
+    """1 se i due nomi finiscono con lo stesso numero di almeno due cifre: l'OCR legge bene le cifre, quindi è un
+    indizio forte e vale un errore in più nelle lettere ("Ruo 29", con L e p perse, è Lupo_29)."""
+    numbers = [re.search(r"\d{2,}$", name) for name in (first, second)]
+    return int(all(numbers) and numbers[0][0] == numbers[1][0])
 
 
 def _distance(first, second):

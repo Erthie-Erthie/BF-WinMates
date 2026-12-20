@@ -11,6 +11,7 @@ from bfstats import capture, config, hotkey, toast
 from bfstats.capture import target_path
 from bfstats.config import Config
 from bfstats.importer import played_at
+from bfstats.names import NameBook
 
 NIGHT = datetime(2026, 12, 31, 21, 5, 9)
 
@@ -101,6 +102,16 @@ class Verdicts(unittest.TestCase):
             title, detail = language["foreign"]
             toast.picture(title, detail, "note")        # si disegna in ogni lingua
 
+    def test_names_are_read_as_the_import_reads_them(self):
+        """Il proprio nick letto con una lettera diversa: l'importazione lo corregge, quindi l'avviso non lo segnala."""
+        match = {"mode": "Rush", "date": "2026-12-17", "map": "Cairo", "duration": "20:10", "outcome": "Vittoria"}
+        for slot in (1, 2, 3, 4):
+            match.update({f"p{slot}_name": "Nome I" if slot == 1 else f"Nome {slot}", f"p{slot}_level": 10,
+                          f"p{slot}_score": 100, f"p{slot}_kills": 1, f"p{slot}_deaths": 1, f"p{slot}_assists": 1,
+                          f"p{slot}_highlight": "Headshot kills", f"p{slot}_highlight_value": 1})
+        with patch.object(capture, "read_match", side_effect=lambda path: dict(match)):
+            self.assertEqual("problem", capture.judge("x.jpg", "Nome 1")[0])
+            self.assertEqual(("ok", ""), capture.judge("x.jpg", "Nome 1", NameBook([], "Nome 1")))
 
     def test_errors_stay_longer_on_screen(self):
         """Ogni avviso ha la sua durata; quelli da controllare e gli errori 6 secondi."""

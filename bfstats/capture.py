@@ -14,6 +14,7 @@ from pathlib import Path
 from . import checks, screen
 from .hotkey import Hotkey, HotkeyError
 from .importer import IMAGE_TYPES
+from .names import NameBook
 from .reading.reader import NotAMatchScreenshot, read_match
 from .toast import Toasts
 
@@ -76,14 +77,17 @@ def target_path(root, folder_pattern, name_pattern, now):
     return path
 
 
-def judge(path, nickname=""):
+def judge(path, nickname="", names=None):
     """("ok" | "small" | "foreign" | "incomplete" | "problem" | "weapons" | "wrong", messaggio). incomplete: i numeri
     stavano ancora salendo. small: a posto, con una squadra multiplayer di meno di quattro giocatori (il messaggio è
-    quanti). foreign: a posto, ma dei nickname sono in cinese, giapponese o coreano e sono rimasti vuoti."""
+    quanti). foreign: a posto, ma dei nickname sono in cinese, giapponese o coreano e sono rimasti vuoti.
+    names: il NameBook dell'importazione, perché il giudizio sia quello che si vedrà poi in Controlli."""
     try:
         match = read_match(path)
     except NotAMatchScreenshot as error:
         return "wrong", str(error)
+    if names:
+        names.apply(match)
     if checks.weapons_view_slots(match):
         return "weapons", checks.WEAPONS_VIEW
     found = checks.find_issues([{**match, "id": "", "date": "-"}], nickname).get("", [])
@@ -98,10 +102,11 @@ def judge(path, nickname=""):
 
 
 class Capturer:
-    """Attiva il tasto rapido secondo le impostazioni. on_saved: dopo ogni screenshot salvato (per importarlo)."""
+    """Attiva il tasto rapido secondo le impostazioni. on_saved: dopo ogni screenshot salvato (per importarlo).
+    storage: le partite salvate e i nick corretti, per leggere i nomi come li legge l'importazione."""
 
-    def __init__(self, config, on_saved):
-        self._config, self._on_saved = config, on_saved
+    def __init__(self, config, storage, on_saved):
+        self._config, self._storage, self._on_saved = config, storage, on_saved
         self._hotkey = None
         self._busy = threading.Lock()       # una pressione durante uno screenshot non ne fa un altro
         self._toasts = Toasts()
@@ -150,12 +155,13 @@ class Capturer:
         image = screen.grab()       # subito: il nome del file conta gli screenshot della cartella, e può richiedere tempo
         path = target_path(config.screenshots_dir, config.capture_folder, config.capture_file_name, datetime.now())
         path.parent.mkdir(parents=True, exist_ok=True)
+        names = NameBook(self._storage.matches(), config.nickname, self._storage.renames())
         for attempt in range(ATTEMPTS):
             if attempt:
                 time.sleep(RETRY_SECONDS)
                 image = screen.grab()
             image.save(path, quality=95)
-            verdict, message = judge(path, config.nickname)
+            verdict, message = judge(path, config.nickname, names)
             if verdict != "incomplete":
                 break
         if verdict == "wrong":

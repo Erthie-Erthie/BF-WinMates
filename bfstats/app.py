@@ -33,7 +33,7 @@ class App:
         self.config = config
         self.storage = storage
         self.updater = Updater(config, storage)
-        self.capturer = Capturer(config, on_saved=self.updater.start)
+        self.capturer = Capturer(config, storage, on_saved=self.updater.start)
         self.restart_requested = threading.Event()
 
     def state(self):

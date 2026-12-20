@@ -174,6 +174,15 @@ class NamesTest(unittest.TestCase):
                 self.assertEqual(match["p2_name"], read["p2_name"])
                 self.assertEqual(match.get("p3_name"), read.get("p3_name"))
 
+    def test_the_same_number_allows_one_more_error(self):
+        """Due errori in un nick di 7 lettere: si accettano solo se il numero finale è lo stesso."""
+        taught = {"Lupo_29": "Lupo_29", "Lupone": "Lupone"}
+        for read, expected in (("Ruo 29", "Lupo_29"), ("Ruo_28", "Ruo_28"), ("Ruone", "Ruone")):
+            with self.subTest(read):
+                match = {"p1_name": "Erthie", "p2_name": read}
+                NameBook([], "Erthie", taught).apply(match)
+                self.assertEqual(match["p2_name"], expected)
+
     def test_rename(self):
         match = {"p2_name": "a", "p3_name": "b"}
         self.assertTrue(rename(match, "a", "c"))
@@ -573,8 +582,9 @@ class DamageTest(unittest.TestCase):
         self.config = Config(nickname="Io", nucleus_id="42", teammate_damage=True)
 
     def read(self, time, **players):
-        """read("15:30", **{"42": quad, "7": quad}): una lettura dei totali Quad di più giocatori."""
-        answers = {user: official_answer(user, GraniteSquad0=counts) for user, counts in players.items()}
+        """read("15:30", **{"42": quad, "7": quad}): una lettura dei totali Quad di più giocatori. None: seguito, ma
+        senza risposta."""
+        answers = {user: official_answer(user, GraniteSquad0=counts) for user, counts in players.items() if counts}
         names = {"42": "Io", "7": "Amico"}
         return damage.record(answers, {user: names[user] for user in players}, self.storage,
                              datetime.fromisoformat(f"2026-01-02T{time}:00"))
@@ -635,6 +645,32 @@ class DamageTest(unittest.TestCase):
         before = {"matches": 10, "damage": 20000, "kills": 30, "deaths": 10, "assists": 5}
         self.read("15:00", **{"42": before})
         self.assertEqual(self.read("16:00", **{"42": {**before, "matches": 12, "damage": 25000}}), 0)
+
+    def test_reading_without_data_keeps_the_previous_time(self):
+        """Senza risposta per un giocatore resta la lettura precedente: la partita dopo si cerca da lì."""
+        before = {"matches": 10, "damage": 20000, "kills": 30, "deaths": 10, "assists": 5}
+        self.read("15:00", **{"42": before, "7": before})
+        self.read("17:00", **{"42": before, "7": None})        # gametools non ha risposto per Amico
+        self.read("17:05", **{"42": before, "7": {**before, "matches": 11, "damage": 21200, "kills": 32}})
+        self.storage.save_match(make_match(mode="Quad", time="15:30", p2_kills=2, p2_deaths=0, p2_assists=0))
+        self.assertEqual(damage.fill(self.storage), 1)
+        self.assertEqual(self.storage.match("p-1")["p2_damage"], 1200)
+
+    def test_the_last_damage_is_the_squad_total_minus_the_others(self):
+        """Il danno di squadra è la somma di quelli dei giocatori: l'unico che manca si ricava per sottrazione."""
+        players = {f"p{slot}_{field}": value for slot in (3, 4) for field, value in
+                   (("name", f"Altro {slot}"), ("kills", 0), ("deaths", 1), ("assists", 0))}
+        known = {"p1_damage": 400, "p2_damage": 300, "p3_damage": 100}
+        self.storage.save_match(make_match(mode="Quad", **players, **known))
+        self.storage.save_match(make_match("p-2", mode="Quad", **players, p1_damage=400, p2_damage=300))  # due mancano
+        self.storage.save_match(make_match("p-3", mode="Quad", **players, **known, squad_damage=700))   # letto male
+        self.storage.save_match(make_match("p-4", mode="Trio", **{**players, **known, "p4_damage": 5}))  # Trio: 3 posti
+        self.assertEqual(damage.fill(self.storage), 1)
+        self.assertEqual(self.storage.match("p-1")["p4_damage"], 200)
+        self.assertNotIn("p4_vehicle_damage", self.storage.match("p-1"))
+        self.assertEqual(damage.fill(self.storage), 0)
+        incomplete = make_match("p-5", mode="Quad", p3_name="Altro", p3_kills=0, p1_damage=400, p2_damage=300)
+        self.assertIsNone(damage._by_subtraction(incomplete))      # il quarto è uscito: il totale può avere i suoi
 
     def test_teammates_accounts_are_looked_up_once(self):
         for i in range(5):
