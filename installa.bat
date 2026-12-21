@@ -19,10 +19,13 @@ echo Preparo il programma, ci vuole circa un minuto...
 start "" ".venv\Scripts\pythonw.exe" -m bfstats
 exit /b 0
 
-rem Subito dopo l'installazione il comando "py" non c'e' ancora: si guarda anche nelle cartelle
+rem "python" serve per i Python senza il comando "py" (Microsoft Store, Anaconda, cartelle scelte a mano).
+rem Subito dopo l'installazione nessuno dei due comandi c'e' ancora: si guarda anche nelle cartelle
 :trova_python
 set "PYTHON="
 py -3 -c "import sys; sys.exit(sys.version_info < (3, 10))" >nul 2>nul && set "PYTHON=py -3"
+if defined PYTHON exit /b 0
+python -c "import sys; sys.exit(sys.version_info < (3, 10))" >nul 2>nul && set "PYTHON=python"
 if defined PYTHON exit /b 0
 for /d %%D in ("%ProgramFiles%\Python31?" "%LocalAppData%\Programs\Python\Python31?") do if exist "%%~D\python.exe" set PYTHON="%%~D\python.exe"
 exit /b 0

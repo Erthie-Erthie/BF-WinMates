@@ -4,6 +4,7 @@ import re
 from datetime import datetime
 from pathlib import Path
 
+from .columns import MAX_PLAYERS, PLAYER_NUMBERS, player_key
 from .config import default_screenshots_dir
 from .duplicates import fill_missing, find_same
 from .names import NameBook, includes
@@ -52,19 +53,26 @@ def import_folder(folder, storage, nickname="", on_progress=lambda done, total: 
     matches = storage.matches()
     names = NameBook(matches, nickname, storage.renames())
     seen = {match["id"] for match in matches}
+    linked = storage.file_matches()
     added = 0
     for done, path in enumerate(new_files):
         on_progress(done, len(new_files))
-        added += _import_file(path, storage, names, (matches, seen), nickname)
+        # Un file immutato, da rileggere solo per i livelli, resta della sua partita: cercata di nuovo dai dati, se
+        # nel frattempo è stata corretta potrebbe entrare una seconda volta
+        unchanged = known.get(str(path)) == _file_stamp(path)
+        added += _import_file(path, storage, names, (matches, seen), nickname,
+                              linked.get(str(path)) if unchanged else None)
     return added
 
 
-def _import_file(path, storage, names, saved, nickname):
+def _import_file(path, storage, names, saved, nickname, linked=None):
     """saved: (partite salvate, i loro id), aggiornati qui man mano, per non rileggere tutto a ogni file."""
     matches, seen = saved
     stamp = _stamp(path)
-    match_id = _content_id(path)
-    if match_id in seen:        # stesso file spostato o copiato
+    match_id = linked if linked in seen else _content_id(path)
+    if match_id in seen:        # stesso file spostato o copiato, oppure da rileggere per i livelli
+        if linked == match_id:
+            _reread_levels(path, next(match for match in matches if match["id"] == match_id), storage, names)
         storage.save_file(str(path), stamp, match_id)
         return False
     try:
@@ -80,6 +88,7 @@ def _import_file(path, storage, names, saved, nickname):
     original = find_same(match, matches)
     if original:
         fill_missing(original, match)
+        _fix_levels(original, match)
         storage.save_match(original)
         storage.save_file(str(path), stamp, original["id"])
         return False
@@ -90,6 +99,37 @@ def _import_file(path, storage, names, saved, nickname):
     matches.append(new)
     seen.add(match_id)
     return True
+
+
+def _reread_levels(path, saved, storage, names):
+    """Corregge i livelli di una partita già salvata rileggendo il suo screenshot."""
+    try:
+        match = read_match(path)
+    except (NotAMatchScreenshot, OSError):
+        return
+    names.apply(match)
+    if _fix_levels(saved, match):
+        storage.save_match(saved)
+
+
+def _fix_levels(saved, read):
+    """Mette in saved i livelli appena letti. I giocatori si abbinano per i quattro numeri della scheda, se no per
+    nickname: nel foglio o nella finestra di correzione possono aver cambiato posto. Restituisce se è cambiato."""
+    def card(match, slot):
+        numbers = tuple(match.get(player_key(slot, field)) for field in PLAYER_NUMBERS)
+        return numbers if None not in numbers else None
+
+    changed = False
+    slots = range(1, MAX_PLAYERS + 1)
+    for slot in slots:
+        level, name = read.get(player_key(slot, "level")), read.get(player_key(slot, "name"))
+        found = [other for other in slots if card(read, slot) and card(saved, other) == card(read, slot)]
+        if len(found) != 1:
+            found = [other for other in slots if name and saved.get(player_key(other, "name")) == name]
+        if level is not None and len(found) == 1 and saved.get(player_key(found[0], "level")) != level:
+            saved[player_key(found[0], "level")] = level
+            changed = True
+    return changed
 
 
 def played_at(path):
@@ -111,9 +151,14 @@ def played_at(path):
     return date, f"{hour:02d}:{modified.minute if same_hour else 0:02d}"
 
 
-def _stamp(path):
+def _file_stamp(path):
     info = path.stat()
     return f"{info.st_size}-{int(info.st_mtime)}"
+
+
+def _stamp(path):
+    """"livelli": gli screenshot importati prima che i livelli si leggessero bene si rileggono una volta."""
+    return f"{_file_stamp(path)} livelli"
 
 
 def _rejected_stamp(path, nickname):

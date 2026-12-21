@@ -8,6 +8,7 @@ from PIL import Image, ImageDraw
 from bfstats.columns import NAME_KEYS
 from bfstats.names import skeleton
 from bfstats.reading import layout
+from bfstats.reading.digits import GLYPH_HEIGHT, GLYPH_WIDTH, _templates, read_number
 from bfstats.reading.glyphs import exact_lookalikes
 from bfstats.reading.reader import NotAMatchScreenshot, _battle_royale, _read_duration, _read_name, read_match
 from bfstats.reading.text import best_other_script
@@ -120,6 +121,19 @@ class ReadingTest(unittest.TestCase):
             Image.new("RGB", (1920, 1080), (40, 60, 80)).save(target)
             with self.assertRaises(NotAMatchScreenshot):
                 read_match(target)
+
+
+class NumberTest(unittest.TestCase):
+    def test_a_light_background_next_to_the_number_is_not_a_digit(self):
+        """Lo sfondo chiaro accanto allo stemma del livello, alto quanto il riquadro, faceva leggere "1"."""
+        image = Image.new("RGB", (68, 40), "#300000")
+        zero = dict(_templates())["0"]
+        image.paste(Image.frombytes("L", (GLYPH_WIDTH, GLYPH_HEIGHT), zero).convert("RGB")
+                    .resize((18, 24), Image.BICUBIC), (20, 8), Image.frombytes(
+                        "L", (GLYPH_WIDTH, GLYPH_HEIGHT), zero).resize((18, 24), Image.BICUBIC))
+        self.assertEqual(read_number(image), 0)
+        ImageDraw.Draw(image).rectangle((63, 0, 68, 40), fill="white")
+        self.assertEqual(read_number(image), 0)
 
 
 class TitleTest(unittest.TestCase):

@@ -1,4 +1,6 @@
 """Controlli sulla completezza e la coerenza delle partite lette."""
+from bisect import bisect_right
+
 from .columns import (
     BATTLE_ROYALE_FIELDS, BY_KEY, CONFIRMED, MULTIPLAYER_FIELDS, PLAYER_FIELDS, PLAYER_NUMBERS, RANKED, SQUAD_SIZE,
     foreign_name_slots, is_multiplayer, player_key, slots_used)
@@ -7,12 +9,13 @@ from .columns import (
 def find_issues(matches, my_name=""):
     """Problemi per partita: {id: [{"field": chiave, "message": testo}]}."""
     result = {}
+    wrong_levels = _wrong_levels(matches)       # si vedono solo confrontando le partite fra loro
     for match in matches:
         if match.get("confirmed") == CONFIRMED:
             continue
         issues = [
             *_missing_values(match), *_unknown_mode(match),
-            *_wrong_kill_total(match), *_not_me(match, my_name),
+            *_wrong_kill_total(match), *_not_me(match, my_name), *wrong_levels.get(match["id"], []),
         ]
         if issues:
             result[match["id"]] = issues
@@ -107,6 +110,44 @@ def _wrong_kill_total(match):
         return      # già segnalato come valore mancante
     if sum(kills) != total:
         yield _issue("squad_kills", f"Le kill dei giocatori fanno {sum(kills)}, il totale è {total}")
+
+
+def _wrong_levels(matches):
+    """{id: problemi}. Il livello di un giocatore col tempo può solo salire: si segnalano le letture che restano
+    fuori dalla sua più lunga serie crescente. Il livello 1 si segnala sempre, anche per chi si è visto una volta
+    sola: è il risultato tipico di una lettura sbagliata, e chi l'ha davvero si conferma."""
+    result, readings = {}, {}
+    for match in matches:
+        for slot in range(1, slots_used(match) + 1):
+            name, level = match.get(player_key(slot, "name")), match.get(player_key(slot, "level"))
+            if level == 1:
+                result.setdefault(match["id"], []).append(_issue(
+                    player_key(slot, "level"), f"Livello 1 per il giocatore {slot}: probabilmente è letto male"))
+            elif name and isinstance(level, int):
+                when = (match.get("date") or "", match.get("time") or "")
+                readings.setdefault(name, []).append((when, level, match["id"], slot))
+    for name, seen in readings.items():
+        seen.sort()     # nella stessa ora e minuto, in ordine di livello: l'ordine vero non si sa
+        growing = _longest_growing([level for _, level, _, _ in seen])
+        for position, (_, level, match_id, slot) in enumerate(seen):
+            if position not in growing:
+                result.setdefault(match_id, []).append(_issue(
+                    player_key(slot, "level"), f"Il livello {level} di {name} non torna con le sue altre partite"))
+    return result
+
+
+def _longest_growing(values):
+    """Le posizioni della più lunga serie mai in calo; a parità di lunghezza quella con i valori più bassi."""
+    ends, previous = [], []     # ends[n]: dove finisce la serie lunga n+1 con l'ultimo valore più basso
+    for position, value in enumerate(values):
+        length = bisect_right(ends, value, key=values.__getitem__)
+        previous.append(ends[length - 1] if length else None)
+        ends[length:length + 1] = [position]
+    found, position = set(), ends[-1] if ends else None
+    while position is not None:
+        found.add(position)
+        position = previous[position]
+    return found
 
 
 def _not_me(match, my_name):

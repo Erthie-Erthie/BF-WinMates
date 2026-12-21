@@ -133,6 +133,10 @@ class Storage:
     def file_stamps(self):
         return dict(self._query("SELECT path, stamp FROM files"))
 
+    def file_matches(self):
+        """{percorso: id della partita} dei file diventati una partita."""
+        return dict(self._query("SELECT path, match_id FROM files WHERE match_id IS NOT NULL"))
+
     def save_file(self, path, stamp, match_id=None, error=None):
         self._execute("INSERT OR REPLACE INTO files VALUES (?, ?, ?, ?)",
                       path, stamp, match_id, error)

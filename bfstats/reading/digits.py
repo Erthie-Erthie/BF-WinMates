@@ -46,7 +46,10 @@ def extract_glyphs(image):
     threshold = darkest + (brightest - darkest) * 0.55
     mask = gray.point(lambda value: 255 if value > threshold else 0)
 
-    boxes = [box for box in _components(mask) if box[3] - box[1] >= WORK_HEIGHT * 0.3]
+    # Una cifra sta dentro il riquadro: ciò che tocca il bordo sopra o sotto è lo sfondo chiaro accanto allo stemma
+    # del livello, che essendo più alto faceva scartare le cifre vere e si leggeva "1"
+    boxes = [box for box in _components(mask)
+             if box[3] - box[1] >= WORK_HEIGHT * 0.3 and box[1] > 0 and box[3] < WORK_HEIGHT]
     if not boxes:
         return []
     # Le cifre hanno tutte la stessa altezza: virgole e angoli delle cornici no.

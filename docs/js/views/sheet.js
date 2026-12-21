@@ -44,8 +44,9 @@ export function sheetGuide(config) {
   return el('details', { open: !config.sheet_script_url },
     el('summary', {}, t('Come collegarlo (una volta sola)')),
     el('ol', {},
+      el('li', {}, t('Crea un nuovo file di Google Sheet. Nominalo come vuoi e salvalo.')),
       el('li', {}, tParts('Premi {button}', { button: copyButton() })),
-      el('li', {}, tParts('Nel {sheet} apri Estensioni > Apps Script, cancella quello che c’è e incolla.', { sheet: sheetName(config) })),
+      el('li', {}, tParts('Nel {sheet} apri Estensioni > Apps Script, cancella quello che c’è e incolla.',{ sheet: sheetName(config) })),
       // Il deployment non sempre chiede l'autorizzazione: senza, Google rifiuta le richieste del programma (403)
       el('li', {}, t('Salva e premi Esegui, poi Rivedi autorizzazioni e scegli il tuo account. Google avvisa che l’app non è verificata: è lo script appena incollato. Controlla che lo sviluppatore indicato sia il tuo account, poi premi Avanzate > Vai a… > Consenti.')),
       el('li', {}, t('Premi Esegui il deployment > Nuovo deployment > tipo "App web".')),

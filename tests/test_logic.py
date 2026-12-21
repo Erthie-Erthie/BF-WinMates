@@ -115,6 +115,42 @@ class ChecksTest(unittest.TestCase):
                          {"p-1": ["Manca: Kill compagno 1"]})
 
 
+class LevelTest(unittest.TestCase):
+    def test_a_level_out_of_the_players_history(self):
+        """Il livello di un giocatore può solo salire: si segnala la lettura fuori posto, non le altre."""
+        levels = (49, 491, 50, 37, 51)
+        games = [make_match(f"p-{day}", date=f"2026-01-0{day}", p2_level=level) for day, level in enumerate(levels, 1)]
+        self.assertEqual(messages(*games), {
+            "p-2": ["Il livello 491 di Amico non torna con le sue altre partite"],
+            "p-4": ["Il livello 37 di Amico non torna con le sue altre partite"],
+        })
+
+    def test_level_one_is_always_reported(self):
+        self.assertEqual(messages(make_match(p2_level=1)),
+                         {"p-1": ["Livello 1 per il giocatore 2: probabilmente è letto male"]})
+        self.assertEqual(messages(make_match(p2_level=1, confirmed="Sì")), {})
+
+    def test_old_levels_are_read_again_from_the_screenshot(self):
+        """Gli screenshot importati prima della correzione si rileggono una volta: cambiano solo i livelli, anche
+        se la partita è stata corretta a mano ed è collegata con un altro id."""
+        with tempfile.TemporaryDirectory() as folder:
+            shots = Path(folder) / "screen"
+            shots.mkdir()
+            path = shots / "1.png"
+            path.write_bytes(b"mio")
+            storage = Storage(Path(folder) / "test.db")
+            storage.save_match(make_match("p-altro", p1_level=1, p2_level=1, squad_damage=9999, p2_name="Corretto"))
+            storage.save_file(str(path), f"{path.stat().st_size}-{int(path.stat().st_mtime)}", "p-altro")
+            with patch("bfstats.importer.read_match",
+                       side_effect=lambda path: make_match(p1_level=300, p2_level=45)) as read:
+                self.assertEqual(import_folder(shots, storage, "Io"), 0)
+                self.assertEqual(import_folder(shots, storage, "Io"), 0)
+                self.assertEqual(read.call_count, 1)
+            [match] = storage.matches()
+        self.assertEqual((match["p1_level"], match["p2_level"]), (300, 45))
+        self.assertEqual((match["squad_damage"], match["p2_name"]), (9999, "Corretto"))
+
+
 class NamesTest(unittest.TestCase):
     def test_lookalike_names_become_the_known_one(self):
         book = NameBook([{"p2_name": "TRI_91"}], my_name="Erthie")
