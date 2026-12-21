@@ -320,19 +320,21 @@ export function editMatch(match, { issues, columns, refresh }) {
     }
   };
 
+  const shot = magnified(el('img', { src: screenshotUrl(match.id), alt: t('Screenshot della partita'), loading: 'lazy', onerror: noScreenshot }));
+  const playerSet = el('fieldset', {}, el('legend', {}, t('Giocatori')), players);
   // Lo screenshot resta in vista mentre si scorre fino alle caselle
-  const dialog = el('dialog', { class: 'edit', onclose: () => dialog.remove() },
+  const dialog = el('dialog', { class: 'edit', onclose: () => { resized.disconnect(); dialog.remove(); } },
     closeButton(() => dialog.close()),
     el('h2', {}, `${match.file} – ${format.date(match.date)}, ${format.hour(match.time)}`),
     found.length ? el('ul', {}, found.map(({ message }) => el('li', {}, translated(message)))) : null,
-    magnified(el('img', { src: screenshotUrl(match.id), alt: t('Screenshot della partita'), loading: 'lazy', onerror: noScreenshot })),
+    shot,
     el('form', { onsubmit: (event) => { event.preventDefault(); save(); } },
       el('fieldset', {}, el('legend', {}, t('Partita')), el('div', { class: 'fields' },
         matchFields.map((column) => {
           const label = translated(column.label);
           return el('label', { class: wrong(column.key) }, label, input(column, label));
         }))),
-      el('fieldset', {}, el('legend', {}, t('Giocatori')), players),
+      playerSet,
       error,
       // Con gli avvisi i pulsanti sono due: si spiega la differenza
       found.length ? el('p', { class: 'note' }, t('«{save}» registra le modifiche: se qualcosa non torna ancora, la partita resta fra quelle da controllare. «{ignore}» la segna come corretta così com’è e non verrà più segnalata: usalo quando i valori corrispondono allo screenshot.', {
@@ -342,8 +344,24 @@ export function editMatch(match, { issues, columns, refresh }) {
         el('button', { class: 'primary' }, t('Salva')),
         found.length ? el('button', { type: 'button', onclick: () => save({ confirmed: 'Sì' }) }, t('Salva e ignora gli avvisi')) : null,
         el('button', { type: 'button', onclick: () => dialog.close() }, t('Annulla')))));
+  const resized = new ResizeObserver(() => keepPlayersInView(dialog, shot, playerSet));
   document.body.append(dialog);
   dialog.showModal();
+  [dialog, shot, playerSet.parentElement].forEach((box) => resized.observe(box));
+}
+
+// Fermo in alto, lo screenshot copriva i primi giocatori quando sotto non c'era posto per tutti (segnalato dall'utente
+// a 1080p con un 16:9): si ferma più in alto quanto serve perché giocatori e pulsanti restino sempre in vista. Esce
+// dalla finestra la parte alta dello screenshot, quella dei dati della partita, che a quel punto sono già fuori vista
+function keepPlayersInView(dialog, shot, playerSet) {
+  shot.style.top = '';
+  const shotStyle = getComputedStyle(shot);
+  if (shotStyle.position !== 'sticky') return;      // finestra bassa: lo screenshot scorre con il resto (style.css)
+  const style = getComputedStyle(dialog);
+  // Fermo, lo screenshot parte dal bordo della finestra (top = -padding): sotto servono giocatori, pulsanti e margine
+  const below = playerSet.parentElement.getBoundingClientRect().bottom - playerSet.getBoundingClientRect().top;
+  const free = dialog.clientHeight - parseFloat(style.paddingBottom) - shot.offsetHeight - parseFloat(shotStyle.marginBottom) - below;
+  shot.style.top = `${Math.min(0, free) - parseFloat(style.paddingTop)}px`;
 }
 
 // Lo screenshot con una lente che segue il mouse, come quella di ShareX ma meno forte: ZOOM volte la misura mostrata

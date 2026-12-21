@@ -398,9 +398,11 @@ tbody tr[aria-current] td:first-child { box-shadow: inset 4px 0 0 var(--brand); 
 td.wrong { box-shadow: inset 0 0 0 2px var(--warning); }
 .best { font-weight: 700; }
 .best::before { content: "★ "; color: var(--link); }
-.chips { display: inline-flex; align-items: center; gap: 6px; }
+/* Vanno a capo se lo spazio non basta: con i nickname lunghi degli estranei la tabella delle partite usciva dalla pagina */
+.chips { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; }
 .chips span { padding: 1px 8px; border-radius: 4px; background: var(--raised); border: 1px solid var(--border); }
 .chips b { margin-left: 6px; }
+.chips small { white-space: normal; }
 details > summary { cursor: pointer; color: var(--text-2); font-size: 13px; margin-top: 12px; }
 details > .scroll { margin-top: 8px; }
 .guide h3 { margin-top: 14px; }
