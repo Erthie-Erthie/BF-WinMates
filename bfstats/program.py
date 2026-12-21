@@ -23,6 +23,7 @@ def run(open_browser, stay_open):
         return False
     app.updater.start()
     app.capturer.apply()
+    app.tray.apply()
     threading.Thread(target=app.updater.watch, args=(app.restart_requested,), daemon=True).start()
     print(f"{config.NAME} è attivo su {address}")
     if open_browser:
@@ -33,11 +34,13 @@ def run(open_browser, stay_open):
     except KeyboardInterrupt:
         pass
     server.server_close()       # libera la porta per il programma che riparte
+    app.tray.stop()
     return app.restart_requested.is_set()
 
 
 def _stop_when_needed(server, app, presence, stay_open):
     while not app.restart_requested.wait(CHECK_SECONDS):
-        if not stay_open and presence.is_over() and not app.updater.status["running"]:
+        unused = app.quit_requested.is_set() or (not stay_open and presence.is_over())
+        if unused and not app.updater.status["running"]:
             break
     server.shutdown()

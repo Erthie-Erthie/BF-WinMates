@@ -39,6 +39,7 @@ class Config:
     capture_hotkey: str = "Ctrl+F12"
     capture_folder: str = "{year} - {week}"                             # sottocartella; vuota: nessuna
     capture_file_name: str = "{number} - {year}-{month}-{day} - {hour}h"     # come lo legge importer.played_at
+    tray_icon: bool = False         # icona nell'area di notifica di Windows (tray.py)
 
     def update(self, values):
         known = {f.name for f in fields(self)} - {"sheet_token"}

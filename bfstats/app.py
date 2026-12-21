@@ -13,6 +13,7 @@ from .columns import COLUMNS, EDITABLE, NAME_KEYS, parse_value
 from .duplicates import merge_duplicates
 from .importer import folder_usage, import_folder
 from .names import rename, similar
+from .tray import Tray
 
 WATCH_SECONDS = 5 * 60
 THREAD_MODE_BACKGROUND_BEGIN = 0x00010000
@@ -35,6 +36,8 @@ class App:
         self.updater = Updater(config, storage)
         self.capturer = Capturer(config, storage, on_saved=self.updater.start)
         self.restart_requested = threading.Event()
+        self.quit_requested = threading.Event()        # "Chiudi" nel menu dell'icona
+        self.tray = Tray(config, lambda: self.capturer.status, on_quit=self.quit_requested.set)
 
     def state(self):
         """Tutto ciò che serve all'interfaccia per disegnarsi."""
@@ -149,6 +152,7 @@ class App:
         self.config.update(values)
         config_module.save(self.config)
         self.capturer.apply()
+        self.tray.apply()
         self.updater.start()
 
     def set_language(self, language):

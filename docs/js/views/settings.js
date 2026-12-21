@@ -71,6 +71,7 @@ export function settings({ config, version, capture, folder: usage, refresh }) {
     // Le spunte tolte non sono nel modulo
     values.capture_enabled = event.target.elements.capture_enabled.checked;
     values.teammate_damage = event.target.elements.teammate_damage.checked;
+    values.tray_icon = event.target.elements.tray_icon.checked;
     await send('config', values);
     await refresh();
   });
@@ -98,6 +99,11 @@ export function settings({ config, version, capture, folder: usage, refresh }) {
         teammateDamage(config))),
     card(t('Pagina per gli amici'), t('Sola lettura: mostra i dati del foglio Google anche quando questo PC è spento.'),
       friendsLink(config)),
+    card(t('Icona nell’area di notifica'), t('Il menu dell’icona (tasto destro) apre la pagina nel browser e la cartella degli screenshot, ricorda il tasto rapido per gli screenshot, se attivo, e chiude il programma.'),
+      el('div', { class: 'form' },
+        el('label', { class: 'check' },
+          el('input', { type: 'checkbox', name: 'tray_icon', checked: Boolean(config.tray_icon) }), t('Mostra l’icona nell’area di notifica di Windows')),
+        el('p', { class: 'note' }, t('Windows può collocarla fra le icone nascoste (freccia ^ sulla barra delle applicazioni): trascinala sulla barra per tenerla sempre in vista.')))),
     version ? card(t('Versione del programma'), null, ...versionInfo(version).map((text) => el('p', {}, text)),
       version.development ? null : updateButton(version)) : null,
     el('div', { class: 'actions' }, el('button', { class: 'primary' }, t('Salva e aggiorna')), message));
