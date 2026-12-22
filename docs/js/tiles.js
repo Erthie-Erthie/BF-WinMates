@@ -12,7 +12,6 @@ const ICONS = {
   assists: 'M12 5v14M5 12h14',
   score: 'M12 3l2.7 5.8 6.3.8-4.6 4.4 1.2 6.3L12 17.2 6.4 20.3l1.2-6.3L3 9.6l6.3-.8z',
   damage: 'M13 2L5 14h6l-1 8 9-12h-6z',
-  vehicle: 'M3 14h18l-2 5H5zM6 14v-3h9v3M15 12h7M7 16.5h10',
   clock: 'M12 3a9 9 0 1 0 0 18a9 9 0 0 0 0-18M12 7v5l3 3',
   folder: 'M3 5h6l2 3h10v11H3z',
 };

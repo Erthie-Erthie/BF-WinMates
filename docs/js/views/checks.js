@@ -32,7 +32,8 @@ export function checks({
       rejected.length
         ? el('div', { class: 'list' }, rejected.map(({ file, error }) => el('div', { class: 'issue' },
           el('div', { class: 'grow' }, file, el('div', { class: 'note' }, translated(error))), folderButton(file))))
-        : el('p', {}, t('✓ Nessuno.')))),
+        : el('p', {}, t('✓ Nessuno.')),
+      deleteUnused(rejected.length, refresh))),
     teammatesCard({ config, allMatches, renames, aliases, accounts, refresh }),
     playsRanked ? readingsCard(ranked, refresh) : null);
 }
@@ -50,6 +51,25 @@ function folderButton(file) {
   const button = el('button', { type: 'button', class: 'open-folder', 'aria-label': text, onclick: open }, icon('folder'));
   attachTooltip(button, null, [text]);
   return button;
+}
+
+// Nel Cestino, non eliminati per sempre: si possono recuperare. Il primo clic chiede conferma, il secondo esegue
+function deleteUnused(count, refresh) {
+  const { result, run } = actionRunner('unused', refresh);
+  const button = el('button', { type: 'button' }, t('Sposta tutti nel Cestino'));
+  button.addEventListener('click', () => {
+    if (!button.classList.contains('primary')) {
+      button.classList.add('primary');
+      button.textContent = count === 1 ? t('Conferma: sposta 1 file nel Cestino') : t('Conferma: sposta {n} file nel Cestino', { n: count });
+      return;
+    }
+    button.disabled = true;
+    run(async () => {
+      const { deleted } = await send('delete-unused-files');
+      return deleted === 1 ? t('✓ 1 file spostato nel Cestino.') : t('✓ {n} file spostati nel Cestino.', { n: deleted });
+    }).then(() => { button.disabled = false; });
+  });
+  return el('div', { class: 'actions unused' }, count ? button : null, result);
 }
 
 // Dopo una modifica la pagina si ridisegna: l’esito di ogni scheda va ricordato per poterlo mostrare

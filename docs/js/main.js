@@ -201,7 +201,7 @@ function drawTabs(current) {
   const tab = (view) => el('button', {
     class: view.group === 'main' ? 'main' : null, 'aria-current': view === current ? 'page' : null,
     onclick: () => { location.hash = view.id; }, onpointerenter: () => preload(view.hero),
-  }, view.label, view.id === 'controlli' && problems ? el('span', { class: 'badge' }, ` ${problems}`) : null);
+  }, view.label, ...(view.id === 'controlli' && problems ? [' ', el('span', { class: 'badge' }, String(problems))] : []));
   // Il pulsante Aggiorna sta fra le statistiche di gioco e le sezioni di servizio
   find('game-tabs').replaceChildren(...VIEWS.filter(({ group }) => group !== 'tools').map(tab));
   find('tool-tabs').replaceChildren(...(readOnly ? [downloadLink()]

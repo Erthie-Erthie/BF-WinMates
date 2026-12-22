@@ -6,13 +6,14 @@ import threading
 from datetime import datetime
 
 from . import config as config_module
-from . import damage, official, recorder, sheet_client, sheets, updates
+from . import damage, official, recorder, recycle_bin, sheet_client, sheets, updates
 from .capture import MESSAGES, Capturer
 from .checks import find_issues
 from .columns import COLUMNS, EDITABLE, NAME_KEYS, parse_value
 from .duplicates import merge_duplicates
 from .importer import folder_usage, import_folder
 from .names import rename, similar
+from .presence import Presence
 from .tray import Tray
 
 WATCH_SECONDS = 5 * 60
@@ -37,7 +38,8 @@ class App:
         self.capturer = Capturer(config, storage, on_saved=self.updater.start)
         self.restart_requested = threading.Event()
         self.quit_requested = threading.Event()        # "Chiudi" nel menu dell'icona
-        self.tray = Tray(config, lambda: self.capturer.status, on_quit=self.quit_requested.set)
+        self.presence = Presence()      # le pagine aperte
+        self.tray = Tray(config, lambda: self.capturer.status, self.presence.has_pages, on_quit=self.quit_requested.set)
 
     def state(self):
         """Tutto ciò che serve all'interfaccia per disegnarsi."""
@@ -208,6 +210,12 @@ class App:
         if path is None:
             raise ValueError("Il file non è più su questo PC")
         subprocess.run(f'explorer /select,"{path}"')     # Esplora file restituisce sempre 1: non è un errore
+
+    def delete_unused_files(self):
+        """Sposta nel Cestino i file non usati, solo quelli elencati in Controlli. Restituisce quanti."""
+        files = [entry["file"] for entry in self.storage.rejected_files()]
+        recycle_bin.move_to_recycle_bin(files)
+        return len(files)
 
     def sheet_script(self):
         return sheet_client.script_for(self.config.sheet_token)

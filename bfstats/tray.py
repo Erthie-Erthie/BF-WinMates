@@ -4,14 +4,17 @@ Un clic apre la pagina; il tasto destro apre il menu. Il thread dell'icona resta
 non gli segnala un clic: a riposo non usa il processore. L'icona c'è finché il programma è attivo (program.py).
 """
 import ctypes
+import io
 import os
 import threading
 import webbrowser
 from ctypes import wintypes
 from pathlib import Path
 
-from . import shortcut
-from .config import NAME, PORT
+from PIL import Image
+
+from . import page_window
+from .config import NAME, PORT, PROJECT_DIR
 
 # I testi del menu, nella lingua scelta nella pagina (come gli avvisi di capture.py)
 MESSAGES = {
@@ -42,8 +45,11 @@ _NIM_ADD, _NIM_DELETE = 0, 2
 _NIF_MESSAGE, _NIF_ICON, _NIF_TIP = 1, 2, 4
 _MF_STRING, _MF_GRAYED, _MF_SEPARATOR = 0x0, 0x1, 0x800
 _TPM_FLAGS = 0x2 | 0x80 | 0x100             # tasto destro, nessuna notifica, restituisce la voce scelta
-_IMAGE_ICON, _LR_LOADFROMFILE = 1, 0x10
-_SM_CXSMICON, _SM_CYSMICON = 49, 50
+_SM_CXSMICON = 49
+_ICON_VERSION = 0x00030000
+# Senza, con lo zoom di Windows (125%…) il menu viene ingrandito come un'immagine e risulta sfocato (segnalato
+# dall'utente). Vale solo per il thread dell'icona, come in screen.py
+_PER_MONITOR_AWARE = ctypes.c_void_p(-4)
 _OPEN, _FOLDER, _HOTKEY, _QUIT = 1, 2, 3, 4
 _CLASS_NAME = "BFWinMatesTray"
 
@@ -75,9 +81,12 @@ _user32.DestroyWindow.argtypes = [wintypes.HWND]
 _user32.PostMessageW.argtypes = [wintypes.HWND, wintypes.UINT, wintypes.WPARAM, wintypes.LPARAM]
 _user32.RegisterWindowMessageW.argtypes = [wintypes.LPCWSTR]
 _user32.RegisterWindowMessageW.restype = wintypes.UINT
-_user32.LoadImageW.argtypes = [wintypes.HINSTANCE, wintypes.LPCWSTR, wintypes.UINT, ctypes.c_int, ctypes.c_int,
-                               wintypes.UINT]
-_user32.LoadImageW.restype = wintypes.HANDLE
+_user32.SetThreadDpiAwarenessContext.argtypes = [ctypes.c_void_p]
+_user32.SetThreadDpiAwarenessContext.restype = ctypes.c_void_p
+_user32.GetSystemMetricsForDpi.argtypes = [ctypes.c_int, wintypes.UINT]
+_user32.CreateIconFromResourceEx.argtypes = [ctypes.c_void_p, wintypes.DWORD, wintypes.BOOL, wintypes.DWORD,
+                                             ctypes.c_int, ctypes.c_int, wintypes.UINT]
+_user32.CreateIconFromResourceEx.restype = wintypes.HICON
 _user32.DestroyIcon.argtypes = [wintypes.HICON]
 _user32.CreatePopupMenu.restype = wintypes.HMENU
 _user32.AppendMenuW.argtypes = [wintypes.HMENU, wintypes.UINT, ctypes.c_size_t, wintypes.LPCWSTR]
@@ -115,10 +124,11 @@ def menu_items(config, hotkey_active):
 
 class Tray:
     """Mostra o toglie l'icona secondo config.tray_icon. capture_status: lo stato del tasto rapido (Capturer.status).
-    on_quit: chiamata da "Chiudi" (nel thread dell'icona)."""
+    page_open: se c'è una pagina del programma aperta. on_quit: chiamata da "Chiudi" (nel thread dell'icona)."""
 
-    def __init__(self, config, capture_status, on_quit):
+    def __init__(self, config, capture_status, page_open, on_quit):
         self._config, self._capture_status, self._on_quit = config, capture_status, on_quit
+        self._page_open = page_open
         self._lock = threading.Lock()
         self._window = None
         self._thread = None
@@ -148,8 +158,9 @@ class Tray:
         self._thread = self._window = None
 
     def _run(self, ready):
+        _user32.SetThreadDpiAwarenessContext(_PER_MONITOR_AWARE)
         instance = _kernel32.GetModuleHandleW(None)
-        icon = _load_icon()
+        icon = _make_icon()
         restarted = _user32.RegisterWindowMessageW("TaskbarCreated")       # Esplora risorse riavviato
         data = _NotifyIconData()
 
@@ -216,7 +227,12 @@ class Tray:
 
     def _choose(self, window, chosen):
         if chosen == _OPEN:
-            webbrowser.open(f"http://127.0.0.1:{PORT}/")
+            # La pagina già aperta, non una nuova (chiesto dall'utente)
+            window = page_window.choose(page_window.browser_windows(), self._page_open())
+            if window:
+                page_window.bring_forward(window)
+            else:
+                webbrowser.open(f"http://127.0.0.1:{PORT}/")
         elif chosen == _FOLDER:
             folder = Path(self._config.screenshots_dir)
             if folder.is_dir():
@@ -227,11 +243,14 @@ class Tray:
             self._on_quit()
 
 
-def _load_icon():
-    """L'icona del desktop (shortcut.py), alla misura delle icone piccole di questo schermo."""
-    path = shortcut.ICON if shortcut.ICON.exists() else shortcut.make_icon()
-    width, height = _user32.GetSystemMetrics(_SM_CXSMICON), _user32.GetSystemMetrics(_SM_CYSMICON)
-    return _user32.LoadImageW(None, str(path), _IMAGE_ICON, width, height, _LR_LOADFROMFILE)
+def _make_icon():
+    """Il disegno del programma (docs/icon.png) ridotto alla misura esatta delle icone piccole con lo zoom di Windows:
+    16 px al 100%, 20 al 125%. Un'icona di altra misura Windows la ingrandisce o la riduce, e si sfoca."""
+    size = _user32.GetSystemMetricsForDpi(_SM_CXSMICON, _user32.GetDpiForSystem())
+    buffer = io.BytesIO()
+    Image.open(PROJECT_DIR / "docs" / "icon.png").convert("RGBA").resize((size, size), Image.LANCZOS).save(buffer, "PNG")
+    data = buffer.getvalue()
+    return _user32.CreateIconFromResourceEx(data, len(data), True, _ICON_VERSION, size, size, 0)
 
 
 _registered = threading.Lock()

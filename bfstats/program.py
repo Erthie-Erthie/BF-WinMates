@@ -4,7 +4,6 @@ import webbrowser
 
 from . import config
 from .app import App
-from .presence import Presence
 from .server import create_server
 from .storage import Storage
 
@@ -14,7 +13,8 @@ CHECK_SECONDS = 5
 def run(open_browser, stay_open):
     """Resta attivo finché serve. Restituisce True se il programma va riavviato."""
     address = f"http://127.0.0.1:{config.PORT}/"
-    app, presence = App(config.load(), Storage()), Presence()
+    app = App(config.load(), Storage())
+    presence = app.presence
     try:
         server = create_server(app, presence, config.PORT)
     except OSError:     # è già aperto: basta mostrare la pagina

@@ -251,7 +251,11 @@ export function matchList({
   ], rows, {
     id: 'partite', onRowClick: readOnly ? null : edit, canClick: ({ official }) => !official,
   }));
-  section.classList.add('fill');
+  // In alto a destra quante partite ci sono nella tabella (chiesto dall'utente il 22/12): una riga senza screenshot
+  // può contenerne più d'una, giocate fra due letture dei totali ufficiali
+  const count = matches.length + others.reduce((sum, record) => sum + record.matches, 0);
+  section.append(el('span', { class: 'count' }, format.matchCount(count)));
+  section.classList.add('fill', 'counted');
   return section;
 }
 
@@ -320,10 +324,10 @@ export function editMatch(match, { issues, columns, refresh }) {
     }
   };
 
-  const shot = magnified(el('img', { src: screenshotUrl(match.id), alt: t('Screenshot della partita'), loading: 'lazy', onerror: noScreenshot }));
-  const playerSet = el('fieldset', {}, el('legend', {}, t('Giocatori')), players);
-  // Lo screenshot resta in vista mentre si scorre fino alle caselle
-  const dialog = el('dialog', { class: 'edit', onclose: () => { resized.disconnect(); dialog.remove(); } },
+  const image = el('img', { src: screenshotUrl(match.id), alt: t('Screenshot della partita'), onerror: noScreenshot });
+  const shot = magnified(image);
+  const fit = () => fitShot(dialog, image);
+  const dialog = el('dialog', { class: 'edit', onclose: () => { resized.disconnect(); removeEventListener('resize', fit); dialog.remove(); } },
     closeButton(() => dialog.close()),
     el('h2', {}, `${match.file} – ${format.date(match.date)}, ${format.hour(match.time)}`),
     found.length ? el('ul', {}, found.map(({ message }) => el('li', {}, translated(message)))) : null,
@@ -334,7 +338,7 @@ export function editMatch(match, { issues, columns, refresh }) {
           const label = translated(column.label);
           return el('label', { class: wrong(column.key) }, label, input(column, label));
         }))),
-      playerSet,
+      el('fieldset', {}, el('legend', {}, t('Giocatori')), players),
       error,
       // Con gli avvisi i pulsanti sono due: si spiega la differenza
       found.length ? el('p', { class: 'note' }, t('«{save}» registra le modifiche: se qualcosa non torna ancora, la partita resta fra quelle da controllare. «{ignore}» la segna come corretta così com’è e non verrà più segnalata: usalo quando i valori corrispondono allo screenshot.', {
@@ -344,46 +348,52 @@ export function editMatch(match, { issues, columns, refresh }) {
         el('button', { class: 'primary' }, t('Salva')),
         found.length ? el('button', { type: 'button', onclick: () => save({ confirmed: 'Sì' }) }, t('Salva e ignora gli avvisi')) : null,
         el('button', { type: 'button', onclick: () => dialog.close() }, t('Annulla')))));
-  const resized = new ResizeObserver(() => keepPlayersInView(dialog, shot, playerSet));
+  // Si ricalcola quando cambiano finestra del browser, screenshot (caricato) o modulo (errori, righe che vanno a capo);
+  // al fotogramma dopo, perché cambiare misure dentro il ResizeObserver lo fa protestare ("loop completed…")
+  const resized = new ResizeObserver(() => requestAnimationFrame(fit));
   document.body.append(dialog);
   dialog.showModal();
-  [dialog, shot, playerSet.parentElement].forEach((box) => resized.observe(box));
+  [dialog, shot, dialog.querySelector('form')].forEach((box) => resized.observe(box));
+  addEventListener('resize', fit);      // una finestra del browser più alta non cambia la misura della finestra di correzione
 }
 
-// Fermo in alto, lo screenshot copriva i primi giocatori quando sotto non c'era posto per tutti (segnalato dall'utente
-// a 1080p con un 16:9): si ferma più in alto quanto serve perché giocatori e pulsanti restino sempre in vista. Esce
-// dalla finestra la parte alta dello screenshot, quella dei dati della partita, che a quel punto sono già fuori vista
-function keepPlayersInView(dialog, shot, playerSet) {
-  shot.style.top = '';
-  const shotStyle = getComputedStyle(shot);
-  if (shotStyle.position !== 'sticky') return;      // finestra bassa: lo screenshot scorre con il resto (style.css)
-  const style = getComputedStyle(dialog);
-  // Fermo, lo screenshot parte dal bordo della finestra (top = -padding): sotto servono giocatori, pulsanti e margine
-  const below = playerSet.parentElement.getBoundingClientRect().bottom - playerSet.getBoundingClientRect().top;
-  const free = dialog.clientHeight - parseFloat(style.paddingBottom) - shot.offsetHeight - parseFloat(shotStyle.marginBottom) - below;
-  shot.style.top = `${Math.min(0, free) - parseFloat(style.paddingTop)}px`;
+// Screenshot e caselle sempre tutti in vista, senza barra di scorrimento (chiesto dall'utente il 22/12): lo screenshot
+// prende l'altezza che resta sotto la massima della finestra di correzione, togliendo tutto il resto (titolo, avvisi,
+// caselle, pulsanti). Il resto non dipende dallo screenshot, quindi il calcolo non oscilla. Sotto MIN_SHOT lo
+// screenshot non si legge più: in una finestra del browser così bassa si torna a scorrere
+const MIN_SHOT = 160;
+function fitShot(dialog, image) {
+  if (!image.isConnected) return;      // screenshot assente (noScreenshot)
+  const borders = dialog.offsetHeight - dialog.clientHeight;
+  const rest = dialog.scrollHeight - image.offsetHeight;
+  const room = Math.floor(parseFloat(getComputedStyle(dialog).maxHeight) - borders - rest);
+  image.style.maxHeight = `${Math.max(MIN_SHOT, room)}px`;
 }
 
-// Lo screenshot con una lente che segue il mouse, come quella di ShareX ma meno forte: ZOOM volte la misura mostrata
-// (con un 21:9 di 3440 px nella finestra larga 1200 è poco meno della risoluzione originale), per leggere cifre e nomi
-// piccoli. Era 3: l'utente la voleva un po' meno forte
-const ZOOM = 2.5;
+// Lo screenshot con una lente che segue il mouse, come quella di ShareX ma meno forte, per leggere cifre e nomi
+// piccoli. Lo zoom cresce quanto più lo screenshot è rimpicciolito rispetto alla larghezza della finestra (fitShot), così
+// nella lente cifre e nomi restano grandi più o meno come prima (deciso da Claude il 22/12, l'utente ha chiesto delle
+// soglie). A piena larghezza 2,5 volte la misura mostrata: con un 21:9 di 3440 px è poco meno della risoluzione
+// originale (era 3, l'utente la voleva un po' meno forte). Coppie [larghezza mostrata / disponibile almeno, zoom]
+const ZOOMS = [[0.9, 2.5], [0.75, 3], [0.6, 3.5], [0.45, 4], [0, 5]];
 // La lente è fixed, rispetto alla finestra del browser, e sta fuori dal riquadro dello screenshot, direttamente nella
-// finestra di correzione: lì dentro (è sticky) in Firefox, usando la rotella, allungava il riquadro e lo screenshot
-// scendeva sopra le caselle (segnalato dall'utente)
+// finestra di correzione: dentro il riquadro sticky di una volta, in Firefox, la rotella lo allungava (segnalato
+// dall'utente)
 const LENS = 288;      // diametro in px, come in .lens di style.css
 function magnified(image) {
   const lens = el('div', { class: 'lens', hidden: true });
   const move = ({ clientX, clientY }) => {
     const box = image.getBoundingClientRect();
     const [x, y] = [clientX - box.left, clientY - box.top];
+    const shown = box.width / image.parentElement.clientWidth;
+    const zoom = ZOOMS.find(([least]) => shown >= least)[1];
     if (!lens.isConnected) image.closest('dialog').append(lens);
     lens.hidden = false;
     Object.assign(lens.style, {
       left: `${clientX - LENS / 2}px`, top: `${clientY - LENS / 2}px`,
       backgroundImage: `url("${image.currentSrc || image.src}")`,
-      backgroundSize: `${box.width * ZOOM}px ${box.height * ZOOM}px`,
-      backgroundPosition: `${LENS / 2 - x * ZOOM}px ${LENS / 2 - y * ZOOM}px`,
+      backgroundSize: `${box.width * zoom}px ${box.height * zoom}px`,
+      backgroundPosition: `${LENS / 2 - x * zoom}px ${LENS / 2 - y * zoom}px`,
     });
   };
   const hide = () => { lens.hidden = true; };

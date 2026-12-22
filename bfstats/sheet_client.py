@@ -68,7 +68,7 @@ class SheetClient:
             raise SheetError("L'indirizzo dello script deve iniziare con https://script.google.com/: ricontrolla i "
                              "passaggi di \"Come collegarlo\" nelle Impostazioni")
         self._url, self._token = url, token
-        self._labels = {}           # intestazioni trovate in ogni tabella
+        self._headers = {}          # (chiavi, intestazioni) trovate in ogni tabella
         self.outdated = False       # si scopre dalla prima risposta dello script
 
     def read(self, tables):
@@ -76,23 +76,34 @@ class SheetClient:
         found = self._call(action="read", sheets=[table.name for table in tables])["tables"]
         result = {}
         for name, values in found.items():
-            keys, self._labels[name] = values[:2] if values else ([], None)
+            if values:
+                self._headers[name] = values[:2]
+            keys = values[0] if values else []
             rows = [dict(zip(keys, row)) for row in values[2:]]
             result[name] = {row["id"]: row for row in rows if row.get("id")}
         return result
 
     def write_changes(self, table, rows, remote, copies=()):
-        """Scrive solo le righe diverse da quelle lette e toglie quelle delle copie (gli id)."""
-        changed = [row for row in rows if _differs(table, row, remote.get(row["id"]))]
-        labels = self._labels.get(table.name)
+        """Scrive solo le righe diverse da quelle lette e toglie quelle delle copie (gli id).
+
+        Il foglio scrive per posizione: se il programma ha tolto una colonna, quelle dopo si sono spostate. Allora
+        riscrive tutte le righe e svuota le colonne del programma rimaste in più a destra (non quelle aggiunte a mano,
+        che non hanno la chiave nella riga 1)."""
+        keys, labels = self._headers.get(table.name, ([], None))
+        table_keys = [column.key for column in table.columns]
+        moved = any(old != new for old, new in zip(keys, table_keys))
+        stale = max((i + 1 for i, key in enumerate(keys) if key), default=0) - len(table_keys)
+        changed = [row for row in rows if moved or _differs(table, row, remote.get(row["id"]))]
         old_labels = labels is not None and labels[:len(table.labels)] != table.labels
-        if changed or copies or old_labels:
+        if changed or copies or old_labels or stale > 0:
+            blank = [""] * max(stale, 0)
             self._call(
                 action="write",
                 sheet=table.name,
                 hide_id=table.hide_id,
-                columns=[{"key": c.key, "label": c.label, "kind": c.kind} for c in table.columns],
-                rows=[table.written(row) for row in changed],
+                columns=[{"key": c.key, "label": c.label, "kind": c.kind} for c in table.columns]
+                + [{"key": "", "label": "", "kind": "text"} for _ in blank],
+                rows=[table.written(row) + blank for row in changed],
                 deleted=sorted(copies),
             )
 

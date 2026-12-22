@@ -32,9 +32,8 @@ function readPlayers(match) {
       assists,
       highlight: match[`p${slot}_highlight`],
       highlightValue: match[`p${slot}_highlight_value`],
-      // Dai totali ufficiali, solo in alcune partite: i danni ai giocatori e, a parte, quelli ai veicoli
+      // Dai totali ufficiali, solo in alcune partite
       damage: match[`p${slot}_damage`],
-      vehicleDamage: match[`p${slot}_vehicle_damage`],
       // Solo nelle ranked: gli RP della partita, prima del costo d'ingresso
       rankedPoints: isRanked(match) ? matchRankedPoints(match, kills, assists) : null,
     };
@@ -51,12 +50,11 @@ export function withAliases(matches, aliases = {}) {
 }
 
 // Le stesse partite con i soli danni dell'utente: quelli dei teammates, spenti nelle Impostazioni, non si mostrano
-const DAMAGE_FIELDS = ['damage', 'vehicle_damage'];
 export function withoutTeammateDamage(matches, me) {
   return matches.map((match) => ({
     ...match,
     ...Object.fromEntries(SLOTS.filter((slot) => match[`p${slot}_name`] !== me)
-      .flatMap((slot) => DAMAGE_FIELDS.map((field) => [`p${slot}_${field}`, null]))),
+      .map((slot) => [`p${slot}_damage`, null])),
   }));
 }
 
@@ -274,8 +272,6 @@ export function summarize(games) {
     damage: mean('damage'),
     rankedPoints: mean('rankedPoints'),
     damageMatches: games.filter(({ player }) => isNumber(player.damage)).length,
-    vehicleDamage: mean('vehicleDamage'),
-    vehicleDamageMatches: games.filter(({ player }) => isNumber(player.vehicleDamage)).length,
     killDeath: perDeath(sum(of('kills'))),
     kda: perDeath(sum(of('kills')) + sum(of('assists'))),
     killsPerMinute: perMinute('kills'),

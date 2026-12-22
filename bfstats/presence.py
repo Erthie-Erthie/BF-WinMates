@@ -25,6 +25,10 @@ class Presence:
             self._open_pages -= 1
             self._last_seen = time.monotonic()
 
+    def has_pages(self):
+        with self._lock:
+            return self._open_pages > 0
+
     def is_over(self):
         with self._lock:
             return not self._open_pages and time.monotonic() - self._last_seen > self._grace

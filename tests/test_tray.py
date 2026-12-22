@@ -1,7 +1,7 @@
 import tempfile
 import unittest
 
-from bfstats import hotkey, tray
+from bfstats import hotkey, page_window, tray
 from bfstats.config import Config
 
 
@@ -48,6 +48,23 @@ class MenuTest(unittest.TestCase):
 
     def test_off_by_default(self):
         self.assertFalse(Config().tray_icon)
+
+
+class PageWindowTest(unittest.TestCase):
+    WINDOWS = [(1, "YouTube — Mozilla Firefox"), (2, "BF WinMates — Mozilla Firefox"), (3, "Gmail - Google Chrome")]
+
+    def test_the_window_showing_the_page(self):
+        self.assertEqual(page_window.choose(self.WINDOWS, page_open=True), 2)
+
+    def test_page_in_a_hidden_tab_brings_the_top_browser(self):
+        self.assertEqual(page_window.choose([self.WINDOWS[0], self.WINDOWS[2]], page_open=True), 1)
+
+    def test_no_page_open_means_opening_one(self):
+        self.assertIsNone(page_window.choose([self.WINDOWS[0]], page_open=False))
+        self.assertIsNone(page_window.choose([], page_open=True))
+
+    def test_other_titles_with_the_name_do_not_count(self):
+        self.assertIsNone(page_window.choose([(4, "BF WinMatesX - Google Chrome")], page_open=False))
 
 
 if __name__ == "__main__":

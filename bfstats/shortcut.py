@@ -18,22 +18,16 @@ $link.Save()
 """
 
 
-ICON = DATA_DIR / "icon.ico"        # anche per l'area di notifica (tray.py)
-
-
-def make_icon():
-    """Lo stesso disegno della scheda del browser (docs/icon.svg), già trasformato in PNG da tools/build_icon.py."""
-    ICON.parent.mkdir(parents=True, exist_ok=True)
-    Image.open(PROJECT_DIR / "docs" / "icon.png").save(ICON, sizes=[(16, 16), (32, 32), (48, 48), (256, 256)])
-    return ICON
-
-
 def main():
+    icon = DATA_DIR / "icon.ico"
+    icon.parent.mkdir(parents=True, exist_ok=True)
+    # Lo stesso disegno della scheda del browser (docs/icon.svg), già trasformato in PNG da tools/build_icon.py
+    Image.open(PROJECT_DIR / "docs" / "icon.png").save(icon, sizes=[(16, 16), (32, 32), (48, 48), (256, 256)])
     values = {
         "BF_NAME": NAME,
         "BF_TARGET": PROJECT_DIR / ".venv" / "Scripts" / "pythonw.exe",     # senza terminale
         "BF_FOLDER": PROJECT_DIR,
-        "BF_ICON": make_icon(),
+        "BF_ICON": icon,
     }
     subprocess.run(
         ["powershell", "-NoProfile", "-Command", _CREATE_SHORTCUT],

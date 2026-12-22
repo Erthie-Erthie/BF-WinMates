@@ -73,6 +73,7 @@ class _Handler(BaseHTTPRequestHandler):
             "/api/update": lambda data: {"installed": self.app.update_program()},
             "/api/find-ea-user": lambda data: {"user_id": official.find_user_id(data["ea_id"])},
             "/api/show-file": lambda data: self.app.show_file(data["file"]),
+            "/api/delete-unused-files": lambda data: {"deleted": self.app.delete_unused_files()},
             "/api/choose-folder": lambda data: {"folder": self.app.choose_folder()},
         }
         action = actions.get(self.path)

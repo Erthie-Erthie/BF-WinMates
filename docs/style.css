@@ -84,6 +84,8 @@ nav .game, nav .tools { display: flex; }
 nav .tools { flex-shrink: 0; }
 nav button.main { color: var(--text); font: 700 17px/1 var(--display); letter-spacing: 0.02em; padding-inline: 12px; }
 nav .tools button { font-size: 13px; padding-inline: 8px; white-space: nowrap; }
+/* Il numero dei problemi accanto a Controlli: staccato dal nome anche con più cifre */
+nav .tools .badge { margin-left: 2px; }
 /* Pagina per gli amici: il link per scaricare il programma, in evidenza come un pulsante */
 nav .tools .download {
   align-self: center; display: grid; justify-items: center; gap: 1px; padding: 6px 16px; border-radius: 4px;
@@ -217,6 +219,9 @@ button.primary:hover:not(:disabled) { background: #ff8a4d; }
 .card > .note { margin-bottom: 12px; }
 .card > h2 + .note { margin-top: -10px; }
 h2.explained { width: fit-content; }
+/* Il numero di partite della tabella, sulla riga del titolo (matchList in views/matches.js) */
+.card.counted { position: relative; }
+.card.counted > .count { position: absolute; top: 18px; right: 18px; line-height: 24px; font-size: 14px; color: var(--text-2); }
 .explain {
   position: relative; display: inline-grid; place-items: center; width: 18px; height: 18px; margin-left: 8px; padding: 0;
   border-radius: 50%; color: var(--text-2); font: 600 12px/1 system-ui, sans-serif; letter-spacing: 0; text-transform: none;
@@ -562,13 +567,10 @@ dialog legend { font-weight: 600; margin-bottom: 4px; padding: 0; }
 .fields label { display: grid; gap: 2px; font-size: 12px; color: var(--text-2); }
 .fields input { width: 100%; color: var(--text); }
 .fields .wrong input, .player-fields .wrong input { border: 2px solid var(--warning); }
-/* Finestra di correzione: lo screenshot resta in alto mentre si scorre (-20px: il padding della finestra); la X sopra */
-dialog.edit { scroll-padding-top: 0; overflow-anchor: none; }     /* lo scorrimento lo decide solo chi scorre */
-dialog.edit > .close { z-index: 3; }
-dialog.edit .shot { position: sticky; top: -20px; z-index: 2; margin: 0 -20px 4px; padding: 8px 20px; background: var(--surface); }
-dialog.edit .shot img { display: block; margin: 0; cursor: crosshair; }
-/* Con una finestra bassa lo screenshot fermo coprirebbe tutte le caselle: lì scorre con il resto */
-@media (max-height: 899px) { dialog.edit .shot { position: relative; } }
+/* Finestra di correzione: l'altezza massima dello screenshot la calcola fitShot (views/matches.js) perché tutto stia
+   nella finestra senza scorrere; rimpicciolito, resta centrato */
+dialog.edit .shot { margin: 0 0 8px; }
+dialog.edit .shot img { display: block; width: auto; max-width: 100%; height: auto; margin: 0 auto; cursor: crosshair; }
 /* La lente sullo screenshot (magnified in views/matches.js) */
 .lens {
   position: fixed; z-index: 4; width: 288px; height: 288px; border-radius: 50%; pointer-events: none;
@@ -583,6 +585,8 @@ dialog.edit input { font-size: 13px; }
 .player-fields .who { font-size: 13px; font-weight: 600; white-space: nowrap; padding-right: 4px; }
 .player-fields input { width: 100%; color: var(--text); }
 .actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.actions.unused { margin-top: 12px; }
+.actions.unused p { margin: 0; }
 
 @media (max-width: 700px) {
   .topbar { position: relative; padding: 8px 16px; }     /* relative: resta davanti all'immagine */

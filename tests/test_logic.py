@@ -16,7 +16,7 @@ from urllib.request import urlopen
 from bfstats import damage, official, recorder, sheet_client, sheets
 from bfstats.app import App
 from bfstats.checks import find_issues, small_squad
-from bfstats.columns import COLUMNS, CONFIRMED, MULTIPLAYER_MODES, PLAYER_NUMBERS, RANKED, SQUAD_SIZE, parse_value
+from bfstats.columns import COLUMNS, CONFIRMED, Column, MULTIPLAYER_MODES, PLAYER_NUMBERS, RANKED, SQUAD_SIZE, parse_value
 from bfstats.config import Config
 from bfstats.importer import import_folder, played_at
 from bfstats.names import NameBook, rename, skeleton
@@ -450,6 +450,46 @@ class FormulaTest(unittest.TestCase):
         call.assert_not_called()
 
 
+class PositionalSheet(sheet_client.SheetClient):
+    """Come google/Code.gs: scrive le celle per posizione e non toglie mai colonne."""
+
+    def __init__(self, values):
+        super().__init__("https://script.google.com/macros/s/prova/exec", "")
+        self.values, self.writes = values, 0       # chiavi, intestazioni, righe
+
+    def _call(self, action, **request):
+        if action == "read":
+            return {"tables": {name: copy.deepcopy(self.values) for name in request["sheets"]}}
+        self.writes += 1
+        width = len(request["columns"])
+        self.values[0][:width] = [column["key"] for column in request["columns"]]
+        self.values[1][:width] = [column["label"] for column in request["columns"]]
+        lines = {line[0]: line for line in self.values[2:]}
+        for cells in request["rows"]:
+            if cells[0] in lines:
+                lines[cells[0]][:width] = cells
+            else:
+                self.values.append(list(cells))
+        return {"ok": True}
+
+
+class RemovedColumnTest(unittest.TestCase):
+    """Una colonna tolta dal programma sposta quelle dopo: il foglio si riscrive e la colonna in più si svuota."""
+
+    def test_columns_after_a_removed_one_are_rewritten(self):
+        table = sheet_client.Table("Prova", [Column(key, key.upper(), "text") for key in ("id", "a", "b", "c")])
+        sheet = PositionalSheet([["id", "a", "tolta", "b", "c", ""], ["ID", "A", "TOLTA", "B", "C", "Note mie"],
+                                 ["p-1", "1", "9", "2", "3", "mia"], ["p-2", "4", "9", "5", "6", ""]])
+        rows = [{"id": "p-1", "a": "1", "b": "2", "c": "3"}, {"id": "p-2", "a": "4", "b": "5", "c": "6"}]
+        remote = sheet.read([table])["Prova"]
+        self.assertEqual(remote["p-1"]["c"], "3")
+        sheet.write_changes(table, rows, remote)
+        self.assertEqual(sheet.values, [["id", "a", "b", "c", "", ""], ["ID", "A", "B", "C", "", "Note mie"],
+                                        ["p-1", "1", "2", "3", "", "mia"], ["p-2", "4", "5", "6", "", ""]])
+        sheet.write_changes(table, rows, sheet.read([table])["Prova"])
+        self.assertEqual(sheet.writes, 1)      # poi non c'è più niente da scrivere
+
+
 class SheetBackupTest(unittest.TestCase):
     """Nickname controllati e totali ufficiali passano da un PC all'altro tramite il foglio."""
 
@@ -652,30 +692,21 @@ class DamageTest(unittest.TestCase):
         self.assertEqual(damage.fill(self.storage), 1)
         self.assertEqual(self.storage.match("p-1")["p1_damage"], 2500)
 
-    def test_vehicle_damage_is_separate(self):
-        """Senza il campo nella risposta i danni ai veicoli sono zero: l'API lo dà solo dopo i primi."""
-        before = {"matches": 10, "damage": 20000, "kills": 30, "deaths": 10, "assists": 5}
+    def test_vehicle_damage_is_not_kept(self):
+        """I danni ai veicoli dei totali ufficiali non si usano, e quelli salvati prima si tolgono all'apertura."""
+        before = {"matches": 10, "damage": 20000, "vehicle_damage": 500, "kills": 30, "deaths": 10, "assists": 5}
         self.read("15:00", **{"42": before})
         self.read("15:30", **{"42": {**before, "matches": 11, "damage": 22500, "vehicle_damage": 800, "kills": 33}})
         self.storage.save_match(make_match(mode="Quad", time="15:25"))
+        self.storage.save_match(make_match("p-2", p2_vehicle_damage=300, p2_damage=1000))
         damage.fill(self.storage)
-        match = self.storage.match("p-1")
-        self.assertEqual((match["p1_damage"], match["p1_vehicle_damage"]), (2500, 800))
-
-    def test_readings_saved_before_vehicle_damage_are_completed(self):
-        before = {"matches": 10, "damage": 20000, "kills": 30, "deaths": 10, "assists": 5}
-        self.storage.save_damage_baseline("42", {"taken_at": "2026-01-02T14:00:00", "counts": {"Season5 Quad": before}})
-        played = {**before, "matches": 11, "damage": 22500, "vehicle_damage": 5000, "kills": 33}
-        self.read("15:00", **{"42": played})        # il totale dei danni ai veicoli non è di questa partita
-        self.read("15:30", **{"42": played})        # nessuna partita: la lettura vecchia prende i danni ai veicoli
-        self.read("16:00", **{"42": {**played, "matches": 12, "damage": 24000, "vehicle_damage": 5300, "kills": 35}})
-        events = sorted(self.storage.damage_events(), key=lambda event: event["until"])
-        self.assertEqual([event["vehicle_damage"] for event in events], [None, 300])
-        self.storage.save_match(make_match(mode="Quad", time="14:55"))
-        damage.fill(self.storage)
-        match = self.storage.match("p-1")
-        self.assertEqual(match["p1_damage"], 2500)
-        self.assertNotIn("p1_vehicle_damage", match)
+        self.assertEqual(self.storage.match("p-1")["p1_damage"], 2500)
+        self.assertTrue(all("vehicle_damage" not in event for event in self.storage.damage_events()))
+        self.storage.save_damage_event({"id": "vecchio", "until": "2026-01-01T10:00", "vehicle_damage": 300})
+        reopened = Storage(self.storage._path)
+        self.assertTrue(all("vehicle_damage" not in key for match in reopened.matches() for key in match))
+        self.assertTrue(all("vehicle_damage" not in event for event in reopened.damage_events()))
+        self.assertEqual(reopened.match("p-2")["p2_damage"], 1000)
 
     def test_two_matches_between_readings_are_not_split(self):
         before = {"matches": 10, "damage": 20000, "kills": 30, "deaths": 10, "assists": 5}
@@ -703,7 +734,6 @@ class DamageTest(unittest.TestCase):
         self.storage.save_match(make_match("p-4", mode="Trio", **{**players, **known, "p4_damage": 5}))  # Trio: 3 posti
         self.assertEqual(damage.fill(self.storage), 1)
         self.assertEqual(self.storage.match("p-1")["p4_damage"], 200)
-        self.assertNotIn("p4_vehicle_damage", self.storage.match("p-1"))
         self.assertEqual(damage.fill(self.storage), 0)
         incomplete = make_match("p-5", mode="Quad", p3_name="Altro", p3_kills=0, p1_damage=400, p2_damage=300)
         self.assertIsNone(damage._by_subtraction(incomplete))      # il quarto è uscito: il totale può avere i suoi
@@ -1146,6 +1176,19 @@ class ShowFileTest(unittest.TestCase):
                     with self.subTest(file), self.assertRaisesRegex(ValueError, "non è più"):
                         app.show_file(file)
                 run.assert_not_called()
+
+    def test_only_unused_files_go_to_the_recycle_bin(self):
+        with tempfile.TemporaryDirectory() as folder:
+            storage = Storage(Path(folder) / "t.db")
+            shot, wrong, other, gone = (Path(folder) / name for name in ("a.png", "no.png", "x.jpg", "via.png"))
+            for path in (shot, wrong, other):
+                path.touch()
+            storage.save_file(str(shot), "1", "p-1")
+            for path in (wrong, other, gone):      # gone: non è più nella cartella
+                storage.save_file(str(path), "1", error="non è una partita")
+            with patch("bfstats.recycle_bin.move_to_recycle_bin") as move:
+                self.assertEqual(App(Config(), storage).delete_unused_files(), 2)
+            move.assert_called_once_with([str(wrong), str(other)])
 
 
 class ParseValueTest(unittest.TestCase):

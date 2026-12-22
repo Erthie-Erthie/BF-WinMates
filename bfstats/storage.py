@@ -74,6 +74,7 @@ class Storage:
                                   ("accounts", "tracked INTEGER NOT NULL DEFAULT 1")):
                 if column.split()[0] not in {row[1] for row in db.execute(f"PRAGMA table_info({table})")}:
                     db.execute(f"ALTER TABLE {table} ADD COLUMN {column}")
+            _forget_removed_data(db)
 
     def _connect(self):
         return sqlite3.connect(self._path, timeout=10)
@@ -256,3 +257,17 @@ class Storage:
 
 def _now():
     return datetime.now().isoformat(timespec="seconds")
+
+
+# Dati tolti dal programma (chiesto dall'utente il 22/12/2026): i danni ai veicoli dei giocatori
+REMOVED_SUFFIX = "vehicle_damage"
+
+
+def _forget_removed_data(db):
+    """Toglie dalle partite e dai danni salvati i dati che il programma non usa più."""
+    with db:
+        for table in ("matches", "damage_events"):
+            rows = db.execute(f"SELECT id, data FROM {table} WHERE data LIKE ?", (f"%{REMOVED_SUFFIX}%",)).fetchall()
+            for row_id, data in rows:
+                kept = {key: value for key, value in json.loads(data).items() if not key.endswith(REMOVED_SUFFIX)}
+                db.execute(f"UPDATE {table} SET data = ? WHERE id = ?", (json.dumps(kept, ensure_ascii=False), row_id))
