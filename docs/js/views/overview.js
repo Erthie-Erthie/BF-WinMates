@@ -1,12 +1,12 @@
 // Personal Stats del giocatore scelto: numeri principali, migliori partite e andamento.
 // Con le ranked anche il rank e gli RP dell'utente (views/ranked.js).
-import { chartGrid, columnChart, lineChart } from '../charts.js';
+import { chartGrid, columnChart, lineChart, referenceIcon } from '../charts.js';
 import { readOnly } from '../data.js';
-import { el, heading } from '../dom.js';
+import { attachTooltip, el, heading } from '../dom.js';
 import * as format from '../format.js';
 import { t } from '../i18n.js';
 import {
-  bestGames, byDay, chosenModes, filterMatches, filterOthers, gamesOf, levels, modeLabel, officialGames, placements,
+  bestGames, byDayRunning, chosenModes, filterMatches, filterOthers, gamesOf, levels, modeLabel, officialGames, placements,
   players, RANKED, summarize, VICTORY,
 } from '../stats.js';
 import { comparison, tile } from '../tiles.js';
@@ -22,7 +22,7 @@ export function overview({ matches, allMatches, others, filters, config, ranked_
   const withoutScreenshot = filterOthers(registered, filters);
   const games = [...gamesOf(filters.player, matches), ...officialGames(withoutScreenshot, filters.player)];
   const summary = summarize(games);
-  const days = byDay(games).slice(-LAST_DAYS);
+  const days = byDayRunning(games).slice(-LAST_DAYS);
   // Le migliori partite hanno già il loro periodo: il filtro non le riguarda
   const best = bestGames([
     ...gamesOf(filters.player, filterMatches(allMatches, { ...filters, days: 0, otherModes: filters.otherModes && isMe })),
@@ -147,28 +147,66 @@ export function matchBadge({ official, outcome, placement }) {
   return el('span', { class: `place ${outcome === VICTORY ? 'first' : ''}` }, outcome === VICTORY ? t('Vinta') : t('Persa'));
 }
 
-// Media di ogni giorno, con il numero di partite giocate scritto nella barra
+// Le due letture dei grafici giornalieri: confronto con la media del periodo o con quella fino a ogni giorno
+const averageModes = () => [
+  {
+    key: 'period', running: false, label: t('Media del periodo'),
+    help: t('La linea tratteggiata è la media di tutte le partite del periodo. Le barre verdi indicano i giorni sopra questa media, quelle rosse i giorni sotto.'),
+  },
+  {
+    key: 'running', running: true, label: t('Media progressiva'),
+    help: t('La linea tratteggiata è, per ogni giorno, la media di tutte le partite giocate fino a quel giorno compreso: mostra come la media cresce o cala nel tempo. Ogni barra è verde se il giorno supera la media raggiunta in quel giorno, rossa se resta sotto.'),
+  },
+];
+
+// Media di ogni giorno, con il numero di partite giocate scritto nella barra. La lettura scelta resta nel browser
 function dailyChart(title, days, field, show, mean) {
+  const storageKey = `average-mode-${field}`;
+  const chart = (running) => columnChart(days.map((day) => ({
+    label: format.shortDate(day.date),
+    tableLabel: format.date(day.date),
+    value: day[field],
+    reference: day.sofar[field],
+    count: day.matches,
+    title: show(day[field]),
+    lines: [
+      format.date(day.date),
+      day.matches === 1
+        ? t('{n} partita, {wins} vinte, {top3} in top 3', { n: day.matches, wins: day.wins, top3: day.top3 })
+        : t('{n} partite, {wins} vinte, {top3} in top 3', { n: day.matches, wins: day.wins, top3: day.top3 }),
+      ...(running ? [t('Media fino a quel giorno: {value}', { value: show(day.sofar[field]) })] : []),
+    ],
+  })), {
+    format: show, axisFormat: format.whole, valueLabel: title, countLabel: t('Partite'),
+    reference: running
+      ? { label: t('Media'), tableLabel: t('Media fino a quel giorno') }
+      : { label: t('Media'), value: mean },
+  });
   return {
     key: `${field}-giorno`,
     title,
     note: t('Ultimi {n} giorni di gioco. Il numero nella barra indica le partite giocate quel giorno', { n: LAST_DAYS }),
-    draw: () => columnChart(days.map((day) => ({
-      label: format.shortDate(day.date),
-      tableLabel: format.date(day.date),
-      value: day[field],
-      count: day.matches,
-      title: show(day[field]),
-      lines: [
-        format.date(day.date),
-        day.matches === 1
-          ? t('{n} partita, {wins} vinte, {top3} in top 3', { n: day.matches, wins: day.wins, top3: day.top3 })
-          : t('{n} partite, {wins} vinte, {top3} in top 3', { n: day.matches, wins: day.wins, top3: day.top3 }),
-      ],
-    })), {
-      format: show, axisFormat: format.whole, valueLabel: title, countLabel: t('Partite'),
-      reference: { label: t('Media'), value: mean },
-    }),
+    draw: () => {
+      const modes = averageModes();
+      const holder = el('div');
+      const choose = (chosen) => {
+        buttons.forEach((button, i) => button.setAttribute('aria-pressed', String(modes[i] === chosen)));
+        holder.replaceChildren(chart(chosen.running));
+      };
+      const buttons = modes.map((mode) => {
+        const button = el('button', {
+          type: 'button', 'aria-label': `${mode.label}. ${mode.help}`,
+          onclick: () => {
+            localStorage.setItem(storageKey, mode.key);
+            choose(mode);
+          },
+        }, referenceIcon(mode.running));
+        attachTooltip(button, mode.label, [mode.help]);
+        return button;
+      });
+      choose(modes.find(({ key }) => key === localStorage.getItem(storageKey)) ?? modes[0]);
+      return el('div', {}, el('div', { class: 'average-modes', role: 'group', 'aria-label': t('Media di confronto') }, buttons), holder);
+    },
   };
 }
 

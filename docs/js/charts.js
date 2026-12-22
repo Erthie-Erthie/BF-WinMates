@@ -18,9 +18,11 @@ function svg(tag, attributes = {}, ...children) {
   return node;
 }
 
-// data: [{ label, value, count?: numero scritto nella barra, muted?, title, lines }]
-// options: { format, axisFormat?, valueLabel, countLabel?, legend?: [evidenziate, altre], reference?: { label, value } }
-// Con reference le barre sopra sono verdi e quelle sotto rosse
+// data: [{ label, value, count?: numero scritto nella barra, muted?, reference?, title, lines }]
+// options: { format, axisFormat?, valueLabel, countLabel?, legend?: [evidenziate, altre],
+//   reference?: { label, value?, tableLabel? } }
+// Con reference le barre sopra la linea sono verdi e quelle sotto rosse. Senza value la linea passa per il
+// `reference` di ogni barra (es. la media fino a quel giorno) e i suoi valori sono anche nella tabella
 export function columnChart(data, options) {
   return el('div', {}, options.legend ? legend(options.legend) : null,
     responsive((width) => drawColumns(data, options, width)), dataTable(data, options));
@@ -107,12 +109,18 @@ function drawLine(data, { format, valueLabel }, width) {
   return chart;
 }
 
+// Il valore della linea di riferimento per ogni barra: uno solo per tutte o quello di ciascuna
+const referenceValues = (data, reference) => (
+  reference ? data.map((item) => (reference.value ?? item.reference)) : data.map(() => NaN));
+
 function drawColumns(data, { format, axisFormat = format, reference, valueLabel }, width) {
-  const hasReference = Number.isFinite(reference?.value);
+  const references = referenceValues(data, reference);
+  const lastReference = references.findLast(Number.isFinite);
+  const hasReference = Number.isFinite(lastReference);
   const right = width - (hasReference ? REFERENCE_SPACE : MARGIN.right);
   const bottom = HEIGHT - MARGIN.bottom;
   // Si parte sempre da zero; sotto lo zero si va solo con valori negativi (gli RP, dopo il costo d'ingresso)
-  const values = [0, reference?.value || 0, ...data.map((item) => item.value || 0)];
+  const values = [0, ...references.map((value) => value || 0), ...data.map((item) => item.value || 0)];
   const ticks = niceTicks(Math.max(...values), Math.min(...values));
   const [low, high] = [ticks[0], ticks.at(-1)];
   const y = (value) => bottom - ((value - low) / (high - low)) * (bottom - MARGIN.top);
@@ -127,7 +135,7 @@ function drawColumns(data, { format, axisFormat = format, reference, valueLabel 
     const bar = svg('g', { class: 'bar' });
     if (item.value) {
       bar.append(svg('path', {
-        class: `mark ${item.muted ? 'muted' : hasReference ? versus(item.value, reference.value, format) : ''}`,
+        class: `mark ${item.muted ? 'muted' : versus(item.value, references[i], format)}`,
         d: roundedBar(center - barWidth / 2, y(item.value), barWidth, y(0)),
       }));
       const count = String(item.count ?? '');
@@ -147,20 +155,22 @@ function drawColumns(data, { format, axisFormat = format, reference, valueLabel 
   });
   chart.append(...bars);
   if (hasReference) {
+    // Dal bordo sinistro al centro di ogni barra, poi fino al nome a destra: piatta se il valore è uno solo
+    const points = references.flatMap((value, i) => (
+      Number.isFinite(value) ? [[MARGIN.left + band * (i + 0.5), y(value)]] : []));
+    const line = [[MARGIN.left, points[0][1]], ...points, [right, y(lastReference)]];
     chart.append(
-      svg('line', {
-        class: 'reference', x1: MARGIN.left, x2: right, y1: y(reference.value), y2: y(reference.value),
-      }),
-      svg('text', { x: right + 6, y: y(reference.value) - 3 }, reference.label),
-      svg('text', { class: 'reference-value', x: right + 6, y: y(reference.value) + 12 }, format(reference.value)),
+      svg('polyline', { class: 'reference', points: line.map((point) => point.join()).join(' ') }),
+      svg('text', { x: right + 6, y: y(lastReference) - 3 }, reference.label),
+      svg('text', { class: 'reference-value', x: right + 6, y: y(lastReference) + 12 }, format(lastReference)),
     );
   }
   return chart;
 }
 
-// Barra sopra la media verde, sotto rossa; uguale come appare (stesso arrotondamento) resta blu
+// Barra sopra la media verde, sotto rossa; uguale come appare (stesso arrotondamento) o senza media resta blu
 function versus(value, mean, format) {
-  if (format(value) === format(mean)) return '';
+  if (!Number.isFinite(mean) || format(value) === format(mean)) return '';
   return value > mean ? 'above' : 'below';
 }
 
@@ -186,12 +196,28 @@ function legend([strong, muted]) {
     el('span', {}, el('i'), strong), el('span', {}, el('i', { class: 'muted' }), muted));
 }
 
-function dataTable(data, { format, valueLabel, countLabel }) {
+function dataTable(data, { format, valueLabel, countLabel, reference }) {
+  const ownReferences = reference && !Number.isFinite(reference.value);
   return el('details', {}, el('summary', {}, t('Mostra i dati in tabella')), table([
     { label: t('Voce'), text: true, get: (item) => item.tableLabel ?? item.label },
     { label: valueLabel, get: (item) => item.value, show: format },
+    ...(ownReferences ? [{ label: reference.tableLabel ?? reference.label, get: (item) => item.reference, show: format }] : []),
     ...(countLabel ? [{ label: countLabel, get: (item) => item.count }] : []),
   ], data, { id: `dati-${valueLabel}` }));
+}
+
+// Icona di una modalità della linea di riferimento: quattro barre, verdi sopra la linea e rosse sotto, con la
+// linea piatta (una media sola) o in salita (la media fino a ogni barra)
+export function referenceIcon(running) {
+  const tops = running ? [9, 11, 5, 7] : [5, 12, 7, 11];
+  const [from, to] = running ? [13, 4] : [9, 9];
+  const lineAt = (x) => from + ((to - from) * x) / 24;
+  return svg('svg', { class: 'reference-icon', viewBox: '0 0 24 18', 'aria-hidden': 'true' },
+    ...tops.map((top, i) => {
+      const x = 1.5 + i * 6;
+      return svg('rect', { class: top < lineAt(x + 1.75) ? 'above' : 'below', x, y: top, width: 3.5, height: 17 - top, rx: 0.8 });
+    }),
+    svg('line', { x1: 0, y1: from, x2: 24, y2: to }));
 }
 
 // Barre orizzontali con il valore alla fine. data: [{ label, value, detail?, title, lines }]

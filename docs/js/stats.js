@@ -289,6 +289,12 @@ export function byDay(games) {
     .sort((a, b) => a.date.localeCompare(b.date));
 }
 
+// Come byDay, con in `sofar` i numeri di tutte le partite fino a quel giorno compreso
+export function byDayRunning(games) {
+  const dated = games.filter(({ match }) => match.date);
+  return byDay(dated).map((day) => ({ ...day, sofar: summarize(dated.filter(({ match }) => match.date <= day.date)) }));
+}
+
 // La crescita del livello: la prima partita, poi l'ultima di ogni giorno. [{ date, time, level, gained }]
 export function levels(games) {
   const known = games.filter(({ match, player }) => match.date && isNumber(player.level));

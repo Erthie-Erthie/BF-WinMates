@@ -1,9 +1,11 @@
 """Le operazioni disponibili all'interfaccia, senza dettagli HTTP."""
 import ctypes
+import os
 import subprocess
 import sys
 import threading
 from datetime import datetime
+from pathlib import Path
 
 from . import config as config_module
 from . import damage, official, recorder, recycle_bin, sheet_client, sheets, updates
@@ -201,6 +203,13 @@ class App:
             [sys.executable, "-c", _FOLDER_DIALOG, self.config.screenshots_dir],
             capture_output=True, encoding="utf-8", check=True)
         return result.stdout
+
+    def open_screenshots_dir(self):
+        """Apre in Esplora file la cartella salvata nelle impostazioni, non una scelta dalla pagina."""
+        folder = Path(self.config.screenshots_dir)
+        if not self.config.screenshots_dir or not folder.is_dir():
+            raise ValueError("La cartella non esiste su questo PC")
+        os.startfile(folder)
 
     def show_file(self, file):
         """Apre la cartella con lo screenshot selezionato. file: id della partita o percorso di un file

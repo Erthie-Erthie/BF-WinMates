@@ -75,6 +75,7 @@ class _Handler(BaseHTTPRequestHandler):
             "/api/show-file": lambda data: self.app.show_file(data["file"]),
             "/api/delete-unused-files": lambda data: {"deleted": self.app.delete_unused_files()},
             "/api/choose-folder": lambda data: {"folder": self.app.choose_folder()},
+            "/api/open-folder": lambda data: self.app.open_screenshots_dir(),
         }
         action = actions.get(self.path)
         if action is None:

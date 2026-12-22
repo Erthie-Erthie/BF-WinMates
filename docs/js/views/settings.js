@@ -80,7 +80,8 @@ export function settings({ config, version, capture, folder: usage, refresh }) {
     card(t('Screenshot'), t('Vengono lette anche le sottocartelle.'), screenshotGuide(config), el('div', { class: 'form' },
       el('label', {}, t('Il tuo nickname nel gioco'), input('nickname')),
       el('label', {}, t('Cartella'), el('div', { class: 'row' }, folder,
-        el('button', { type: 'button', onclick: choose }, t('Sfoglia…'))), folderUsage(usage))),
+        el('button', { type: 'button', onclick: choose }, t('Sfoglia…')),
+        config.screenshots_dir ? openFolderLink() : null), folderUsage(usage))),
       el('p', { class: 'note' }, t('I nickname scritti con caratteri non latini vengono letti solo se la lingua corrispondente è installata in Windows (Impostazioni > Data/ora e lingua > Lingua). In caso contrario il nickname non viene riconosciuto: il giocatore resta senza nome e i suoi dati non vengono attribuiti a nessuno finché non lo inserisci a mano nella partita.'))),
     captureCard(config, capture, folder),
     card(t('Foglio Google'), null, backupNotice(config), sheetGuide(config), el('div', { class: 'form' },
@@ -107,6 +108,20 @@ export function settings({ config, version, capture, folder: usage, refresh }) {
     version ? card(t('Versione del programma'), null, ...versionInfo(version).map((text) => el('p', {}, text)),
       version.development ? null : updateButton(version)) : null,
     el('div', { class: 'actions' }, el('button', { class: 'primary' }, t('Salva e aggiorna')), message));
+}
+
+// Come "Apri il foglio", ma la apre il programma in Esplora file: la cartella salvata, non quella scritta nella casella
+function openFolderLink() {
+  const open = async (event) => {
+    event.preventDefault();
+    try {
+      await send('open-folder');
+    } catch (problem) {
+      link.textContent = `⚠ ${translated(problem.message)}`;
+    }
+  };
+  const link = el('a', { href: '#', onclick: open }, t('Apri la cartella'));
+  return link;
 }
 
 function versionInfo({ installed, development, problem }) {
