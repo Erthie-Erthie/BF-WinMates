@@ -3,6 +3,7 @@
 Lo screenshot va nella cartella degli screenshot, con la sottocartella e il nome scelti nelle impostazioni, e si legge
 subito: mentre si gioca la pagina non si vede, quindi il risultato si sente e compare per qualche secondo in alto sullo
 schermo (toast.py). Se i numeri stanno ancora salendo (mancano i totali di squadra) si riprova da solo.
+Uno screenshot con gli stessi dati di uno già fatto (il tasto premuto due volte) non si tiene.
 """
 import re
 import threading
@@ -12,6 +13,7 @@ from datetime import datetime
 from pathlib import Path
 
 from . import checks, screen
+from .duplicates import is_identical
 from .hotkey import Hotkey, HotkeyError
 from .importer import IMAGE_TYPES
 from .names import NameBook
@@ -20,14 +22,16 @@ from .toast import Toasts
 
 ATTEMPTS = 3
 RETRY_SECONDS = 1.5
+RECENT_READINGS = 5
 _SQUAD_TOTALS = {"squad_kills", "squad_damage"}
 _TOKEN = re.compile(r"\{(\w+)\}")
 _NOT_ALLOWED = re.compile(r'[<>:"|?*\x00-\x1f]')        # caratteri che Windows non accetta nei nomi
 # Due note acute: a posto (anche con l'avviso blu, che dice qualcosa di insolito). Una nota bassa: da controllare.
-# Due note basse: non è la schermata giusta
+# Due note basse: non è la schermata giusta. Una nota acuta breve: già fatto, niente da fare
 _GOOD = [(880, 90), (1320, 150)]
 _SOUNDS = {"ok": _GOOD, "note": _GOOD, "problem": [(440, 500)], "wrong": [(330, 250), (247, 450)]}
-_KINDS = {"ok": "ok", "small": "note", "foreign": "note", "incomplete": "problem", "problem": "problem", "weapons": "problem", "wrong": "wrong", "error": "wrong"}
+_VERDICT_SOUNDS = {"already": [(880, 120)]}
+_KINDS = {"ok": "ok", "small": "note", "foreign": "note", "already": "note", "incomplete": "problem", "problem": "problem", "weapons": "problem", "wrong": "wrong", "error": "wrong"}
 # Il testo dell'avviso sullo schermo, nella lingua scelta nella pagina: (titolo, dettaglio)
 MESSAGES = {
     "it": {
@@ -37,6 +41,7 @@ MESSAGES = {
         "problem": ("Screenshot salvato, da controllare", "Alcuni dati mancano o non tornano: guarda in Controlli"),
         "weapons": ("Screenshot salvato, ma senza numeri", "È la schermata con le armi: premi F e rifallo"),
         "wrong": ("Screenshot non salvato", "Non è la schermata di fine partita"),
+        "already": ("Screenshot già fatto", "Uguale a quello di prima: non è stato salvato di nuovo"),
         "error": ("Screenshot non riuscito", "{error}"),
     },
     "en": {
@@ -46,6 +51,7 @@ MESSAGES = {
         "problem": ("Screenshot saved, needs checking", "Some data is missing or doesn't add up: see Review"),
         "weapons": ("Screenshot saved, but without numbers", "It's the screen with the weapons: press F and take it again"),
         "wrong": ("Screenshot not saved", "It isn't the end-of-match screen"),
+        "already": ("Screenshot already taken", "Same as the previous one: it wasn't saved again"),
         "error": ("Screenshot failed", "{error}"),
     },
 }
@@ -110,6 +116,7 @@ class Capturer:
         self._hotkey = None
         self._busy = threading.Lock()       # una pressione durante uno screenshot non ne fa un altro
         self._toasts = Toasts()
+        self._recent = []       # le ultime letture salvate, dalla più recente
         self.status = {"active": False, "error": "", "last": None}
 
     def apply(self):
@@ -145,7 +152,7 @@ class Capturer:
         try:
             self._toasts.show(title, detail.format(error=message, players=message), kind)
         finally:       # il suono anche se l'avviso non si può mostrare
-            for frequency, milliseconds in _SOUNDS[kind]:
+            for frequency, milliseconds in _VERDICT_SOUNDS.get(verdict, _SOUNDS[kind]):
                 winsound.Beep(frequency, milliseconds)
 
     def take(self):
@@ -167,5 +174,12 @@ class Capturer:
         if verdict == "wrong":
             path.unlink(missing_ok=True)
             return verdict, message, None
+        reading = read_match(path)      # già letto da judge: la lettura è ancora in memoria
+        names.apply(reading)
+        if any(is_identical(reading, match) for match in [*self._recent, *self._storage.matches()]):
+            path.unlink(missing_ok=True)
+            return "already", "", None
+        # Anche le letture non ancora importate: con il tasto premuto due volte l'importazione può essere in corso
+        self._recent = [reading, *self._recent][:RECENT_READINGS]
         self._on_saved()
         return verdict, message, path

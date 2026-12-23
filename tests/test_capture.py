@@ -5,13 +5,15 @@ import tempfile
 import unittest
 from datetime import datetime
 from pathlib import Path
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 from bfstats import capture, config, hotkey, toast
 from bfstats.capture import target_path
 from bfstats.config import Config
 from bfstats.importer import played_at
 from bfstats.names import NameBook
+from bfstats.storage import Storage
+from tests.test_logic import make_match
 
 NIGHT = datetime(2026, 12, 31, 21, 5, 9)
 
@@ -118,6 +120,44 @@ class Verdicts(unittest.TestCase):
         for verdict, kind in capture._KINDS.items():
             with self.subTest(verdict):
                 self.assertEqual(6 if kind in ("problem", "wrong") else 3.5, toast.SECONDS[kind])
+
+
+class Repeated(unittest.TestCase):
+    """Il tasto premuto due volte sulla stessa schermata: il secondo screenshot non si tiene."""
+
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.root = Path(folder.name)
+        self.saved = []
+        settings = Config(nickname="Io", screenshots_dir=str(self.root), capture_folder="", capture_file_name="shot")
+        self.capturer = capture.Capturer(settings, Storage(self.root / "test.db"), lambda: self.saved.append(1))
+
+    def take(self, match):
+        image = Mock()
+        image.save.side_effect = lambda path, quality: Path(path).write_bytes(b"jpg")
+        with patch.object(capture.screen, "grab", return_value=image), \
+                patch.object(capture, "read_match", side_effect=lambda path: dict(match)):
+            return self.capturer.take()
+
+    def test_same_screen_twice(self):
+        match = make_match(mode="Duo")
+        self.assertEqual("ok", self.take(match)[0])
+        verdict, _, path = self.take(match)
+        self.assertEqual(("already", None), (verdict, path))
+        self.assertEqual(["shot.jpg"], [file.name for file in self.root.glob("*.jpg")])
+        self.assertEqual(1, len(self.saved))        # importato una volta sola
+
+    def test_a_different_reading_is_kept(self):
+        """Anche solo un numero diverso: lo screenshot resta, e l'importazione sceglie la lettura migliore."""
+        self.assertEqual("ok", self.take(make_match(mode="Duo"))[0])
+        self.assertNotEqual("already", self.take(make_match(mode="Duo", p2_deaths=1))[0])
+        self.assertEqual(2, len(list(self.root.glob("*.jpg"))))
+
+    def test_message_in_every_language(self):
+        for language in capture.MESSAGES.values():
+            title, detail = language["already"]
+            toast.picture(title, detail, capture._KINDS["already"])
 
 
 class Hotkeys(unittest.TestCase):

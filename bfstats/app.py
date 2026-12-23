@@ -12,8 +12,8 @@ from . import damage, official, recorder, recycle_bin, sheet_client, sheets, upd
 from .capture import MESSAGES, Capturer
 from .checks import find_issues
 from .columns import COLUMNS, EDITABLE, NAME_KEYS, parse_value
-from .duplicates import merge_duplicates
-from .importer import folder_usage, import_folder
+from .duplicates import merge_duplicates, separated
+from .importer import folder_usage, import_folder, played_at
 from .names import rename, similar
 from .presence import Presence
 from .tray import Tray
@@ -61,6 +61,8 @@ class App:
             "others": others,
             "issues": issues,
             "rejected": self.storage.rejected_files(),
+            "retakes": [{"path": entry["path"], "file": Path(entry["path"]).name, "match_id": entry["match_id"]}
+                        for entry in self.storage.retakes() if not entry["accepted"]],
             "renames": self.storage.renames(),
             "aliases": self.storage.aliases(),
             "accounts": self.storage.accounts(),
@@ -220,6 +222,28 @@ class App:
             raise ValueError("Il file non è più su questo PC")
         subprocess.run(f'explorer /select,"{path}"')     # Esplora file restituisce sempre 1: non è un errore
 
+    def accept_retake(self, path):
+        """L'unione di uno screenshot rifatto è giusta: non compare più in Controlli."""
+        self.storage.accept_retake(path)
+
+    def split_retake(self, path):
+        """Lo screenshot unito alla partita di un altro diventa una partita sua; l'altra torna com'era."""
+        retakes = self.storage.retakes()
+        retake = next((entry for entry in retakes if entry["path"] == path), None)
+        current = retake and self.storage.match(retake["match_id"])
+        if current is None:
+            raise ValueError("Partita non trovata: ricarica la pagina")
+        later = [entry for entry in retakes[retakes.index(retake) + 1:] if entry["match_id"] == retake["match_id"]]
+        if later:       # la partita di prima non comprende quello unito dopo: andrebbe perso
+            raise ValueError(f"Dopo questo screenshot alla stessa partita è stato unito {Path(later[-1]['path']).name}: "
+                             "separa prima quello")
+        if self.storage.match(retake["new_id"]):
+            raise ValueError("Questo screenshot è già una partita")
+        file = Path(path)
+        date, hour = played_at(file) if file.exists() else (current.get("date"), current.get("time"))
+        self.storage.split_retake(path, *separated(retake, current, date, hour, file.name))
+        self.updater.start(only_sheet=True)
+
     def delete_unused_files(self):
         """Sposta nel Cestino i file non usati, solo quelli elencati in Controlli. Restituisce quanti."""
         files = [entry["file"] for entry in self.storage.rejected_files()]
@@ -308,13 +332,21 @@ class Updater:
         def progress(done, total):
             self.status["text"] = f"Lettura screenshot {done + 1} di {total}…"
 
+        def retakes():
+            return len(self._storage.retakes())
+
         self.status["text"] = "Ricerca di nuovi screenshot…"
+        before = retakes()
         try:
             added = import_folder(
                 self._config.screenshots_dir, self._storage, self._config.nickname, progress)
         finally:
             self.folder = folder_usage(self._config.screenshots_dir)
         self.status["text"] = {0: "Nessuna nuova partita", 1: "1 nuova partita"}.get(added, f"{added} nuove partite")
+        joined = retakes() - before
+        if joined:
+            self.status["text"] += (", 1 screenshot unito a un'altra partita: controlla in Controlli" if joined == 1
+                                    else f", {joined} screenshot uniti ad altre partite: controlla in Controlli")
 
     def _merge_duplicates(self):
         merged = len(merge_duplicates(self._storage))

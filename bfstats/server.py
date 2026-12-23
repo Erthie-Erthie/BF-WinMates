@@ -74,6 +74,8 @@ class _Handler(BaseHTTPRequestHandler):
             "/api/find-ea-user": lambda data: {"user_id": official.find_user_id(data["ea_id"])},
             "/api/show-file": lambda data: self.app.show_file(data["file"]),
             "/api/delete-unused-files": lambda data: {"deleted": self.app.delete_unused_files()},
+            "/api/retake/accept": lambda data: self.app.accept_retake(data["path"]),
+            "/api/retake/split": lambda data: self.app.split_retake(data["path"]),
             "/api/choose-folder": lambda data: {"folder": self.app.choose_folder()},
             "/api/open-folder": lambda data: self.app.open_screenshots_dir(),
         }

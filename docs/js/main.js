@@ -197,7 +197,7 @@ function notices() {
 }
 
 function drawTabs(current) {
-  const problems = Object.keys(state.issues).length + (state.rejected?.length ?? 0);
+  const problems = Object.keys(state.issues).length + (state.rejected?.length ?? 0) + (state.retakes?.length ?? 0);
   const tab = (view) => el('button', {
     class: view.group === 'main' ? 'main' : null, 'aria-current': view === current ? 'page' : null,
     onclick: () => { location.hash = view.id; }, onpointerenter: () => preload(view.hero),

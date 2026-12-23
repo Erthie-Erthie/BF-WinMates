@@ -55,6 +55,15 @@ CREATE TABLE IF NOT EXISTS damage_events (
     id TEXT PRIMARY KEY,
     data TEXT NOT NULL          -- i danni di una partita, in JSON (vedi damage.py)
 );
+CREATE TABLE IF NOT EXISTS retakes (
+    path TEXT PRIMARY KEY,      -- screenshot unito a una partita perché rifatto entro un minuto (duplicates.is_retake)
+    match_id TEXT NOT NULL,     -- la partita a cui è stato unito
+    new_id TEXT NOT NULL,       -- l'id della partita che diventa se lo si separa
+    before TEXT NOT NULL,       -- la partita prima dell'unione, in JSON
+    after TEXT NOT NULL,        -- la partita subito dopo: ciò che cambia poi sono correzioni
+    reading TEXT NOT NULL,      -- la lettura dello screenshot, in JSON
+    accepted INTEGER NOT NULL DEFAULT 0     -- 1: l'utente ha detto che l'unione è giusta
+);
 CREATE TABLE IF NOT EXISTS ranked_points (
     at TEXT PRIMARY KEY,        -- quando l'utente li ha letti nel gioco: AAAA-MM-GGTHH:MM
     points INTEGER,             -- gli RP; NULL se l'utente ha tolto la lettura
@@ -109,6 +118,7 @@ class Storage:
             db.execute("UPDATE matches SET data = ? WHERE id = ?",
                        (json.dumps(original, ensure_ascii=False), original["id"]))
             db.execute("UPDATE files SET match_id = ? WHERE match_id = ?", (original["id"], copy_id))
+            db.execute("UPDATE retakes SET match_id = ? WHERE match_id = ?", (original["id"], copy_id))
             db.execute("DELETE FROM matches WHERE id = ?", (copy_id,))
 
     def change_id(self, old, new):
@@ -118,6 +128,32 @@ class Storage:
             db.execute("UPDATE matches SET id = ?, data = ?, synced = NULL WHERE id = ?",
                        (new, json.dumps(match, ensure_ascii=False), old))
             db.execute("UPDATE files SET match_id = ? WHERE match_id = ?", (new, old))
+            db.execute("UPDATE retakes SET match_id = ? WHERE match_id = ?", (new, old))
+
+    # Screenshot rifatti entro un minuto e uniti alla partita del primo: l'utente può separarli
+    def save_retake(self, path, match_id, new_id, before, after, reading):
+        dump = lambda value: json.dumps(value, ensure_ascii=False)
+        self._execute("INSERT OR REPLACE INTO retakes VALUES (?, ?, ?, ?, ?, ?, 0)",
+                      path, match_id, new_id, dump(before), dump(after), dump(reading))
+
+    def retakes(self):
+        """Tutte, dalla prima unita: [{"path", "match_id", "new_id", "before", "after", "reading", "accepted"}]."""
+        rows = self._query("SELECT path, match_id, new_id, before, after, reading, accepted FROM retakes ORDER BY rowid")
+        return [{"path": path, "match_id": match_id, "new_id": new_id, "before": json.loads(before),
+                 "after": json.loads(after), "reading": json.loads(reading), "accepted": bool(accepted)}
+                for path, match_id, new_id, before, after, reading, accepted in rows]
+
+    def accept_retake(self, path):
+        self._execute("UPDATE retakes SET accepted = 1 WHERE path = ?", path)
+
+    def split_retake(self, path, restored, separated):
+        """La partita torna com'era prima dell'unione e lo screenshot diventa una partita sua."""
+        with closing(self._connect()) as db, db:
+            for match in (restored, separated):
+                db.execute("INSERT INTO matches (id, data) VALUES (?, ?) ON CONFLICT (id) DO UPDATE SET data = excluded.data",
+                           (match["id"], json.dumps(match, ensure_ascii=False)))
+            db.execute("UPDATE files SET match_id = ? WHERE path = ?", (separated["id"], path))
+            db.execute("DELETE FROM retakes WHERE path = ?", (path,))
 
     # Copia dell'ultima sincronizzazione
     def synced(self):

@@ -1,16 +1,21 @@
 """Cerca nuovi screenshot nella cartella scelta e li trasforma in partite."""
+import copy
 import hashlib
 import re
+import time
 from datetime import datetime
 from pathlib import Path
 
-from .columns import MAX_PLAYERS, PLAYER_NUMBERS, player_key
+from .columns import CONFIRMED, MAX_PLAYERS, PLAYER_NUMBERS, player_key
 from .config import default_screenshots_dir
-from .duplicates import fill_missing, find_same
+from .duplicates import SAME_MOMENT_SECONDS, fill_missing, find_same, is_better, is_retake, with_better_reading
 from .names import NameBook, includes
 from .reading.reader import NotAMatchScreenshot, read_match
 
 IMAGE_TYPES = {".png", ".jpg", ".jpeg", ".bmp", ".webp"}
+# Entro quanto da uno screenshot la sua partita può ancora essere sostituita da una lettura migliore: dopo, l'utente
+# potrebbe averla corretta a mano
+RECENT_SECONDS = 600
 # Da aumentare quando il lettore impara schermate nuove: i file scartati prima vengono riletti una volta
 READER_VERSION = 5      # 2: multiplayer; 3: durata su sfondo chiaro; 4: schermata con le armi; 5: gioco in italiano
 
@@ -50,29 +55,58 @@ def import_folder(folder, storage, nickname="", on_progress=lambda done, total: 
         path for path in sorted(root.rglob("*"))
         if path.suffix.lower() in IMAGE_TYPES and known.get(str(path)) != expected(path)
     ]
-    matches = storage.matches()
-    names = NameBook(matches, nickname, storage.renames())
-    seen = {match["id"] for match in matches}
     linked = storage.file_matches()
+    saved = _Saved(storage.matches(), linked)
+    names = NameBook(saved.matches, nickname, storage.renames())
     added = 0
     for done, path in enumerate(new_files):
         on_progress(done, len(new_files))
         # Un file immutato, da rileggere solo per i livelli, resta della sua partita: cercata di nuovo dai dati, se
         # nel frattempo è stata corretta potrebbe entrare una seconda volta
         unchanged = known.get(str(path)) == _file_stamp(path)
-        added += _import_file(path, storage, names, (matches, seen), nickname,
-                              linked.get(str(path)) if unchanged else None)
+        added += _import_file(path, storage, names, saved, nickname, linked.get(str(path)) if unchanged else None)
     return added
 
 
+class _Saved:
+    """Le partite salvate, aggiornate man mano durante l'importazione per non rileggere tutto a ogni file."""
+
+    def __init__(self, matches, linked):
+        self.matches = matches
+        self.ids = {match["id"] for match in matches}
+        self.new = set()        # le partite create da questa importazione
+        self.times = {}         # {id: date di modifica dei suoi screenshot}
+        for path, match_id in linked.items():
+            self.add_time(match_id, Path(path))
+
+    def add_time(self, match_id, path):
+        try:
+            self.times.setdefault(match_id, []).append(path.stat().st_mtime)
+        except OSError:         # spostato o cancellato
+            pass
+
+    def close_in_time(self, match, moment, seconds=SAME_MOMENT_SECONDS):
+        return any(abs(moment - other) <= seconds for other in self.times.get(match["id"], ()))
+
+    def retaken(self, reading, moment):
+        """La partita di cui lo screenshot è un rifacimento (duplicates.is_retake), se è una sola."""
+        found = [match for match in self.matches if self.close_in_time(match, moment) and is_retake(reading, match)]
+        return found[0] if len(found) == 1 else None
+
+    def may_replace(self, match, moment):
+        """Una lettura migliore può prendere il posto di quella salvata solo se è dello stesso momento e se la
+        partita non può essere stata corretta a mano: confermata no, e creata da questa importazione o da uno
+        screenshot di pochi minuti fa (quello fatto con il tasto rapido, importato subito)."""
+        return (match.get("confirmed") != CONFIRMED and self.close_in_time(match, moment)
+                and (match["id"] in self.new or self.close_in_time(match, time.time(), RECENT_SECONDS)))
+
+
 def _import_file(path, storage, names, saved, nickname, linked=None):
-    """saved: (partite salvate, i loro id), aggiornati qui man mano, per non rileggere tutto a ogni file."""
-    matches, seen = saved
     stamp = _stamp(path)
-    match_id = linked if linked in seen else _content_id(path)
-    if match_id in seen:        # stesso file spostato o copiato, oppure da rileggere per i livelli
+    match_id = linked if linked in saved.ids else _content_id(path)
+    if match_id in saved.ids:        # stesso file spostato o copiato, oppure da rileggere per i livelli
         if linked == match_id:
-            _reread_levels(path, next(match for match in matches if match["id"] == match_id), storage, names)
+            _reread_levels(path, next(match for match in saved.matches if match["id"] == match_id), storage, names)
         storage.save_file(str(path), stamp, match_id)
         return False
     try:
@@ -85,19 +119,33 @@ def _import_file(path, storage, names, saved, nickname, linked=None):
     except (NotAMatchScreenshot, OSError) as error:
         storage.save_file(str(path), _rejected_stamp(path, nickname), error=str(error))
         return False
-    original = find_same(match, matches)
+    moment = path.stat().st_mtime
+    original = find_same(match, saved.matches)
+    retaken = None if original else saved.retaken(match, moment)
+    original = original or retaken
     if original:
-        fill_missing(original, match)
-        _fix_levels(original, match)
+        before = copy.deepcopy(original)
+        if saved.may_replace(original, moment) and is_better(match, original, nickname):
+            better = with_better_reading(original, match)
+            original.clear()        # la stessa partita resta nell'elenco
+            original.update(better)
+        else:
+            fill_missing(original, match)
+            _fix_levels(original, match)
         storage.save_match(original)
         storage.save_file(str(path), stamp, original["id"])
+        saved.add_time(original["id"], path)
+        if retaken:         # unita solo per il tempo: l'utente la vede in Controlli e può separarla
+            storage.save_retake(str(path), original["id"], match_id, before, original, match)
         return False
-    date, time = played_at(path)
-    new = {"id": match_id, "date": date, "time": time, "file": path.name, **match}
+    date, hour = played_at(path)
+    new = {"id": match_id, "date": date, "time": hour, "file": path.name, **match}
     storage.save_match(new)
     storage.save_file(str(path), stamp, match_id)
-    matches.append(new)
-    seen.add(match_id)
+    saved.matches.append(new)
+    saved.ids.add(match_id)
+    saved.new.add(match_id)
+    saved.add_time(match_id, path)
     return True
 
 

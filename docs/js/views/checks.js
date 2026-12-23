@@ -9,14 +9,18 @@ import { editMatch } from './matches.js';
 import { rankedSeason, readingsCard } from './ranked.js';
 
 export function checks({
-  allMatches, issues, rejected, renames, aliases, accounts = {}, config, columns, refresh, ranked_points: readings = [],
+  allMatches, issues, rejected, retakes = [], renames, aliases, accounts = {}, config, columns, refresh,
+  ranked_points: readings = [],
 }) {
   const wrong = allMatches.filter((match) => issues[match.id]).reverse();
   // Gli RP letti nel gioco servono solo a chi gioca le ranked
   const ranked = rankedSeason(allMatches, config.nickname, readings);
   const playsRanked = ranked && (ranked.readings.length || allMatches.some(isRanked));
-  // I due elenchi affiancati in alto, ognuno scorre da solo; sotto teammates e RP
-  return el('div', { class: 'stack checks fill' }, el('div', { class: 'pair' },
+  // Sopra gli screenshot uniti per il tempo, se ce ne sono; poi i due elenchi affiancati, ognuno scorre da solo;
+  // sotto teammates e RP
+  return el('div', { class: 'stack checks fill' },
+    retakes.length ? retakesCard(retakes, allMatches, refresh) : null,
+    el('div', { class: 'pair' },
     card(t('Partite da controllare'),
       t('Valori mancanti e totali che non tornano. Se i dati sono giusti così, puoi confermarli.'),
       wrong.length
@@ -51,6 +55,48 @@ function folderButton(file) {
   const button = el('button', { type: 'button', class: 'open-folder', 'aria-label': text, onclick: open }, icon('folder'));
   attachTooltip(button, null, [text]);
   return button;
+}
+
+// Screenshot uniti alla partita di un altro fatto meno di un minuto prima. "Separa" chiede conferma come il Cestino
+function retakesCard(retakes, allMatches, refresh) {
+  const { result, run } = actionRunner('retakes', refresh);
+  const accept = (path) => run(async () => {
+    await send('retake/accept', { path });
+    return t('✓ Unione confermata.');
+  });
+  const split = (path) => run(async () => {
+    await send('retake/split', { path });
+    return t('✓ Separato: lo screenshot ora è una partita a sé.');
+  });
+  const splitButton = (path) => {
+    const button = el('button', { type: 'button' }, t('Separa'));
+    button.addEventListener('click', () => {
+      if (!button.classList.contains('primary')) {
+        button.classList.add('primary');
+        button.textContent = t('Conferma: separa');
+        return;
+      }
+      button.disabled = true;
+      split(path).then(() => { button.disabled = false; });
+    });
+    return button;
+  };
+  const row = ({ path, file, match_id: id }) => {
+    const match = allMatches.find((other) => other.id === id);
+    return el('div', { class: 'issue' },
+      el('div', { class: 'grow' },
+        el('strong', {}, `⚠ ${file}`),
+        el('div', { class: 'note' }, match
+          ? t('Unito a {file} ({mode}, {date} {time})', { file: match.file ?? '', mode: match.mode ?? '', date: format.date(match.date), time: match.time ?? '' })
+          : t('Unito a un’altra partita'))),
+      match ? folderButton(id) : null,
+      el('button', { type: 'button', onclick: () => accept(path) }, t('✓ Va bene')),
+      splitButton(path));
+  };
+  return card(t('Screenshot uniti a un’altra partita'),
+    t('Fatti meno di un minuto dopo un altro, con la stessa modalità e gli stessi dati fissi: sono stati considerati la stessa partita e uniti, tenendo la lettura migliore. Se erano due partite diverse, premi Separa: la partita torna com’era e lo screenshot diventa una partita a sé.'),
+    result,
+    el('div', { class: 'list' }, retakes.map(row)));
 }
 
 // Nel Cestino, non eliminati per sempre: si possono recuperare. Il primo clic chiede conferma, il secondo esegue
