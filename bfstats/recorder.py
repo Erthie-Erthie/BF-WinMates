@@ -132,6 +132,7 @@ def _disagreement_text(differences):
 def _pair(records, matches, nickname):
     """Abbina partite registrate e screenshot. Restituisce le registrate rimaste senza screenshot e le differenze
     degli screenshot abbinati che non coincidono: {id: [(campo, ufficiale, letto)]}."""
+    records = [record_ for record_ in records if _was_played(record_)]
     free = {match["id"]: match for match in matches if match.get("p1_name") == nickname}
     by_score = {}
     for match in free.values():
@@ -166,6 +167,12 @@ def _pair(records, matches, nickname):
                 (field, record_[field], match[f"p1_{field}"]) for field in PLAYER_NUMBERS
                 if match.get(f"p1_{field}") is not None and match[f"p1_{field}"] != record_[field]]
     return remaining, {match_id: found for match_id, found in differences.items() if found}
+
+
+def _was_played(record_):
+    """A volte cresce solo il numero di partite, senza tempo, punteggio, kill, morti o assist (per esempio una partita
+    lasciata durante il caricamento): non è una partita giocata."""
+    return any(record_.get(field) for field in ("seconds", "score", "kills", "deaths", "assists"))
 
 
 def _moment(match):

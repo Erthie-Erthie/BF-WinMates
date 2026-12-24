@@ -936,6 +936,17 @@ class RecorderTest(unittest.TestCase):
         right = make_match(p1_score=1100)
         self.assertEqual(recorder.compare(self.storage.other_matches(), [right], "Io")[1], {})
 
+    def test_a_match_without_anything_played_is_not_a_match(self):
+        """Il contatore cresce, ma nient'altro: né tempo, né punteggio, né kill, morti o assist."""
+        quad = {"matches": 10, "kills": 50, "deaths": 20, "score": 9000, "seconds": 12000}
+        self.read("2026-01-02T14:30:00", GraniteSquad0=quad)
+        self.read("2026-01-02T15:05:00", GraniteSquad0={**quad, "matches": 11})
+        self.assertEqual(len(self.storage.other_matches()), 1)        # registrata come le altre
+        self.assertEqual(self.without_screenshot(), [])               # ma non si mostra né va nel foglio
+        sheet = FakeSheet()
+        sheets.synchronize(sheet, self.storage, "Io")
+        self.assertEqual(sheet.tables.get("Altre partite", {}), {})
+
     def test_a_multiplayer_screenshot_replaces_the_recorded_match(self):
         self.read("2026-01-02T14:30:00", Rush0={"matches": 10})
         self.read("2026-01-02T15:05:00", Rush0={"matches": 11, "wins": 1, "kills": 3, "assists": 1, "score": 999})
