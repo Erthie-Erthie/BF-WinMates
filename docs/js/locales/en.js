@@ -48,6 +48,7 @@ export default {
   "Chi fa le kill": "Who gets the kills",
   "Chi gioca meglio": "Who plays best",
   "Chi gioca meglio e con chi giochi meglio anche tu": "Who plays best, and who you play best with",
+  "Buone feste": "Season’s greetings",
   "chiunque": "anyone",
   "Come collegarlo (una volta sola)": "How to connect it (only once)",
   "Come mostrare le specialità": "How to show highlights",

@@ -4,6 +4,7 @@ import { attachTooltip, el } from './dom.js';
 import { hero, joinTopbar, preload } from './hero.js';
 import { language, t, translated } from './i18n.js';
 import { languagePicker, themeButton } from './preferences.js';
+import { isChristmas } from './season.js';
 import {
   FREQUENT_MATCHES, RANKED_CHOICES, SCREENSHOT_MODES, chosenModes, filterMatches, filterOthers, hasRankedChoice,
   modeLabel, onlyRanked, playerNames, players, RANKED, withAliases, withoutTeammateDamage,
@@ -31,10 +32,11 @@ const PERIODS = [[0, t('Sempre')], [1, t('Oggi')], [7, t('Ultimi 7 giorni')], [3
 // others: anche le partite senza screenshot; local: solo nel programma;
 // ownModes: ha le sue scelte della modalità, quindi dei filtri resta solo il periodo
 // group: 'main' le sezioni principali, più in evidenza; 'tools' quelle di servizio, più piccole e a destra,
-// dopo il pulsante Aggiorna; fit: la pagina sta nella finestra e scorrono solo gli elenchi (classe "fill")
+// dopo il pulsante Aggiorna; fit: la pagina sta nella finestra e scorrono solo gli elenchi (classe "fill");
+// christmas: nel periodo natalizio (season.js) ha il tema natalizio (classe "christmas" del body)
 const VIEWS = [
   {
-    id: 'teammates', label: t('Teammates'), group: 'main', draw: mates, filtered: true,
+    id: 'teammates', label: t('Teammates'), group: 'main', draw: mates, filtered: true, christmas: true,
     hero: { image: 'rescue', title: t('Teammates'), text: t('Chi gioca meglio e con chi giochi meglio anche tu') },
   },
   {
@@ -149,6 +151,8 @@ function draw() {
   shownView = view;
   find('tooltip').hidden = true;
   document.body.classList.toggle('fit', Boolean(view.fit));
+  const christmas = Boolean(view.christmas) && isChristmas();
+  document.body.classList.toggle('christmas', christmas);
   drawTabs(view);
   drawStatus();
   // Le sezioni con i filtri mostrano i soprannomi, le altre i nickname del gioco, per poterli correggere.
@@ -164,7 +168,7 @@ function draw() {
   // "Conta anche le altre modalità" vale solo per l'utente e nelle sezioni che hanno la spunta
   const otherModes = view.others && filters.otherModes && player === state.config.nickname;
   const matches = filterMatches(allMatches, { ...filters, otherModes });
-  find('hero').replaceChildren(...hero(view.hero));
+  find('hero').replaceChildren(...hero(view.hero, { christmas }));
   find('filters').replaceChildren(...(view.filtered ? filterControls(view, allMatches) : []));
   // filterBar: una sezione può aggiungere le sue scelte accanto ai filtri (il Multiplayer, la modalità)
   const context = { ...state, savedMatches: state.matches, allMatches, matches, filters, refresh, filterBar: find('filters') };
