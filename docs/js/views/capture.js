@@ -69,7 +69,7 @@ export function captureCard(config, status, folderInput) {
 export function postMatchCard(config, status) {
   return card(t('Post-partita'), t('Dopo ogni screenshot fatto con il tasto rapido, un riquadro sopra il gioco riepiloga la partita e la confronta con le due precedenti della stessa modalità.'),
     el('ul', {},
-      el('li', {}, t('Modalità, posizione, kill e danni di squadra; per ogni giocatore danni, kill, K/D, morti, assist, KDA e punteggio. Fra parentesi la percentuale sul totale della squadra.')),
+      el('li', {}, t('Danni, kill, assist e K/D: i tuoi nelle ultime tre partite, con il valore migliore in verde, e quelli dei compagni in questa partita.')),
       el('li', {}, t('I danni dei singoli giocatori arrivano dai totali ufficiali: compaiono qualche minuto dopo la partita, se il riquadro è ancora aperto.')),
       el('li', {}, t('Se un dato è stato letto male, il pulsante Correggi apre la partita nella pagina del programma.')),
       el('li', {}, t('Resta visibile finché non lo chiudi con la X; se torni a giocare sparisce da solo.')),

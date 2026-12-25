@@ -3,6 +3,7 @@ import json
 import tempfile
 import threading
 import unittest
+from datetime import datetime, timedelta
 from pathlib import Path
 from unittest.mock import Mock, patch
 
@@ -21,25 +22,9 @@ DAMAGE = {"p1_damage": 1500, "p2_damage": 500}         # make_match ha due gioca
 
 
 class SummaryTest(unittest.TestCase):
-    def test_shares_of_the_squad_total(self):
-        found = post_match.summary({**make_match(), **DAMAGE, "squad_damage": 2000})
-        for field in ("damage", "kills", "deaths", "assists"):
-            shares = [player[f"{field}_share"] for player in found["players"]]
-            with self.subTest(field, shares=shares):
-                self.assertTrue(shares == [None, None] or abs(sum(shares) - 1) < 1e-9)     # None: totale zero
-        self.assertEqual(0.75, found["players"][0]["damage_share"])
-
-    def test_a_total_read_too_low_does_not_exceed_the_whole(self):
-        found = post_match.summary({**make_match(), **DAMAGE, "squad_damage": 100})
-        self.assertEqual(0.75, found["players"][0]["damage_share"])
-
-    def test_missing_damage_still_gives_the_known_shares(self):
-        found = post_match.summary({**make_match(), "p1_damage": 1000, "squad_damage": 4000})
-        self.assertEqual([0.25, None], [player["damage_share"] for player in found["players"]][:2])
-
     def test_no_deaths_count_as_one(self):
         player = post_match.summary({**make_match(), "p1_kills": 5, "p1_assists": 2, "p1_deaths": 0})["players"][0]
-        self.assertEqual((5, 7), (player["kill_death"], player["kda"]))
+        self.assertEqual(5, player["kill_death"])
 
     def test_teammate_damage_turned_off_in_the_settings(self):
         players = post_match.summary({**make_match(), **DAMAGE}, teammate_damage=False)["players"]
@@ -75,19 +60,16 @@ class PreviousTest(unittest.TestCase):
 
 class PictureTest(unittest.TestCase):
     def test_best_value(self):
-        self.assertEqual(8, best("kills", [5, 8, None]))
-        self.assertEqual(1, best("deaths", [2, 1, 3]))          # meno morti è meglio
-        self.assertEqual(1, best("placement", [3, 1, 1]))
-        self.assertTrue(best("won", [False, True]))
-        self.assertIsNone(best("kill_death", [2.001, 2, 2]))    # uguali come appaiono
-        self.assertIsNone(best("damage", [None, 900]))
+        self.assertEqual(8, best([5, 8, None]))
+        self.assertIsNone(best([2.001, 2, 2]))          # uguali come appaiono
+        self.assertIsNone(best([None, 900]))
 
     def test_english_ordinals(self):
         self.assertEqual(["1st", "2nd", "3rd", "4th", "11th", "22nd"], [place(n, "en") for n in (1, 2, 3, 4, 11, 22)])
 
     def test_same_texts_in_every_language(self):
         self.assertEqual(set(TEXTS["it"]), set(TEXTS["en"]))
-        self.assertTrue(all(len(texts["previous"]) == post_match.COMPARED for texts in TEXTS.values()))
+        self.assertTrue(all(len(texts["matches"]) == 1 + post_match.COMPARED for texts in TEXTS.values()))
 
     def test_drawn_with_missing_data_and_every_status(self):
         full = post_match.summary({**make_match(), **DAMAGE})
@@ -225,6 +207,15 @@ class FlowTest(unittest.TestCase):
     def test_shown_even_without_the_animation(self):
         shown, _ = self.presented(side_effect=OSError("niente memoria"))
         shown._overlay.show.assert_called_once()
+
+    def test_damage_is_awaited_only_just_after_the_match(self):
+        recap = post_match.PostMatch(Config(nucleus_id="1"), self.storage, Mock())
+        now = datetime.now()
+        for moment, awaited in ((now, True), (now - timedelta(days=2), False)):
+            match = {**make_match(), "p1_damage": None, "date": f"{moment:%Y-%m-%d}", "time": f"{moment:%H:%M}"}
+            with patch.object(post_match, "picture") as drawn:
+                recap._drawing(match, None)(1)
+            self.assertEqual(awaited, drawn.call_args.args[5])
 
     def test_reopens_the_last_one_or_the_latest_match(self):
         recap = post_match.PostMatch(Config(), self.storage, Mock())

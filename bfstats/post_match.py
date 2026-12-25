@@ -27,13 +27,13 @@ REFRESH_SECONDS = 3
 SECONDS_WITHOUT_MOUSE = 45
 MAX_SECONDS = 6 * 60
 SAME_MOMENT_MINUTES = 1
+DAMAGE_WITHIN_MINUTES = 30          # dopo, i danni che mancano non arrivano più
 _NUMBERS = (*PLAYER_NUMBERS, "damage")
-_SHARED = ("damage", "kills", "deaths", "assists")          # le voci con la percentuale sul totale della squadra
 
 
 def summary(match, aliases=None, teammate_damage=True):
-    """I dati del riepilogo: {"mode", "placement", "outcome", ..., "players": [{"name", "kills", "kills_share", ...}]}.
-    Le percentuali sono None quando non si conosce il totale. Zero morti contano come una, come in stats.js."""
+    """I dati del riepilogo: {"mode", "placement", "won", "multiplayer", "players": [{"name", "kills", "kill_death", ...}]}.
+    Il primo giocatore è l'utente. Zero morti contano come una, come in stats.js."""
     players = []
     for slot in range(1, MAX_PLAYERS + 1):
         name, numbers = match.get(player_key(slot, "name")), {f: match.get(player_key(slot, f)) for f in _NUMBERS}
@@ -41,23 +41,13 @@ def summary(match, aliases=None, teammate_damage=True):
             continue
         if slot > 1 and not teammate_damage:        # spenti nelle Impostazioni: non si mostrano, come nella pagina
             numbers["damage"] = None
-        kills, assists, deaths = numbers["kills"], numbers["assists"], numbers["deaths"]
-        known = None not in (kills, deaths)
+        kills, deaths = numbers["kills"], numbers["deaths"]
         players.append({
-            "name": (aliases or {}).get(name, name) or "", "is_me": slot == 1, **numbers,
-            "kill_death": kills / max(1, deaths) if known else None,
-            "kda": (kills + assists) / max(1, deaths) if known and assists is not None else None,
+            "name": (aliases or {}).get(name, name) or "", **numbers,
+            "kill_death": kills / max(1, deaths) if None not in (kills, deaths) else None,
         })
-    # I totali letti possono essere più bassi del vero (screenshot durante l'animazione): vale il più alto
-    read = {"kills": match.get("squad_kills"), "damage": match.get("squad_damage")}
-    for field in _SHARED:
-        values = [player[field] for player in players]
-        complete = sum(values) if values and None not in values else None
-        total = max((value for value in (complete, read.get(field)) if value is not None), default=None)
-        for player in players:
-            player[f"{field}_share"] = player[field] / total if total and player[field] is not None else None
     return {
-        **{key: match.get(key) for key in ("mode", "map", "duration", "date", "time", "placement", "squad_kills", "squad_damage")},
+        **{key: match.get(key) for key in ("mode", "placement")},
         "won": match.get("outcome") == VICTORY if match.get("outcome") else None,
         "multiplayer": is_multiplayer(match), "players": players,
     }
@@ -86,6 +76,11 @@ def _minutes_between(first, second):
     except ValueError:
         return float("inf")
     return abs((a - b).total_seconds()) / 60
+
+
+def _is_recent(match):
+    now = datetime.now()
+    return _minutes_between(match, {"date": f"{now:%Y-%m-%d}", "time": f"{now:%H:%M}"}) <= DAMAGE_WITHIN_MINUTES
 
 
 class PostMatch:
@@ -193,7 +188,8 @@ class PostMatch:
         config, aliases = self._config, self._storage.aliases()
         shown = [summary(each, aliases, config.teammate_damage)
                  for each in (match, *previous(match, self._storage.matches()))]
-        waits_damage = bool(config.nucleus_id) and shown[0]["players"] and shown[0]["players"][0]["damage"] is None
+        waits_damage = (bool(config.nucleus_id) and _is_recent(match)
+                        and bool(shown[0]["players"]) and shown[0]["players"][0]["damage"] is None)
         key = config.recap_hotkey if self.hotkey_active else ""
         return lambda scale: picture(shown[0], shown[1:], status, config.language, key, waits_damage, scale)
 

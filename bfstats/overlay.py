@@ -33,7 +33,7 @@ _SOURCE_COPY, _COLOR_ON_COLOR = 0xCC0020, 3
 _MOVE_FLAGS = 0x10 | 0x4                # non attivarla, non cambiare l'ordine delle finestre
 CLASS_NAME = "BFWinMatesOverlay"
 TITLE, RESIZE = "title", "resize"       # i nomi delle zone da cui si sposta e si ridimensiona
-MIN_ZOOM, MAX_ZOOM = 0.6, 1.4
+MIN_ZOOM, MAX_ZOOM = 0.6, 1.8
 
 
 class _PaintStruct(ctypes.Structure):

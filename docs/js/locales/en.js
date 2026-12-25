@@ -628,7 +628,7 @@ export default {
   "Danni dei teammates": "Teammates’ damage",
   "Post-partita": "Post-match recap",
   "Dopo ogni screenshot fatto con il tasto rapido, un riquadro sopra il gioco riepiloga la partita e la confronta con le due precedenti della stessa modalità.": "After each screenshot taken with the hotkey, a panel over the game sums up the match and compares it with the previous two in the same mode.",
-  "Modalità, posizione, kill e danni di squadra; per ogni giocatore danni, kill, K/D, morti, assist, KDA e punteggio. Fra parentesi la percentuale sul totale della squadra.": "Mode, placement, squad kills and squad damage; for each player, damage, kills, K/D, deaths, assists, KDA and score. Percentages in brackets are shares of the squad total.",
+  "Danni, kill, assist e K/D: i tuoi nelle ultime tre partite, con il valore migliore in verde, e quelli dei compagni in questa partita.": "Damage, kills, assists and K/D: yours over the last three matches, with the best value in green, and your teammates’ in this match.",
   "I danni dei singoli giocatori arrivano dai totali ufficiali: compaiono qualche minuto dopo la partita, se il riquadro è ancora aperto.": "Individual players’ damage comes from the official totals: it appears a few minutes after the match, if the panel is still open.",
   "Se un dato è stato letto male, il pulsante Correggi apre la partita nella pagina del programma.": "If something was misread, the Correct button opens the match in the program’s page.",
   "Si sposta trascinando la barra del titolo e si ridimensiona dall’angolo in basso a destra: posizione e dimensione restano salvate.": "Drag its title bar to move it, or its bottom-right corner to resize it: its position and size are remembered.",
