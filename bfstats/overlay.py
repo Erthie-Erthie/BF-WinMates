@@ -1,5 +1,6 @@
 """Una finestra sopra il gioco: sempre in primo piano, non prende mai il focus (il gioco resta attivo, anche a schermo
-intero). Mostra un'immagine già disegnata; se ha dei pulsanti riceve i loro clic, altrimenti li lascia passare al gioco.
+intero). Mostra un'immagine già disegnata; se ha dei pulsanti riceve i loro clic, si sposta trascinandola e si
+ridimensiona dalla zona RESIZE, altrimenti lascia passare i clic al gioco.
 
 La usano l'avviso degli screenshot (toast.py) e il post-partita (post_match.py); shutter.py ne condivide la classe di Windows.
 """
@@ -7,6 +8,7 @@ import ctypes
 import threading
 import time
 from ctypes import wintypes
+from dataclasses import dataclass, replace
 
 from . import screen
 
@@ -22,11 +24,16 @@ _WITH_CLICKS_STYLE = _TOPMOST | _TOOL_WINDOW | _LAYERED | _NO_ACTIVATE
 CLICK_THROUGH_STYLE = _WITH_CLICKS_STYLE | _CLICK_THROUGH
 POPUP, SHOW_NO_ACTIVATE = 0x80000000, 4
 _WM_DESTROY, _WM_PAINT, _WM_CLOSE, _WM_SETCURSOR, _WM_MOUSEACTIVATE = 0x2, 0xF, 0x10, 0x20, 0x21
-_WM_TIMER, _WM_LBUTTONUP, _WM_REDRAW = 0x113, 0x202, 0x8001
+_WM_TIMER, _WM_REDRAW, _WM_LBUTTONDOWN, _WM_LBUTTONUP = 0x113, 0x8001, 0x201, 0x202
+_CLOSE_TIMER, _DRAG_TIMER, _DRAG_MILLISECONDS = 1, 2, 10
+_LEFT_BUTTON, _RIGHT_BUTTON, _SWAPPED_BUTTONS = 1, 2, 23
 _MA_NOACTIVATE = 3
-_ARROW, _HAND = 32512, 32649
+_ARROW, _HAND, _DIAGONAL = 32512, 32649, 32642
+_SOURCE_COPY, _COLOR_ON_COLOR = 0xCC0020, 3
 _MOVE_FLAGS = 0x10 | 0x4                # non attivarla, non cambiare l'ordine delle finestre
 CLASS_NAME = "BFWinMatesOverlay"
+TITLE, RESIZE = "title", "resize"       # i nomi delle zone da cui si sposta e si ridimensiona
+MIN_ZOOM, MAX_ZOOM = 0.6, 1.4
 
 
 class _PaintStruct(ctypes.Structure):
@@ -72,8 +79,9 @@ _user32.ScreenToClient.argtypes = [wintypes.HWND, ctypes.POINTER(wintypes.POINT)
 _user32.BeginPaint.argtypes = [wintypes.HWND, ctypes.POINTER(_PaintStruct)]
 _user32.BeginPaint.restype = wintypes.HDC
 _user32.EndPaint.argtypes = [wintypes.HWND, ctypes.POINTER(_PaintStruct)]
-_gdi32.SetDIBitsToDevice.argtypes = [wintypes.HDC] + [ctypes.c_int] * 4 + [ctypes.c_int] * 2 + [wintypes.UINT] * 2 \
-    + [ctypes.c_void_p, ctypes.c_void_p, wintypes.UINT]
+_gdi32.StretchDIBits.argtypes = [wintypes.HDC] + [ctypes.c_int] * 8 + [ctypes.c_void_p, ctypes.c_void_p, wintypes.UINT, wintypes.DWORD]
+_gdi32.SetStretchBltMode.argtypes = [wintypes.HDC, ctypes.c_int]
+_user32.KillTimer.argtypes = [wintypes.HWND, ctypes.c_size_t]
 _kernel32.GetModuleHandleW.restype = wintypes.HMODULE
 
 
@@ -82,10 +90,27 @@ def scale_of(box):
     return max(1.0, (box[3] - box[1]) / 1080)
 
 
-def position(size, box, centered):
-    """L'angolo in alto a sinistra di una finestra: al centro dello schermo oppure in alto."""
+@dataclass(frozen=True)
+class Place:
+    """Dove sta una finestra che si può spostare: il suo angolo in alto a sinistra, in parti dello schermo (None: al
+    centro), e quanto è ingrandita. Non il suo centro: cambiando altezza, la barra del titolo si sposterebbe."""
+    x: float | None = None
+    y: float | None = None
+    zoom: float = 1.0
+
+
+def position(size, box, place):
+    """L'angolo in alto a sinistra di una finestra, sempre tutta dentro lo schermo. Senza place: in alto, al centro."""
     (width, height), (left, top, right, bottom) = size, box
-    return left + (right - left - width) // 2, top + ((bottom - top - height) // 2 if centered else round(40 * (bottom - top) / 1080))
+    if place is None:
+        return left + (right - left - width) // 2, top + round(40 * (bottom - top) / 1080)
+    x, y = ((start + end - length) // 2 if part is None else start + round(part * (end - start))
+            for part, length, start, end in ((place.x, width, left, right), (place.y, height, top, bottom)))
+    return _within(x, left, right - width), _within(y, top, bottom - height)
+
+
+def _within(value, lowest, highest):
+    return max(lowest, min(value, highest))
 
 
 class Overlay:
@@ -97,15 +122,20 @@ class Overlay:
         self._wanted = None         # la richiesta più recente: una finestra ancora da creare può essere già superata
         self._draw = None
 
-    def show(self, draw, seconds=None, centered=False, on_click=None, on_closed=lambda: None):
+    @property
+    def visible(self):
+        return self._current is not None
+
+    def show(self, draw, seconds=None, place=None, on_click=None, on_closed=lambda: None, on_placed=lambda place: None):
         """draw(scale) -> (immagine, {nome: (sinistra, alto, destra, basso)}), con le zone da cliccare. seconds: dopo
-        quanto sparisce da sola. on_click(nome) e on_closed() girano nel thread della finestra. Restituisce un Event che
-        scatta quando si vede (o quando non si vedrà più)."""
+        quanto sparisce da sola. place: dove metterla; si sposta dalla zona TITLE e si ridimensiona da RESIZE, e on_placed(place)
+        dice dove è stata lasciata. on_* girano nel thread della finestra. Restituisce un Event che scatta quando si vede
+        (o quando non si vedrà più)."""
         visible = threading.Event()
         with self._lock:
             self._wanted = request = object()
             self._draw = draw
-        threading.Thread(target=self._run, args=(request, seconds, centered, on_click, on_closed, visible), daemon=True).start()
+        threading.Thread(target=self._run, args=(request, visible, seconds, place, on_click, on_closed, on_placed), daemon=True).start()
         return visible
 
     def update(self, draw):
@@ -126,9 +156,9 @@ class Overlay:
         while self._current == window and time.monotonic() < deadline:
             time.sleep(0.01)
 
-    def _run(self, request, seconds, centered, on_click, on_closed, visible):
+    def _run(self, request, visible, seconds, place, on_click, on_closed, on_placed):
         try:
-            self._show_window(request, seconds, centered, on_click, visible)
+            self._show_window(request, visible, seconds, place, on_click, on_placed)
         finally:
             visible.set()
             with self._lock:
@@ -136,19 +166,19 @@ class Overlay:
                     self._wanted = None
             on_closed()
 
-    def _show_window(self, request, seconds, centered, on_click, visible):
+    def _show_window(self, request, visible, seconds, place, on_click, on_placed):
         _, box = screen.foreground_monitor()
-        scale = scale_of(box)
-        shown = {}
+        shown = {"place": place}
+        drag = {}           # mentre si trascina: {"zone", "cursor", "window": (x, y, larghezza, altezza) all'inizio}
 
         def load():
-            image, areas = self._draw(scale)
-            x, y = position(image.size, box, centered)
+            image, areas = self._draw(scale_of(box) * (shown["place"].zoom if place else 1))
+            x, y = position(image.size, box, shown["place"])
             shown.update(
                 width=image.width, height=image.height, areas=areas,
                 pixels=image.convert("RGBA").tobytes("raw", "BGRA"),
                 info=BitmapInfo(ctypes.sizeof(BitmapInfo), image.width, -image.height, 1, 32, 0),
-                x=x, y=y)
+                window=(x, y, image.width, image.height))
 
         def area_at(x, y):
             return next((name for name, (x1, y1, x2, y2) in shown["areas"].items() if x1 <= x < x2 and y1 <= y < y2), None)
@@ -156,32 +186,79 @@ class Overlay:
         def paint(window):
             paint_info = _PaintStruct()
             device = _user32.BeginPaint(window, ctypes.byref(paint_info))
-            _gdi32.SetDIBitsToDevice(device, 0, 0, shown["width"], shown["height"], 0, 0, 0, shown["height"],
-                                     shown["pixels"], ctypes.byref(shown["info"]), 0)
+            # Mentre si ridimensiona l'immagine si allarga o si stringe; alla fine si ridisegna nitida
+            _gdi32.SetStretchBltMode(device, _COLOR_ON_COLOR)
+            _gdi32.StretchDIBits(device, 0, 0, *shown["window"][2:], 0, 0, shown["width"], shown["height"], shown["pixels"],
+                                 ctypes.byref(shown["info"]), 0, _SOURCE_COPY)
             _user32.EndPaint(window, ctypes.byref(paint_info))
+
+        def place_window(window):
+            _user32.SetWindowPos(window, None, *shown["window"], _MOVE_FLAGS)
+            _user32.InvalidateRect(window, None, False)
+
+        def follow(window):
+            """Trascinando: la finestra segue il mouse, o si ridimensiona tenendo fermo l'angolo in alto a sinistra."""
+            left, top, right, bottom = box
+            x, y, width, height = drag["window"]
+            across, down = (now - before for now, before in zip(_cursor(), drag["cursor"]))
+            if drag["zone"] == RESIZE:
+                zoom = shown["place"].zoom
+                largest = min(MAX_ZOOM / zoom, (right - x) / width, (bottom - y) / height)
+                factor = _within(max((width + across) / width, (height + down) / height), min(MIN_ZOOM / zoom, largest), largest)
+                drag["zoom"] = zoom * factor
+                shown["window"] = (x, y, round(width * factor), round(height * factor))
+            else:
+                shown["window"] = (_within(x + across, left, right - width), _within(y + down, top, bottom - height), width, height)
+            place_window(window)
+
+        def drop(window):
+            _user32.KillTimer(window, _DRAG_TIMER)
+            follow(window)
+            left, top, right, bottom = box
+            x, y = shown["window"][:2]
+            shown["place"] = replace(shown["place"], x=(x - left) / (right - left), y=(y - top) / (bottom - top),
+                                     zoom=drag.get("zoom", shown["place"].zoom))
+            drag.clear()
+            load()
+            place_window(window)
+            on_placed(shown["place"])
 
         def procedure(window, message, wparam, lparam):
             if message == _WM_PAINT:
                 paint(window)
                 return 0
             if message == _WM_REDRAW:
-                load()
-                _user32.SetWindowPos(window, None, shown["x"], shown["y"], shown["width"], shown["height"], _MOVE_FLAGS)
-                _user32.InvalidateRect(window, None, False)
+                if not drag:            # altrimenti si ridisegna al rilascio
+                    load()
+                    place_window(window)
                 return 0
             if message == _WM_MOUSEACTIVATE:        # un clic non toglie il focus al gioco
                 return _MA_NOACTIVATE
             if message == _WM_SETCURSOR:
-                point = wintypes.POINT()
-                _user32.GetCursorPos(ctypes.byref(point))
+                point = wintypes.POINT(*_cursor())
                 _user32.ScreenToClient(window, ctypes.byref(point))
-                _user32.SetCursor(_user32.LoadCursorW(None, _HAND if area_at(point.x, point.y) else _ARROW))
+                name = drag.get("zone") if drag else area_at(point.x, point.y)
+                shape = {RESIZE: _DIAGONAL, TITLE: _ARROW, None: _ARROW}.get(name, _HAND)
+                _user32.SetCursor(_user32.LoadCursorW(None, shape))
                 return 1
+            x, y = ctypes.c_short(lparam & 0xFFFF).value, ctypes.c_short(lparam >> 16 & 0xFFFF).value
+            if message == _WM_LBUTTONDOWN:
+                shown["pressed"] = area_at(x, y)
+                if place and shown["pressed"] in (TITLE, RESIZE):
+                    left, top = shown["window"][:2]         # il punto del clic: ora il mouse può essere già più in là
+                    drag.update(zone=shown["pressed"], cursor=(left + x, top + y), window=shown["window"])
+                    # Windows non fa seguire il mouse fuori da una finestra non attiva: si guarda a intervalli dov'è
+                    _user32.SetTimer(window, _DRAG_TIMER, _DRAG_MILLISECONDS, None)
+                return 0
+            if message == _WM_TIMER and wparam == _DRAG_TIMER:
+                if drag:
+                    (follow if _button_down() else drop)(window)
+                return 0
             if message == _WM_LBUTTONUP:
-                x, y = ctypes.c_short(lparam & 0xFFFF).value, ctypes.c_short(lparam >> 16 & 0xFFFF).value
-                name = area_at(x, y)
-                if name and on_click:
-                    on_click(name)
+                if drag:
+                    drop(window)
+                elif on_click and area_at(x, y) and area_at(x, y) == shown.get("pressed"):
+                    on_click(area_at(x, y))
                 return 0
             if message in (_WM_TIMER, _WM_CLOSE):
                 _user32.DestroyWindow(window)
@@ -196,8 +273,7 @@ class Overlay:
         instance = _kernel32.GetModuleHandleW(None)
         register_class(instance)
         style = _WITH_CLICKS_STYLE if on_click else CLICK_THROUGH_STYLE
-        window = _user32.CreateWindowExW(style, CLASS_NAME, None, POPUP, shown["x"], shown["y"], shown["width"],
-                                         shown["height"], None, None, instance, None)
+        window = _user32.CreateWindowExW(style, CLASS_NAME, None, POPUP, *shown["window"], None, None, instance, None)
         # La procedura si collega dopo: la classe ne ha una sola, ogni finestra disegna la sua immagine
         _user32.SetWindowLongPtrW(window, -4, ctypes.cast(callback, ctypes.c_void_p))
         _user32.SetLayeredWindowAttributes(window, _COLOR_KEY, _OPACITY, 0x1 | 0x2)
@@ -212,7 +288,7 @@ class Overlay:
         _user32.UpdateWindow(window)        # disegnata subito
         visible.set()
         if seconds:
-            _user32.SetTimer(window, 1, round(seconds * 1000), None)
+            _user32.SetTimer(window, _CLOSE_TIMER, round(seconds * 1000), None)
         message = wintypes.MSG()
         while _user32.GetMessageW(ctypes.byref(message), None, 0, 0) > 0:
             _user32.TranslateMessage(ctypes.byref(message))
@@ -221,6 +297,18 @@ class Overlay:
             if self._current == window:
                 self._current = None
         del callback
+
+
+def _button_down():
+    """Il pulsante principale del mouse, anche con i pulsanti scambiati."""
+    button = _RIGHT_BUTTON if _user32.GetSystemMetrics(_SWAPPED_BUTTONS) else _LEFT_BUTTON
+    return bool(_user32.GetAsyncKeyState(button) & 0x8000)
+
+
+def _cursor():
+    point = wintypes.POINT()
+    _user32.GetCursorPos(ctypes.byref(point))
+    return point.x, point.y
 
 
 _registered = threading.Lock()

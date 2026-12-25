@@ -514,8 +514,6 @@ details > .scroll { margin-top: 8px; }
 .card.part { border-left: 5px solid var(--part); }
 .part > h2 .tag { margin-left: 12px; vertical-align: 2px; color: var(--part); border-color: var(--part);
   font-family: system-ui, -apple-system, "Segoe UI", sans-serif; }
-.legend.parts { margin: 0; }
-.legend.parts i { background: var(--part); }
 .card > ul { margin: 0 0 16px; padding-left: 20px; display: grid; gap: 4px; }
 .form { display: grid; gap: 12px; }
 .form label { display: grid; gap: 4px; font-size: 13px; color: var(--text-2); }

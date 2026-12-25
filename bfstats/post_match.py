@@ -3,6 +3,7 @@ confronto con le due precedenti della stessa modalità. Il disegno è in post_ma
 
 Lo screenshot si rimpicciolisce fino al riquadro (shutter.py). Resta finché non si chiude con la X, o finché non si
 torna a giocare. "Correggi" apre la partita nella pagina del programma.
+Si sposta e si ridimensiona: posto e misura restano salvati. Con il suo tasto si riapre (reopen).
 I danni dei singoli giocatori arrivano dai totali ufficiali dopo la partita: finché è aperto, si aggiorna da solo.
 """
 import threading
@@ -11,11 +12,12 @@ from datetime import datetime
 
 from PIL import Image
 
+from . import config as config_module
 from . import screen, shutter
 from .checks import find_issues
 from .columns import MAX_PLAYERS, PLAYER_NUMBERS, VICTORY, is_multiplayer, player_key
 from .duplicates import is_retake, is_same_match
-from .overlay import Overlay, position, scale_of
+from .overlay import MAX_ZOOM, MIN_ZOOM, Overlay, Place, position, scale_of
 from .post_match_picture import picture
 
 COMPARED = 2                # la penultima e la terzultima
@@ -95,6 +97,8 @@ class PostMatch:
         self._cancelled = threading.Event()     # interrompe l'animazione in corso
         self._presented = threading.Event()     # l'animazione è finita
         self._presented.set()
+        self._last = None       # l'ultimo mostrato: (percorso dello screenshot, partita, esito)
+        self.hotkey_active = False      # il tasto per riaprirlo funziona: si ricorda nel riquadro
 
     def hide(self):
         self._cancelled.set()
@@ -104,21 +108,47 @@ class PostMatch:
     def show(self, path, match, status):
         """match: la lettura dello screenshot con data e ora, forse non ancora importata. status: (titolo, dettaglio,
         tipo di avviso) dello screenshot, come nell'avviso che questo riquadro sostituisce."""
-        self._cancelled, self._presented = threading.Event(), threading.Event()
-        threading.Thread(target=self._present, args=(path, match, status, self._cancelled, self._presented), daemon=True).start()
+        self._last = path, match, status
+        self._open(path, match, status, animated=True)
 
-    def _present(self, path, match, status, cancelled, presented):
+    def reopen(self):
+        """L'ultimo mostrato; se da quando il programma è aperto non ce n'è, l'ultima partita con lo screenshot."""
+        if self._overlay.visible or not self._presented.is_set():
+            return
+        path, match, status = self._last or self._latest()
+        if match:
+            saved = self._saved(path)
+            if saved:       # con i danni arrivati e le correzioni fatte nel frattempo
+                match, status = saved, None if self._is_fine(saved) else status
+            self._open(path, match, status, animated=False)
+
+    def _latest(self):
+        paths = {match_id: path for path, match_id in self._storage.file_matches().items()}
+        match = next((match for match in reversed(self._storage.matches()) if match["id"] in paths), None)
+        return match and paths[match["id"]], match, None
+
+    def _saved(self, path):
+        return self._storage.match(self._storage.file_matches().get(str(path), ""))
+
+    def _open(self, path, match, status, animated):
+        self._cancelled, self._presented = threading.Event(), threading.Event()
+        threading.Thread(target=self._present, args=(path, match, status, animated, self._cancelled, self._presented), daemon=True).start()
+
+    def _present(self, path, match, status, animated, cancelled, presented):
         closed = threading.Event()
 
         def on_click(name):
             threading.Thread(target=self._clicked, args=(name, path), daemon=True).start()
 
         def reveal():
-            return self._overlay.show(draw, MAX_SECONDS, centered=True, on_click=on_click, on_closed=closed.set)
+            return self._overlay.show(draw, MAX_SECONDS, self._place(), on_click, closed.set, self._remember_place)
 
         try:
             draw = self._drawing(match, status)
-            self._animate(path, draw, cancelled, reveal)
+            if animated and shutter.is_wanted():
+                self._animate(path, draw, cancelled, reveal)
+            elif not cancelled.is_set():
+                reveal()
         finally:
             presented.set()
         if not cancelled.is_set():
@@ -128,20 +158,31 @@ class PostMatch:
         """L'animazione, poi il riquadro al suo posto. Se non riesce, il riquadro compare e basta."""
         shown = False
         try:
-            if shutter.is_wanted():
-                _, box = screen.foreground_monitor()
-                panel, _ = draw(scale_of(box))
-                x, y = position(panel.size, box, centered=True)
-                with Image.open(path) as shot, \
-                        shutter.Shutter(shot.convert("RGB"), box, panel, (x, y, x + panel.width, y + panel.height)) as animation:
-                    animation.play(cancelled)
-                    if not cancelled.is_set():
-                        shown = True
-                        reveal().wait(1)        # l'ultimo fotogramma resta sotto finché il riquadro non si vede
+            place = self._place()
+            _, box = screen.foreground_monitor()
+            panel, _ = draw(scale_of(box) * place.zoom)
+            x, y = position(panel.size, box, place)
+            with Image.open(path) as shot, \
+                    shutter.Shutter(shot.convert("RGB"), box, panel, (x, y, x + panel.width, y + panel.height)) as animation:
+                animation.play(cancelled)
+                if not cancelled.is_set():
+                    shown = True
+                    reveal().wait(1)        # l'ultimo fotogramma resta sotto finché il riquadro non si vede
         except OSError:
             pass
         if not shown and not cancelled.is_set():
             reveal()
+
+    def _place(self):
+        try:
+            x, y, zoom = (float(value) for value in self._config.recap_place)
+        except (TypeError, ValueError):
+            return Place()
+        return Place(x, y, max(MIN_ZOOM, min(zoom, MAX_ZOOM)))
+
+    def _remember_place(self, place):
+        self._config.recap_place = [round(value, 4) for value in (place.x, place.y, place.zoom)]
+        config_module.save(self._config)
 
     def _clicked(self, name, path):
         self._overlay.hide()
@@ -153,7 +194,8 @@ class PostMatch:
         shown = [summary(each, aliases, config.teammate_damage)
                  for each in (match, *previous(match, self._storage.matches()))]
         waits_damage = bool(config.nucleus_id) and shown[0]["players"] and shown[0]["players"][0]["damage"] is None
-        return lambda scale: picture(shown[0], shown[1:], status, config.language, waits_damage, scale)
+        key = config.recap_hotkey if self.hotkey_active else ""
+        return lambda scale: picture(shown[0], shown[1:], status, config.language, key, waits_damage, scale)
 
     def _follow(self, path, match, status, closed):
         """Finché è aperto, ridisegna quando la partita salvata cambia: danni arrivati o dati corretti. Lo chiude quando si
@@ -165,7 +207,7 @@ class PostMatch:
             elif time.monotonic() - clickable > SECONDS_WITHOUT_MOUSE:
                 self._overlay.hide()
                 return
-            saved = self._storage.match(self._storage.file_matches().get(str(path), ""))
+            saved = self._saved(path)
             if saved is None or saved == match:
                 continue
             match = saved

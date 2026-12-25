@@ -109,33 +109,39 @@ def judge(path, nickname="", names=None):
 
 
 class Capturer:
-    """Attiva il tasto rapido secondo le impostazioni. on_saved: dopo ogni screenshot salvato (per importarlo).
+    """Attiva i tasti rapidi secondo le impostazioni: lo screenshot e la riapertura del post-partita. on_saved: dopo ogni screenshot salvato (per importarlo).
     storage: le partite salvate e i nick corretti, per leggere i nomi come li legge l'importazione.
     on_correct: "Correggi" nel post-partita, con il percorso dello screenshot."""
 
     def __init__(self, config, storage, on_saved, on_correct=lambda path: None):
         self._config, self._storage, self._on_saved = config, storage, on_saved
-        self._hotkey = None
+        self._hotkeys = []
         self._busy = threading.Lock()       # una pressione durante uno screenshot non ne fa un altro
         self._toasts = Toasts()
         self._post_match = PostMatch(config, storage, on_correct)
         self._recent = []       # le ultime partite lette e salvate, (percorso, partita), dalla più recente
         self._shown = None      # la partita dell'ultimo screenshot, per il post-partita
-        self.status = {"active": False, "error": "", "last": None}
+        self.status = {"active": False, "error": "", "recap_error": "", "last": None}
 
     def apply(self):
         """Da chiamare all'avvio e dopo ogni modifica delle impostazioni."""
-        if self._hotkey:
-            self._hotkey.stop()
-            self._hotkey = None
-        self.status = {**self.status, "active": False, "error": ""}
-        if not self._config.capture_enabled:
-            return
+        while self._hotkeys:
+            self._hotkeys.pop().stop()
+        self.status = {**self.status, "active": False, "error": "", "recap_error": ""}
+        if self._config.capture_enabled:
+            self.status["error"] = self._listen(self._config.capture_hotkey, self._pressed)
+            self.status["active"] = not self.status["error"]
+        if self._config.post_match:
+            self.status["recap_error"] = self._listen(self._config.recap_hotkey, self._post_match.reopen)
+        self._post_match.hotkey_active = self._config.post_match and not self.status["recap_error"]
+
+    def _listen(self, combination, action):
+        """Attiva un tasto rapido. Restituisce il problema, vuoto se funziona."""
         try:
-            self._hotkey = Hotkey(self._config.capture_hotkey, self._pressed)
-            self.status["active"] = True
+            self._hotkeys.append(Hotkey(combination, action))
+            return ""
         except HotkeyError as error:
-            self.status["error"] = str(error)
+            return str(error)
 
     def _pressed(self):
         if self._busy.acquire(blocking=False):

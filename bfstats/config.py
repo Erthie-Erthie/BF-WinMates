@@ -41,10 +41,12 @@ class Config:
     capture_file_name: str = "{number} - {year}-{month}-{day} - {hour}h"     # come lo legge importer.played_at
     # Il riepilogo della partita sopra il gioco, dopo lo screenshot (post_match.py)
     post_match: bool = True
+    recap_hotkey: str = "Ctrl+F11"           # per riaprirlo
+    recap_place: list = field(default_factory=list)     # dove l'ha lasciato l'utente: [x, y, zoom] di overlay.Place
     tray_icon: bool = False         # icona nell'area di notifica di Windows (tray.py)
 
     def update(self, values):
-        known = {f.name for f in fields(self)} - {"sheet_token"}
+        known = {f.name for f in fields(self)} - {"sheet_token", "recap_place"}
         for name, value in values.items():
             if name not in known:
                 continue

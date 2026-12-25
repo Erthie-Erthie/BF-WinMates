@@ -76,10 +76,6 @@ export function settings({ config, version, capture, folder: usage, refresh }) {
   });
 
   const setup = [
-    el('p', { class: 'legend parts' },
-      el('span', { class: 'required' }, el('i'), t('Necessario, da compilare: senza questi dati il programma non può creare le statistiche')),
-      el('span', { class: 'optional' }, el('i'), t('Facoltativo, da compilare: il programma funziona anche senza')),
-      el('span', { class: 'ready' }, el('i'), t('Configurato'))),
     part('required', config.nickname && config.screenshots_dir, card(t('Screenshot'), t('Vengono lette anche le sottocartelle.'), screenshotGuide(config), el('div', { class: 'form' },
       el('label', {}, t('Il tuo nickname nel gioco'), input('nickname')),
       el('label', {}, t('Cartella'), el('div', { class: 'row' }, folder,
@@ -102,7 +98,7 @@ export function settings({ config, version, capture, folder: usage, refresh }) {
         eaMessage))),
   ];
   const options = [
-    postMatchCard(config),
+    postMatchCard(config, capture),
     card(t('Danni dei teammates'), null, el('div', { class: 'form' }, teammateDamage(config))),
     card(t('Icona nell’area di notifica'), t('Il menu dell’icona (tasto destro) apre la pagina nel browser e la cartella degli screenshot, ricorda il tasto rapido per gli screenshot, se attivo, e chiude il programma.'),
       el('div', { class: 'form' },

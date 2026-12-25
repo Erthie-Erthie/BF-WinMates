@@ -9,10 +9,11 @@ from unittest.mock import Mock, patch
 from PIL import Image
 
 from bfstats import config as config_module
-from bfstats import capture, page_window, post_match, screen, shutter
+from bfstats import capture, overlay, page_window, post_match, screen, shutter
 from bfstats.app import App
 from bfstats.config import Config
-from bfstats.post_match_picture import TEXTS, difference, picture, place
+from bfstats.hotkey import HotkeyError
+from bfstats.post_match_picture import TEXTS, best, picture, place
 from bfstats.storage import Storage
 from tests.test_logic import make_match
 
@@ -73,13 +74,13 @@ class PreviousTest(unittest.TestCase):
 
 
 class PictureTest(unittest.TestCase):
-    def test_differences(self):
-        self.assertEqual(("3", 1), difference("kills", 8, 5, "it"))
-        self.assertEqual(("1", 1), difference("deaths", 1, 2, "it"))        # meno morti è meglio
-        self.assertEqual(("2", -1), difference("placement", 3, 1, "it"))
-        self.assertEqual(("0,50", -1), difference("kda", 1.5, 2, "it"))
-        self.assertEqual(("=", 0), difference("kill_death", 2.001, 2, "en"))
-        self.assertIsNone(difference("damage", None, 900, "it"))
+    def test_best_value(self):
+        self.assertEqual(8, best("kills", [5, 8, None]))
+        self.assertEqual(1, best("deaths", [2, 1, 3]))          # meno morti è meglio
+        self.assertEqual(1, best("placement", [3, 1, 1]))
+        self.assertTrue(best("won", [False, True]))
+        self.assertIsNone(best("kill_death", [2.001, 2, 2]))    # uguali come appaiono
+        self.assertIsNone(best("damage", [None, 900]))
 
     def test_english_ordinals(self):
         self.assertEqual(["1st", "2nd", "3rd", "4th", "11th", "22nd"], [place(n, "en") for n in (1, 2, 3, 4, 11, 22)])
@@ -96,8 +97,8 @@ class PictureTest(unittest.TestCase):
             for language in ("it", "en", "xx"):
                 for status in (("T", "D", "ok"), ("T", "D " * 200, "problem"), None):
                     with self.subTest(match=match["mode"], others=len(others), language=language, status=status and status[2]):
-                        image, areas = picture(match, others, status, language, True)
-                        self.assertEqual({"close", "correct"}, set(areas))
+                        image, areas = picture(match, others, status, language, "Ctrl+F11", True)
+                        self.assertEqual({"title", "close", "correct", "resize"}, set(areas))
                         for left, top, right, bottom in areas.values():
                             self.assertTrue(0 <= left < right <= image.width and 0 <= top < bottom <= image.height)
 
@@ -113,6 +114,42 @@ class ShutterTest(unittest.TestCase):
         self.assertEqual((0, 0, 1920, 1080), shutter.crop((1920, 1080), (960, 540)))
         self.assertEqual((420, 0, 1080, 1080), shutter.crop((1920, 1080), (500, 500)))
         self.assertEqual((0, 60, 1920, 960), shutter.crop((1920, 1080), (1000, 500)))
+
+
+class PlaceTest(unittest.TestCase):
+    SCREEN = (1920, 0, 3840, 1080)          # il secondo schermo
+
+    def test_centered_until_moved(self):
+        self.assertEqual((2320, 250), overlay.position((1120, 580), self.SCREEN, overlay.Place()))
+
+    def test_always_inside_the_screen(self):
+        for x, y, expected in ((0, 0, (1920, 0)), (1, 1, (2720, 500)), (9, -9, (2720, 0))):
+            self.assertEqual(expected, overlay.position((1120, 580), self.SCREEN, overlay.Place(x, y)))
+
+    def test_the_title_bar_stays_put_when_the_height_changes(self):
+        place = overlay.Place(0.1, 0.2)
+        self.assertEqual(*(overlay.position((1120, height), self.SCREEN, place) for height in (400, 700)))
+
+    def test_place_and_size_survive_a_restart(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path, save = Path(folder) / "config.json", config_module.save
+            with patch.object(config_module, "save", side_effect=lambda config: save(config, path)):
+                post_match.PostMatch(Config(screenshots_dir=folder), Mock(), Mock())._remember_place(overlay.Place(0.1, 0.25, 0.8))
+            config = config_module.load(path)
+            config.update({"recap_place": "", "language": "it"})          # salvare le Impostazioni non lo tocca
+            self.assertEqual(overlay.Place(0.1, 0.25, 0.8), post_match.PostMatch(config, Mock(), Mock())._place())
+
+    def test_saved_place(self):
+        config = Config(recap_place=[0.2, 0.8, 0.75])
+        recap = post_match.PostMatch(config, Mock(), Mock())
+        self.assertEqual(overlay.Place(0.2, 0.8, 0.75), recap._place())
+        with patch.object(config_module, "save") as save:
+            recap._remember_place(overlay.Place(0.3, 0.4, 1.2))
+        save.assert_called_once_with(config)
+        self.assertEqual([0.3, 0.4, 1.2], config.recap_place)
+        for broken in ([], ["a", 1, 1], None):
+            config.recap_place = broken
+            self.assertEqual(overlay.Place(), recap._place())
 
 
 class FlowTest(unittest.TestCase):
@@ -188,6 +225,35 @@ class FlowTest(unittest.TestCase):
     def test_shown_even_without_the_animation(self):
         shown, _ = self.presented(side_effect=OSError("niente memoria"))
         shown._overlay.show.assert_called_once()
+
+    def test_reopens_the_last_one_or_the_latest_match(self):
+        recap = post_match.PostMatch(Config(), self.storage, Mock())
+        recap._overlay = Mock(visible=False)
+        with patch.object(recap, "_open") as opened:
+            recap.reopen()
+            opened.assert_not_called()          # ancora nessuna partita
+            for day in (20, 21, 22):
+                self.storage.save_match({**make_match(mode="Duo"), "id": f"p-{day}", "date": f"2026-12-{day}", "time": "21:00"})
+            self.storage.save_file("a.jpg", "1", "p-21")        # la 22 viene dal foglio: senza screenshot
+            recap.reopen()
+            self.assertEqual(("a.jpg", "p-21"), (opened.call_args.args[0], opened.call_args.args[1]["id"]))
+            self.assertFalse(opened.call_args.kwargs["animated"])
+            recap._last = "b.jpg", {"mode": "Quad"}, None
+            recap.reopen()
+            self.assertEqual("b.jpg", opened.call_args.args[0])
+            recap._overlay.visible = True
+            recap.reopen()
+            self.assertEqual(2, opened.call_count)
+
+    def test_hotkeys_follow_the_settings(self):
+        config = Config(capture_enabled=False)
+        capturer = capture.Capturer(config, self.storage, lambda: None)
+        with patch.object(capture, "Hotkey") as hotkey:
+            capturer.apply()
+            self.assertEqual(["Ctrl+F11"], [call.args[0] for call in hotkey.call_args_list])
+            hotkey.side_effect = HotkeyError("occupato")
+            capturer.apply()
+        self.assertEqual(("occupato", False), (capturer.status["recap_error"], capturer._post_match.hotkey_active))
 
     def test_closes_when_the_mouse_stays_hidden(self):
         shown = post_match.PostMatch(Config(), self.storage, Mock())
