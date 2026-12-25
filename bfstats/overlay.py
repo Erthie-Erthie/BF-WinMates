@@ -25,7 +25,8 @@ CLICK_THROUGH_STYLE = _WITH_CLICKS_STYLE | _CLICK_THROUGH
 POPUP, SHOW_NO_ACTIVATE = 0x80000000, 4
 _WM_DESTROY, _WM_PAINT, _WM_CLOSE, _WM_SETCURSOR, _WM_MOUSEACTIVATE = 0x2, 0xF, 0x10, 0x20, 0x21
 _WM_TIMER, _WM_REDRAW, _WM_LBUTTONDOWN, _WM_LBUTTONUP = 0x113, 0x8001, 0x201, 0x202
-_CLOSE_TIMER, _DRAG_TIMER, _DRAG_MILLISECONDS = 1, 2, 10
+_CLOSE_TIMER, _DRAG_TIMER, _HOVER_TIMER = 1, 2, 3
+_DRAG_MILLISECONDS, _HOVER_MILLISECONDS = 10, 80
 _LEFT_BUTTON, _RIGHT_BUTTON, _SWAPPED_BUTTONS = 1, 2, 23
 _MA_NOACTIVATE = 3
 _ARROW, _HAND, _DIAGONAL = 32512, 32649, 32642
@@ -33,6 +34,7 @@ _SOURCE_COPY, _COLOR_ON_COLOR = 0xCC0020, 3
 _MOVE_FLAGS = 0x10 | 0x4                # non attivarla, non cambiare l'ordine delle finestre
 CLASS_NAME = "BFWinMatesOverlay"
 TITLE, RESIZE = "title", "resize"       # i nomi delle zone da cui si sposta e si ridimensiona
+HINT = "hint:"                           # così cominciano le zone con una spiegazione, che si vede passandoci sopra
 MIN_ZOOM, MAX_ZOOM = 0.6, 1.8
 
 
@@ -109,6 +111,13 @@ def position(size, box, place):
     return _within(x, left, right - width), _within(y, top, bottom - height)
 
 
+def growth(size, moved):
+    """Di quanto si ingrandisce una finestra trascinandone l'angolo: conta lo spostamento lungo la sua diagonale, così
+    basta muovere il mouse anche solo in orizzontale o in verticale."""
+    (width, height), (across, down) = size, moved
+    return 1 + (across * width + down * height) / (width ** 2 + height ** 2)
+
+
 def _within(value, lowest, highest):
     return max(lowest, min(value, highest))
 
@@ -127,7 +136,8 @@ class Overlay:
         return self._current is not None
 
     def show(self, draw, seconds=None, place=None, on_click=None, on_closed=lambda: None, on_placed=lambda place: None):
-        """draw(scale) -> (immagine, {nome: (sinistra, alto, destra, basso)}), con le zone da cliccare. seconds: dopo
+        """draw(scale, hovered) -> (immagine, {nome: (sinistra, alto, destra, basso)}), con le zone da cliccare o, se il
+        nome comincia con HINT, solo da spiegare: hovered è quella sotto il mouse. seconds: dopo
         quanto sparisce da sola. place: dove metterla; si sposta dalla zona TITLE e si ridimensiona da RESIZE, e on_placed(place)
         dice dove è stata lasciata. on_* girano nel thread della finestra. Restituisce un Event che scatta quando si vede
         (o quando non si vedrà più)."""
@@ -142,6 +152,10 @@ class Overlay:
         """Ridisegna la finestra visibile."""
         with self._lock:
             self._draw = draw
+        self.redraw()
+
+    def redraw(self):
+        with self._lock:
             if self._current:
                 _user32.PostMessageW(self._current, _WM_REDRAW, 0, 0)
 
@@ -172,7 +186,7 @@ class Overlay:
         drag = {}           # mentre si trascina: {"zone", "cursor", "window": (x, y, larghezza, altezza) all'inizio}
 
         def load():
-            image, areas = self._draw(scale_of(box) * (shown["place"].zoom if place else 1))
+            image, areas = self._draw(scale_of(box) * (shown["place"].zoom if place else 1), shown.get("hovered"))
             x, y = position(image.size, box, shown["place"])
             shown.update(
                 width=image.width, height=image.height, areas=areas,
@@ -182,6 +196,15 @@ class Overlay:
 
         def area_at(x, y):
             return next((name for name, (x1, y1, x2, y2) in shown["areas"].items() if x1 <= x < x2 and y1 <= y < y2), None)
+
+        def look(window):
+            """Mostra o toglie la spiegazione di ciò che c'è sotto il mouse; giocando il puntatore è nascosto."""
+            x, y = (now - corner for now, corner in zip(_cursor(), shown["window"]))
+            hovered = area_at(x, y) if screen.cursor_visible() else None
+            if hovered != shown.get("hovered"):
+                shown["hovered"] = hovered
+                load()
+                _user32.InvalidateRect(window, None, False)
 
         def paint(window):
             paint_info = _PaintStruct()
@@ -204,7 +227,7 @@ class Overlay:
             if drag["zone"] == RESIZE:
                 zoom = shown["place"].zoom
                 largest = min(MAX_ZOOM / zoom, (right - x) / width, (bottom - y) / height)
-                factor = _within(max((width + across) / width, (height + down) / height), min(MIN_ZOOM / zoom, largest), largest)
+                factor = _within(growth((width, height), (across, down)), min(MIN_ZOOM / zoom, largest), largest)
                 drag["zoom"] = zoom * factor
                 shown["window"] = (x, y, round(width * factor), round(height * factor))
             else:
@@ -238,7 +261,7 @@ class Overlay:
                 point = wintypes.POINT(*_cursor())
                 _user32.ScreenToClient(window, ctypes.byref(point))
                 name = drag.get("zone") if drag else area_at(point.x, point.y)
-                shape = {RESIZE: _DIAGONAL, TITLE: _ARROW, None: _ARROW}.get(name, _HAND)
+                shape = _DIAGONAL if name == RESIZE else _ARROW if name in (TITLE, None) or name.startswith(HINT) else _HAND
                 _user32.SetCursor(_user32.LoadCursorW(None, shape))
                 return 1
             x, y = ctypes.c_short(lparam & 0xFFFF).value, ctypes.c_short(lparam >> 16 & 0xFFFF).value
@@ -254,11 +277,16 @@ class Overlay:
                 if drag:
                     (follow if _button_down() else drop)(window)
                 return 0
+            if message == _WM_TIMER and wparam == _HOVER_TIMER:
+                if not drag:
+                    look(window)
+                return 0
             if message == _WM_LBUTTONUP:
+                name = area_at(x, y)
                 if drag:
                     drop(window)
-                elif on_click and area_at(x, y) and area_at(x, y) == shown.get("pressed"):
-                    on_click(area_at(x, y))
+                elif on_click and name and name == shown.get("pressed") and not name.startswith(HINT):
+                    on_click(name)
                 return 0
             if message in (_WM_TIMER, _WM_CLOSE):
                 _user32.DestroyWindow(window)
@@ -287,6 +315,8 @@ class Overlay:
         _user32.ShowWindow(window, SHOW_NO_ACTIVATE)
         _user32.UpdateWindow(window)        # disegnata subito
         visible.set()
+        if on_click:
+            _user32.SetTimer(window, _HOVER_TIMER, _HOVER_MILLISECONDS, None)
         if seconds:
             _user32.SetTimer(window, _CLOSE_TIMER, round(seconds * 1000), None)
         message = wintypes.MSG()

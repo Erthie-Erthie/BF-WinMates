@@ -67,9 +67,9 @@ export function captureCard(config, status, folderInput) {
 
 // Il riepilogo della partita sopra il gioco, dopo lo screenshot (bfstats/post_match.py)
 export function postMatchCard(config, status) {
-  return card(t('Post-partita'), t('Dopo ogni screenshot fatto con il tasto rapido, un riquadro sopra il gioco riepiloga la partita e la confronta con le due precedenti della stessa modalità.'),
+  return card(t('Post-partita'), t('Dopo ogni screenshot fatto con il tasto rapido, un riquadro sopra il gioco riepiloga la partita rispetto alle medie dei giocatori. In basso si scelgono il grafico e la partita: questa o le due precedenti della stessa modalità.'),
     el('ul', {},
-      el('li', {}, t('Danni, kill, assist e K/D: i tuoi nelle ultime tre partite, con il valore migliore in verde, e quelli dei compagni in questa partita.')),
+      el('li', {}, t('Due grafici con danni, kill, assist e K/D di ogni giocatore: la classifica della squadra in ogni statistica e i petali, dove l’arco bianco è la media del giocatore. Passa con il mouse su un valore per vedere la media.')),
       el('li', {}, t('I danni dei singoli giocatori arrivano dai totali ufficiali: compaiono qualche minuto dopo la partita, se il riquadro è ancora aperto.')),
       el('li', {}, t('Se un dato è stato letto male, il pulsante Correggi apre la partita nella pagina del programma.')),
       el('li', {}, t('Resta visibile finché non lo chiudi con la X; se torni a giocare sparisce da solo.')),

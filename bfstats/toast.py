@@ -45,7 +45,7 @@ class Toasts:
         self._overlay = Overlay()
 
     def show(self, title, detail, kind):
-        self._overlay.show(lambda scale: (picture(title, detail, kind, scale), {}), seconds=SECONDS[kind])
+        self._overlay.show(lambda scale, hovered: (picture(title, detail, kind, scale), {}), seconds=SECONDS[kind])
 
     def hide(self):
         self._overlay.hide()

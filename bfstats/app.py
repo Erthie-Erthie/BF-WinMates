@@ -38,7 +38,7 @@ class App:
         self.storage = storage
         self.updater = Updater(config, storage)
         self.capturer = Capturer(config, storage, on_saved=self.updater.start, on_correct=self.ask_correction)
-        self._to_correct = None      # lo screenshot della partita da correggere, finché la pagina non la apre
+        self._to_correct = None      # (screenshot, id) della partita da correggere, finché la pagina non la apre
         self.correction_requested = threading.Event()       # avvisa le pagine aperte (server.py)
         self.restart_requested = threading.Event()
         self.quit_requested = threading.Event()        # "Chiudi" nel menu dell'icona
@@ -83,15 +83,18 @@ class App:
             "version": updates.status(),
         }
 
-    def ask_correction(self, path):
+    def ask_correction(self, path, match_id=None):
         """"Correggi" nel post-partita: porta davanti la pagina, che apre la finestra di correzione."""
-        self._to_correct = str(path)
+        self._to_correct = str(path), match_id
         self.correction_requested.set()
         page_window.show_page(self.presence.has_pages())
 
     def _correction(self):
         """La partita che la pagina deve aprire: {"id"}, None se nessuna. L'id manca finché non è importata."""
-        return self._to_correct and {"id": self.storage.file_matches().get(self._to_correct)}
+        if not self._to_correct:
+            return None
+        path, match_id = self._to_correct
+        return {"id": match_id or self.storage.file_matches().get(path)}
 
     def correction_opened(self):
         self._to_correct = None

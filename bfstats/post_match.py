@@ -1,5 +1,5 @@
 """Post-partita: dopo uno screenshot fatto con il tasto rapido, il riepilogo della partita sopra il gioco, con il
-confronto con le due precedenti della stessa modalità. Il disegno è in post_match_picture.py.
+le medie dei giocatori; con le linguette in basso si passa alle due partite precedenti della stessa modalità. Il disegno è in post_match_picture.py.
 
 Lo screenshot si rimpicciolisce fino al riquadro (shutter.py). Resta finché non si chiude con la X, o finché non si
 torna a giocare. "Correggi" apre la partita nella pagina del programma.
@@ -20,7 +20,8 @@ from .duplicates import is_retake, is_same_match
 from .overlay import MAX_ZOOM, MIN_ZOOM, Overlay, Place, position, scale_of
 from .post_match_picture import picture
 
-COMPARED = 2                # la penultima e la terzultima
+SHOWN = 3                   # questa partita, la penultima e la terzultima
+USUAL_MATCHES = 3           # con meno partite la media di un giocatore non dice niente
 REFRESH_SECONDS = 3
 # Mentre si gioca il puntatore è nascosto e la X non si può cliccare: dopo un po' sparisce da solo. In ogni caso non resta
 # più di MAX_SECONDS, che lasciano arrivare i danni (letti ogni 5 minuti)
@@ -47,13 +48,41 @@ def summary(match, aliases=None, teammate_damage=True):
             "kill_death": kills / max(1, deaths) if None not in (kills, deaths) else None,
         })
     return {
-        **{key: match.get(key) for key in ("mode", "placement")},
+        **{key: match.get(key) for key in ("mode", "date", "time", "placement", "squad_kills", "squad_damage")},
         "won": match.get("outcome") == VICTORY if match.get("outcome") else None,
         "multiplayer": is_multiplayer(match), "players": players,
     }
 
 
-def previous(match, matches, count=COMPARED):
+def usual(name, matches):
+    """Le medie di un giocatore in queste partite: {voce: (media, partite)}. K/D come in stats.js: kill totali
+    diviso morti totali. matches: i loro summary."""
+    games = [player for match in matches for player in match["players"] if name and player["name"] == name]
+    found = {}
+    for field in ("damage", "kills", "assists"):
+        values = [game[field] for game in games if game[field] is not None]
+        if len(values) >= USUAL_MATCHES:
+            found[field] = sum(values) / len(values), len(values)
+    fought = [game for game in games if game["kill_death"] is not None]
+    if len(fought) >= USUAL_MATCHES:
+        found["kill_death"] = sum(game["kills"] for game in fought) / max(1, sum(game["deaths"] for game in fought)), len(fought)
+    return found
+
+
+def with_usual(index, matches):
+    """La partita con, per ogni giocatore, le sue medie ("usual") in tutte le altre. matches: i summary."""
+    match, others = matches[index], matches[:index] + matches[index + 1:]
+    return {**match, "players": [{**player, "usual": usual(player["name"], others)} for player in match["players"]]}
+
+
+def same_order(match, first):
+    """I compagni nello stesso ordine della partita first: passando dall'una all'altra restano allo stesso posto."""
+    names = [player["name"] for player in first["players"]]
+    rank = lambda player: names.index(player["name"]) if player["name"] in names else len(names)
+    return {**match, "players": match["players"][:1] + sorted(match["players"][1:], key=rank)}
+
+
+def previous(match, matches):
     """Le partite giocate prima nella stessa modalità, dalla più recente. Quad, Duo, Trio e le altre non si mescolano
     mai. matches: dalla più vecchia; può già contenere la partita stessa, anche da uno screenshot rifatto."""
     def is_other(other):
@@ -63,7 +92,7 @@ def previous(match, matches, count=COMPARED):
 
     before = [other for other in matches
               if other.get("mode") == match.get("mode") and _moment(other) <= _moment(match) and is_other(other)]
-    return before[::-1][:count]
+    return before[::-1]
 
 
 def _moment(match):
@@ -84,7 +113,8 @@ def _is_recent(match):
 
 
 class PostMatch:
-    """on_correct(percorso dello screenshot): l'utente vuole correggere la partita."""
+    """on_correct(percorso dello screenshot, id): l'utente vuole correggere la partita. L'id manca se è quella appena
+    fotografata, forse non ancora importata; il percorso se è una delle precedenti."""
 
     def __init__(self, config, storage, on_correct):
         self._config, self._storage, self._on_correct = config, storage, on_correct
@@ -93,6 +123,8 @@ class PostMatch:
         self._presented = threading.Event()     # l'animazione è finita
         self._presented.set()
         self._last = None       # l'ultimo mostrato: (percorso dello screenshot, partita, esito)
+        self._selected = 0      # la partita mostrata: 0 questa, 1 la penultima...
+        self._earlier = []      # gli id delle precedenti
         self.hotkey_active = False      # il tasto per riaprirlo funziona: si ricorda nel riquadro
 
     def hide(self):
@@ -126,6 +158,7 @@ class PostMatch:
         return self._storage.match(self._storage.file_matches().get(str(path), ""))
 
     def _open(self, path, match, status, animated):
+        self._selected = 0
         self._cancelled, self._presented = threading.Event(), threading.Event()
         threading.Thread(target=self._present, args=(path, match, status, animated, self._cancelled, self._presented), daemon=True).start()
 
@@ -180,18 +213,32 @@ class PostMatch:
         config_module.save(self._config)
 
     def _clicked(self, name, path):
-        self._overlay.hide()
-        if name == "correct":
-            self._on_correct(path)
+        kind, _, choice = name.partition(":")
+        if kind == "match":
+            self._selected = int(choice)
+            self._overlay.redraw()
+        elif kind == "view":        # il grafico resta scelto anche per le prossime partite
+            self._config.recap_view = choice
+            config_module.save(self._config)
+            self._overlay.redraw()
+        else:
+            self._overlay.hide()
+            if name == "correct" and self._selected:
+                self._on_correct(None, self._earlier[self._selected - 1])
+            elif name == "correct":
+                self._on_correct(path, None)
 
     def _drawing(self, match, status):
         config, aliases = self._config, self._storage.aliases()
-        shown = [summary(each, aliases, config.teammate_damage)
-                 for each in (match, *previous(match, self._storage.matches()))]
-        waits_damage = (bool(config.nucleus_id) and _is_recent(match)
-                        and bool(shown[0]["players"]) and shown[0]["players"][0]["damage"] is None)
+        earlier = previous(match, self._storage.matches())
+        every = [summary(each, aliases, config.teammate_damage) for each in (match, *earlier)]
+        shown = [same_order(with_usual(i, every), every[0]) for i in range(min(SHOWN, len(every)))]
+        self._earlier = [each["id"] for each in earlier[:SHOWN - 1]]
+        mine = shown[0]["players"][:1]
+        waits_damage = bool(config.nucleus_id) and _is_recent(match) and bool(mine) and mine[0]["damage"] is None
         key = config.recap_hotkey if self.hotkey_active else ""
-        return lambda scale: picture(shown[0], shown[1:], status, config.language, key, waits_damage, scale)
+        return lambda scale, hovered=None: picture(shown, self._selected, status, config.language, key, waits_damage,
+                                                  config.recap_view, scale, hovered)
 
     def _follow(self, path, match, status, closed):
         """Finché è aperto, ridisegna quando la partita salvata cambia: danni arrivati o dati corretti. Lo chiude quando si

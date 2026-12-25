@@ -14,7 +14,7 @@ from bfstats import capture, overlay, page_window, post_match, screen, shutter
 from bfstats.app import App
 from bfstats.config import Config
 from bfstats.hotkey import HotkeyError
-from bfstats.post_match_picture import TEXTS, best, picture, place
+from bfstats.post_match_picture import PETALS, TEXTS, VIEWS, picture, place, standings
 from bfstats.storage import Storage
 from tests.test_logic import make_match
 
@@ -44,7 +44,7 @@ class PreviousTest(unittest.TestCase):
     def test_the_two_before_in_the_same_mode(self):
         mode = make_match()["mode"]
         matches = [self.match(1), self.match(2), self.match(3, mode="Trio"), self.match(4), self.match(5)]
-        self.assertEqual(["p-4", "p-2"], [match["id"] for match in post_match.previous(matches[-1], matches)])
+        self.assertEqual(["p-4", "p-2", "p-1"], [match["id"] for match in post_match.previous(matches[-1], matches)])
         self.assertEqual({mode}, {match["mode"] for match in post_match.previous(matches[-1], matches)})
 
     def test_itself_is_not_a_previous_match(self):
@@ -58,31 +58,56 @@ class PreviousTest(unittest.TestCase):
         self.assertEqual(["p-1"], [match["id"] for match in post_match.previous(matches[1], matches)])
 
 
+class UsualTest(unittest.TestCase):
+    def summaries(self, *kills_and_deaths, name="Io"):
+        return [post_match.summary({"p1_name": name, "p1_kills": kills, "p1_deaths": deaths}) for kills, deaths in kills_and_deaths]
+
+    def test_usual_values_of_a_player(self):
+        found = post_match.usual("Io", self.summaries((2, 1), (4, 0), (9, 4)) + self.summaries((50, 1), name="Altro"))
+        self.assertEqual({"kills": (5, 3), "kill_death": (3, 3)}, found)        # K/D: 15 kill in 5 morti
+        self.assertEqual({}, post_match.usual("Io", self.summaries((2, 1), (4, 1))))     # troppo poche
+        self.assertEqual({}, post_match.usual("", self.summaries((2, 1), (4, 1), (3, 1), name="")))
+
+    def test_the_match_itself_does_not_count(self):
+        matches = self.summaries((100, 1), (2, 1), (4, 1), (6, 1))
+        self.assertEqual((4, 3), post_match.with_usual(0, matches)["players"][0]["usual"]["kills"])
+        self.assertEqual((110 / 3, 3), post_match.with_usual(1, matches)["players"][0]["usual"]["kills"])
+
+
 class PictureTest(unittest.TestCase):
-    def test_best_value(self):
-        self.assertEqual(8, best([5, 8, None]))
-        self.assertIsNone(best([2.001, 2, 2]))          # uguali come appaiono
-        self.assertIsNone(best([None, 900]))
+    def test_standings(self):
+        players = [{"kills": kills} for kills in (3, None, 7, 3)]
+        self.assertEqual([2, 0, 3, 1], standings(players, "kills", range(4)))
+        self.assertEqual([2, 3, 0, 1], standings(players, "kills", [3, 1, 2, 0]))       # a pari merito, l'ordine di prima
 
     def test_english_ordinals(self):
         self.assertEqual(["1st", "2nd", "3rd", "4th", "11th", "22nd"], [place(n, "en") for n in (1, 2, 3, 4, 11, 22)])
 
     def test_same_texts_in_every_language(self):
         self.assertEqual(set(TEXTS["it"]), set(TEXTS["en"]))
-        self.assertTrue(all(len(texts["matches"]) == 1 + post_match.COMPARED for texts in TEXTS.values()))
 
     def test_drawn_with_missing_data_and_every_status(self):
         full = post_match.summary({**make_match(), **DAMAGE})
         multiplayer = post_match.summary({"mode": "Rush", "outcome": "Vittoria", "p1_name": "Io", "p1_kills": 3})
         empty = post_match.summary({"p1_name": "Io"})
-        for match, others in ((full, []), (full, [full, empty]), (empty, [full]), (multiplayer, [multiplayer])):
-            for language in ("it", "en", "xx"):
+        for matches in ([full], [full] * 4, [empty, full], [multiplayer] * 2):
+            shown = [post_match.with_usual(i, matches) for i in range(min(post_match.SHOWN, len(matches)))]
+            for language, view in (("it", VIEWS[0]), ("en", PETALS), ("xx", "?")):
                 for status in (("T", "D", "ok"), ("T", "D " * 200, "problem"), None):
-                    with self.subTest(match=match["mode"], others=len(others), language=language, status=status and status[2]):
-                        image, areas = picture(match, others, status, language, "Ctrl+F11", True)
-                        self.assertEqual({"title", "close", "correct", "resize"}, set(areas))
-                        for left, top, right, bottom in areas.values():
-                            self.assertTrue(0 <= left < right <= image.width and 0 <= top < bottom <= image.height)
+                    heights = set()
+                    for selected in range(len(shown)):
+                        with self.subTest(mode=matches[0]["mode"], selected=selected, language=language, status=status and status[2]):
+                            draw = lambda hovered=None: picture(shown, selected, status, language, "Ctrl+F11", True, view, 1, hovered)
+                            image, areas = draw()
+                            heights.add(image.height)
+                            choices = {f"match:{i}" for i in range(len(shown))} | {f"view:{name}" for name in VIEWS}
+                            hints = {name for name in areas if name.startswith(overlay.HINT)}
+                            self.assertEqual({"title", "close", "correct", "resize"} | choices, set(areas) - hints)
+                            for name in hints | choices:
+                                self.assertNotEqual(image, draw(name)[0])
+                            for left, top, right, bottom in areas.values():
+                                self.assertTrue(0 <= left < right <= image.width and 0 <= top < bottom <= image.height)
+                    self.assertEqual(1, len(heights))       # cambiando partita la finestra non si muove
 
 
 class ShutterTest(unittest.TestCase):
@@ -107,6 +132,13 @@ class PlaceTest(unittest.TestCase):
     def test_always_inside_the_screen(self):
         for x, y, expected in ((0, 0, (1920, 0)), (1, 1, (2720, 500)), (9, -9, (2720, 0))):
             self.assertEqual(expected, overlay.position((1120, 580), self.SCREEN, overlay.Place(x, y)))
+
+    def test_resizing_follows_the_mouse_in_every_direction(self):
+        self.assertAlmostEqual(1.5, overlay.growth((800, 400), (400, 200)))        # lungo la diagonale segue l'angolo
+        for moved in ((-100, 0), (0, -100), (-100, -50)):
+            self.assertLess(overlay.growth((800, 400), moved), 1)
+        for moved in ((100, 0), (0, 100)):
+            self.assertGreater(overlay.growth((800, 400), moved), 1)
 
     def test_the_title_bar_stays_put_when_the_height_changes(self):
         place = overlay.Place(0.1, 0.2)
@@ -246,6 +278,29 @@ class FlowTest(unittest.TestCase):
             capturer.apply()
         self.assertEqual(("occupato", False), (capturer.status["recap_error"], capturer._post_match.hotkey_active))
 
+    def test_teammates_keep_their_place_in_every_match(self):
+        first = {"players": [{"name": "Io"}, {"name": "A"}, {"name": "B"}]}
+        other = {"players": [{"name": "Io"}, {"name": "Nuovo"}, {"name": "B"}, {"name": "A"}]}
+        self.assertEqual(["Io", "A", "B", "Nuovo"], [player["name"] for player in post_match.same_order(other, first)["players"]])
+
+    def test_choices_at_the_bottom(self):
+        for day in (20, 21, 22):
+            self.storage.save_match({**make_match(mode="Duo"), "id": f"p-{day}", "date": f"2026-12-{day}", "time": "21:00",
+                                     "p1_kills": day, "duration": f"{day}:00", "map": f"Mappa {day}", "p1_score": 1000 * day})
+        recap = post_match.PostMatch(Config(), self.storage, Mock())
+        recap._overlay = Mock()
+        recap._drawing(self.storage.match("p-22"), None)
+        with patch.object(config_module, "save") as save:
+            recap._clicked(f"view:{PETALS}", "a.jpg")
+            recap._clicked("match:2", "a.jpg")
+        self.assertEqual((PETALS, 2, 1), (recap._config.recap_view, recap._selected, save.call_count))
+        recap._overlay.hide.assert_not_called()
+        recap._clicked("correct", "a.jpg")              # la partita mostrata, non quella appena fotografata
+        recap._on_correct.assert_called_once_with(None, "p-20")
+        with patch.object(threading, "Thread"):
+            recap._open("a.jpg", {}, None, animated=False)
+        self.assertEqual(0, recap._selected)
+
     def test_closes_when_the_mouse_stays_hidden(self):
         shown = post_match.PostMatch(Config(), self.storage, Mock())
         shown._overlay = Mock()
@@ -265,6 +320,9 @@ class FlowTest(unittest.TestCase):
         self.assertEqual({"id": "p-1"}, app.state()["correction"])
         app.correction_opened()
         self.assertIsNone(app.state()["correction"])
+        with patch.object(page_window, "show_page"):
+            app.ask_correction(None, "p-0")
+        self.assertEqual({"id": "p-0"}, app.state()["correction"])
 
 
 if __name__ == "__main__":

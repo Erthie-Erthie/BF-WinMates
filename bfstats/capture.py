@@ -111,9 +111,9 @@ def judge(path, nickname="", names=None):
 class Capturer:
     """Attiva i tasti rapidi secondo le impostazioni: lo screenshot e la riapertura del post-partita. on_saved: dopo ogni screenshot salvato (per importarlo).
     storage: le partite salvate e i nick corretti, per leggere i nomi come li legge l'importazione.
-    on_correct: "Correggi" nel post-partita, con il percorso dello screenshot."""
+    on_correct: "Correggi" nel post-partita, con il percorso dello screenshot o l'id."""
 
-    def __init__(self, config, storage, on_saved, on_correct=lambda path: None):
+    def __init__(self, config, storage, on_saved, on_correct=lambda path, match_id: None):
         self._config, self._storage, self._on_saved = config, storage, on_saved
         self._hotkeys = []
         self._busy = threading.Lock()       # una pressione durante uno screenshot non ne fa un altro

@@ -43,10 +43,11 @@ class Config:
     post_match: bool = True
     recap_hotkey: str = "Ctrl+F11"           # per riaprirlo
     recap_place: list = field(default_factory=list)     # dove l'ha lasciato l'utente: [x, y, zoom] di overlay.Place
+    recap_view: str = "ranks"       # il grafico scelto, fra i VIEWS di post_match_picture
     tray_icon: bool = False         # icona nell'area di notifica di Windows (tray.py)
 
     def update(self, values):
-        known = {f.name for f in fields(self)} - {"sheet_token", "recap_place"}
+        known = {f.name for f in fields(self)} - {"sheet_token", "recap_place", "recap_view"}
         for name, value in values.items():
             if name not in known:
                 continue
