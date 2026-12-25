@@ -1,7 +1,6 @@
 // Testata di ogni sezione, con un'immagine ufficiale di Battlefield 6.
 // Le immagini arrivano dai server di Steam: non sono copiate nel progetto. Senza rete resta lo sfondo.
 import { el } from './dom.js';
-import { t } from './i18n.js';
 
 const STEAM = 'https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/2807960';
 const screenshot = (id) => `${id}/ss_${id}.1920x1080.jpg`;
@@ -19,15 +18,13 @@ const IMAGES = {
 
 const address = (image) => `${STEAM}/${IMAGES[image].file}`;
 
-// christmas: neve sull'immagine e augurio accanto alla descrizione
-export function hero({ image, title, text }, { christmas = false } = {}) {
+export function hero({ image, title, text }) {
   return [
     el('div', {
       class: 'picture',
       style: `background-image: url("${address(image)}"); background-position-y: ${IMAGES[image].focus}`,
-    }, christmas ? el('div', { class: 'snow', 'aria-hidden': 'true' }) : null),
-    el('div', { class: 'caption' }, el('h2', {}, title), el('p', {}, text),
-      christmas ? el('span', { class: 'greeting' }, t('Buone feste')) : null),
+    }),
+    el('div', { class: 'caption' }, el('h2', {}, title), el('p', {}, text)),
   ];
 }
 
