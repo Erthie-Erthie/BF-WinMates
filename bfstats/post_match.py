@@ -1,23 +1,29 @@
 """Post-partita: dopo uno screenshot fatto con il tasto rapido, il riepilogo della partita sopra il gioco, con il
 confronto con le due precedenti della stessa modalità. Il disegno è in post_match_picture.py.
 
-Resta finché non si chiude, con la X o con il suo tasto. "Correggi" apre la partita nella pagina del programma.
+Lo screenshot si rimpicciolisce fino al riquadro (shutter.py). Resta finché non si chiude con la X, o finché non si
+torna a giocare. "Correggi" apre la partita nella pagina del programma.
 I danni dei singoli giocatori arrivano dai totali ufficiali dopo la partita: finché è aperto, si aggiorna da solo.
 """
 import threading
+import time
 from datetime import datetime
 
+from PIL import Image
+
+from . import screen, shutter
 from .checks import find_issues
 from .columns import MAX_PLAYERS, PLAYER_NUMBERS, VICTORY, is_multiplayer, player_key
 from .duplicates import is_retake, is_same_match
-from .hotkey import Hotkey, HotkeyError
-from .overlay import Overlay
+from .overlay import Overlay, position, scale_of
 from .post_match_picture import picture
 
 COMPARED = 2                # la penultima e la terzultima
 REFRESH_SECONDS = 3
-# Se il tasto per chiuderlo non è disponibile e il gioco nasconde il mouse non si potrebbe togliere: sparisce da solo
-SECONDS_WITHOUT_KEY = 60
+# Mentre si gioca il puntatore è nascosto e la X non si può cliccare: dopo un po' sparisce da solo. In ogni caso non resta
+# più di MAX_SECONDS, che lasciano arrivare i danni (letti ogni 5 minuti)
+SECONDS_WITHOUT_MOUSE = 45
+MAX_SECONDS = 6 * 60
 SAME_MOMENT_MINUTES = 1
 _NUMBERS = (*PLAYER_NUMBERS, "damage")
 _SHARED = ("damage", "kills", "deaths", "assists")          # le voci con la percentuale sul totale della squadra
@@ -86,55 +92,84 @@ class PostMatch:
     def __init__(self, config, storage, on_correct):
         self._config, self._storage, self._on_correct = config, storage, on_correct
         self._overlay = Overlay()
+        self._cancelled = threading.Event()     # interrompe l'animazione in corso
+        self._presented = threading.Event()     # l'animazione è finita
+        self._presented.set()
 
     def hide(self):
+        self._cancelled.set()
+        self._presented.wait(2)
         self._overlay.hide()
 
     def show(self, path, match, status):
         """match: la lettura dello screenshot con data e ora, forse non ancora importata. status: (titolo, dettaglio,
         tipo di avviso) dello screenshot, come nell'avviso che questo riquadro sostituisce."""
-        hotkey = self._closing_key()
-        closed = threading.Event()
+        self._cancelled, self._presented = threading.Event(), threading.Event()
+        threading.Thread(target=self._present, args=(path, match, status, self._cancelled, self._presented), daemon=True).start()
 
-        def on_closed():
-            closed.set()
-            if hotkey:
-                hotkey.stop()
+    def _present(self, path, match, status, cancelled, presented):
+        closed = threading.Event()
 
         def on_click(name):
             threading.Thread(target=self._clicked, args=(name, path), daemon=True).start()
 
-        draw = self._drawing(match, status, bool(hotkey))
-        self._overlay.show(draw, None if hotkey else SECONDS_WITHOUT_KEY, centered=True, on_click=on_click, on_closed=on_closed)
-        threading.Thread(target=self._follow, args=(path, match, status, bool(hotkey), closed), daemon=True).start()
+        def reveal():
+            return self._overlay.show(draw, MAX_SECONDS, centered=True, on_click=on_click, on_closed=closed.set)
+
+        try:
+            draw = self._drawing(match, status)
+            self._animate(path, draw, cancelled, reveal)
+        finally:
+            presented.set()
+        if not cancelled.is_set():
+            self._follow(path, match, status, closed)
+
+    def _animate(self, path, draw, cancelled, reveal):
+        """L'animazione, poi il riquadro al suo posto. Se non riesce, il riquadro compare e basta."""
+        shown = False
+        try:
+            if shutter.is_wanted():
+                _, box = screen.foreground_monitor()
+                panel, _ = draw(scale_of(box))
+                x, y = position(panel.size, box, centered=True)
+                with Image.open(path) as shot, \
+                        shutter.Shutter(shot.convert("RGB"), box, panel, (x, y, x + panel.width, y + panel.height)) as animation:
+                    animation.play(cancelled)
+                    if not cancelled.is_set():
+                        shown = True
+                        reveal().wait(1)        # l'ultimo fotogramma resta sotto finché il riquadro non si vede
+        except OSError:
+            pass
+        if not shown and not cancelled.is_set():
+            reveal()
 
     def _clicked(self, name, path):
         self._overlay.hide()
         if name == "correct":
             self._on_correct(path)
 
-    def _closing_key(self):
-        try:
-            return Hotkey(self._config.post_match_hotkey, self._overlay.hide)
-        except HotkeyError:
-            return None
-
-    def _drawing(self, match, status, has_key):
+    def _drawing(self, match, status):
         config, aliases = self._config, self._storage.aliases()
         shown = [summary(each, aliases, config.teammate_damage)
                  for each in (match, *previous(match, self._storage.matches()))]
         waits_damage = bool(config.nucleus_id) and shown[0]["players"] and shown[0]["players"][0]["damage"] is None
-        key = config.post_match_hotkey if has_key else ""
-        return lambda scale: picture(shown[0], shown[1:], status, config.language, key, waits_damage, scale)
+        return lambda scale: picture(shown[0], shown[1:], status, config.language, waits_damage, scale)
 
-    def _follow(self, path, match, status, has_key, closed):
-        """Finché è aperto, ridisegna quando la partita salvata cambia: danni arrivati o dati corretti."""
+    def _follow(self, path, match, status, closed):
+        """Finché è aperto, ridisegna quando la partita salvata cambia: danni arrivati o dati corretti. Lo chiude quando si
+        è tornati a giocare."""
+        clickable = time.monotonic()
         while not closed.wait(REFRESH_SECONDS):
+            if screen.cursor_visible():
+                clickable = time.monotonic()
+            elif time.monotonic() - clickable > SECONDS_WITHOUT_MOUSE:
+                self._overlay.hide()
+                return
             saved = self._storage.match(self._storage.file_matches().get(str(path), ""))
             if saved is None or saved == match:
                 continue
             match = saved
-            self._overlay.update(self._drawing(match, None if self._is_fine(match) else status, has_key))
+            self._overlay.update(self._drawing(match, None if self._is_fine(match) else status))
 
     def _is_fine(self, match):
         return match["id"] not in find_issues(self._storage.matches(), self._config.nickname)

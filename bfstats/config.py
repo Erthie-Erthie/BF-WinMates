@@ -39,9 +39,8 @@ class Config:
     capture_hotkey: str = "Ctrl+F12"
     capture_folder: str = "{year} - {week}"                             # sottocartella; vuota: nessuna
     capture_file_name: str = "{number} - {year}-{month}-{day} - {hour}h"     # come lo legge importer.played_at
-    # Il riepilogo della partita sopra il gioco, dopo lo screenshot (post_match.py), e il tasto per chiuderlo
-    post_match: bool = False
-    post_match_hotkey: str = "Ctrl+F11"
+    # Il riepilogo della partita sopra il gioco, dopo lo screenshot (post_match.py)
+    post_match: bool = True
     tray_icon: bool = False         # icona nell'area di notifica di Windows (tray.py)
 
     def update(self, values):
@@ -67,6 +66,8 @@ def load(path=CONFIG_PATH):
         config.screenshots_dir = default_screenshots_dir()
     if config.capture_folder == "{week}":       # il vecchio predefinito: ora {week} non ha l'anno ("W52")
         config.capture_folder = Config.capture_folder
+    if "post_match_hotkey" in stored:         # scritto solo dalla 1.3.0, che lo teneva spento se non lo si attivava
+        config.post_match = True
     return config
 
 

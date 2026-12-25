@@ -624,17 +624,16 @@ export default {
   "Opzioni": "Options",
   "Setup del programma e opzioni": "Program setup and options",
   "Necessario": "Required",
-  "Necessario: senza questi dati il programma non può creare le statistiche": "Required: the program cannot create your stats without these details",
-  "Facoltativo: il programma funziona anche senza": "Optional: the program works without it",
+  "Necessario, da compilare: senza questi dati il programma non può creare le statistiche": "Required, to fill in: the program cannot create your stats without these details",
+  "Facoltativo, da compilare: il programma funziona anche senza": "Optional, to fill in: the program works without it",
+  "Configurato": "Set up",
   "Danni dei teammates": "Teammates’ damage",
   "Post-partita": "Post-match recap",
   "Dopo ogni screenshot fatto con il tasto rapido, un riquadro sopra il gioco riepiloga la partita e la confronta con le due precedenti della stessa modalità.": "After each screenshot taken with the hotkey, a panel over the game sums up the match and compares it with the previous two in the same mode.",
   "Modalità, posizione, kill e danni di squadra; per ogni giocatore danni, kill, K/D, morti, assist, KDA e punteggio. Fra parentesi la percentuale sul totale della squadra.": "Mode, placement, squad kills and squad damage; for each player, damage, kills, K/D, deaths, assists, KDA and score. Percentages in brackets are shares of the squad total.",
   "I danni dei singoli giocatori arrivano dai totali ufficiali: compaiono qualche minuto dopo la partita, se il riquadro è ancora aperto.": "Individual players’ damage comes from the official totals: it appears a few minutes after the match, if the panel is still open.",
   "Se un dato è stato letto male, il pulsante Correggi apre la partita nella pagina del programma.": "If something was misread, the Correct button opens the match in the program’s page.",
-  "Resta visibile finché non lo chiudi, con la X o con il tasto scelto qui sotto.": "It stays on screen until you close it, with the X or the key chosen below.",
+  "Resta visibile finché non lo chiudi con la X; se torni a giocare sparisce da solo.": "It stays on screen until you close it with the X; if you go back to playing, it closes by itself.",
   "Mostra il post-partita sopra il gioco": "Show the post-match recap over the game",
-  "Funziona con gli screenshot fatti dal programma: attiva il tasto rapido nella sezione Setup.": "It works with screenshots taken by the program: turn on the hotkey in the Setup section.",
-  "Tasto per chiuderlo": "Key to close it",
-  "È attivo solo mentre il post-partita è visibile. Scegli una combinazione diversa da quella degli screenshot.": "It only works while the recap is on screen. Choose a different combination from the screenshot one."
+  "Funziona con gli screenshot fatti dal programma: attiva il tasto rapido nella sezione Setup.": "It works with screenshots taken by the program: turn on the hotkey in the Setup section."
 };

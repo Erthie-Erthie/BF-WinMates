@@ -57,7 +57,7 @@ export function captureCard(config, status, folderInput) {
       el('label', { class: 'check' }, enabled, t('Fai gli screenshot con il programma')),
       statusLine(config, status),
       el('div', { class: 'field' }, explained('span', t('Tasto rapido'), t('Scegli una combinazione che il gioco non usa.')),
-        hotkeyField('capture_hotkey', config.capture_hotkey ?? '')),
+        hotkeyField(config.capture_hotkey ?? '')),
       el('label', {}, t('Sottocartelle'), el('div', { class: 'row' }, presets, folder)),
       el('label', {}, t('Nome del file'), name),
       example,
@@ -72,13 +72,11 @@ export function postMatchCard(config) {
       el('li', {}, t('Modalità, posizione, kill e danni di squadra; per ogni giocatore danni, kill, K/D, morti, assist, KDA e punteggio. Fra parentesi la percentuale sul totale della squadra.')),
       el('li', {}, t('I danni dei singoli giocatori arrivano dai totali ufficiali: compaiono qualche minuto dopo la partita, se il riquadro è ancora aperto.')),
       el('li', {}, t('Se un dato è stato letto male, il pulsante Correggi apre la partita nella pagina del programma.')),
-      el('li', {}, t('Resta visibile finché non lo chiudi, con la X o con il tasto scelto qui sotto.'))),
+      el('li', {}, t('Resta visibile finché non lo chiudi con la X; se torni a giocare sparisce da solo.'))),
     el('div', { class: 'form' },
       el('label', { class: 'check' },
         el('input', { type: 'checkbox', name: 'post_match', checked: Boolean(config.post_match) }), t('Mostra il post-partita sopra il gioco')),
-      config.capture_enabled ? null : el('p', { class: 'note' }, t('Funziona con gli screenshot fatti dal programma: attiva il tasto rapido nella sezione Setup.')),
-      el('div', { class: 'field' }, explained('span', t('Tasto per chiuderlo'), t('È attivo solo mentre il post-partita è visibile. Scegli una combinazione diversa da quella degli screenshot.')),
-        hotkeyField('post_match_hotkey', config.post_match_hotkey ?? ''))));
+      config.capture_enabled ? null : el('p', { class: 'note' }, t('Funziona con gli screenshot fatti dal programma: attiva il tasto rapido nella sezione Setup.'))));
 }
 
 function statusLine({ capture_enabled: enabled, capture_hotkey: key }, { active, error, last } = {}) {
@@ -101,9 +99,9 @@ function statusLine({ capture_enabled: enabled, capture_hotkey: key }, { active,
 
 // La combinazione si sceglie con i pulsanti e l'elenco, non premendola: il browser intercetterebbe Alt, Win e le sue
 // scorciatoie. Un tasto da solo si può premere per sbaglio mentre si gioca
-function hotkeyField(name, value) {
+function hotkeyField(value) {
   const parts = value.split('+');
-  const input = el('input', { type: 'hidden', name, value });
+  const input = el('input', { type: 'hidden', name: 'capture_hotkey', value });
   const key = el('select', { 'aria-label': t('Tasto') }, KEY_GROUPS.map(([group, keys]) =>
     el('optgroup', { label: group }, keys.map(([code, label]) => el('option', { value: code }, label)))));
   key.value = parts.at(-1) in LABELS ? parts.at(-1) : 'F12';

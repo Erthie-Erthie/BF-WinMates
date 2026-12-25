@@ -1,13 +1,17 @@
 """Post-partita: dati, partite a confronto, disegno e apertura della correzione."""
+import json
 import tempfile
+import threading
 import unittest
 from pathlib import Path
 from unittest.mock import Mock, patch
 
-from bfstats import capture, page_window, post_match
+from PIL import Image
+
+from bfstats import config as config_module
+from bfstats import capture, page_window, post_match, screen, shutter
 from bfstats.app import App
 from bfstats.config import Config
-from bfstats.hotkey import HotkeyError
 from bfstats.post_match_picture import TEXTS, difference, picture, place
 from bfstats.storage import Storage
 from tests.test_logic import make_match
@@ -92,10 +96,23 @@ class PictureTest(unittest.TestCase):
             for language in ("it", "en", "xx"):
                 for status in (("T", "D", "ok"), ("T", "D " * 200, "problem"), None):
                     with self.subTest(match=match["mode"], others=len(others), language=language, status=status and status[2]):
-                        image, areas = picture(match, others, status, language, "Ctrl+F11", True)
+                        image, areas = picture(match, others, status, language, True)
                         self.assertEqual({"close", "correct"}, set(areas))
                         for left, top, right, bottom in areas.values():
                             self.assertTrue(0 <= left < right <= image.width and 0 <= top < bottom <= image.height)
+
+
+class ShutterTest(unittest.TestCase):
+    def test_from_the_whole_screen_to_the_panel(self):
+        start, end = (0, 0, 3440, 1440), (1000, 300, 2440, 1100)
+        self.assertEqual((start, end), (shutter.frame_at(start, end, 0), shutter.frame_at(start, end, 1)))
+        widths = [right - left for left, _, right, _ in (shutter.frame_at(start, end, i / 20) for i in range(21))]
+        self.assertEqual(widths, sorted(widths, reverse=True))
+
+    def test_the_screenshot_is_cropped_and_not_stretched(self):
+        self.assertEqual((0, 0, 1920, 1080), shutter.crop((1920, 1080), (960, 540)))
+        self.assertEqual((420, 0, 1080, 1080), shutter.crop((1920, 1080), (500, 500)))
+        self.assertEqual((0, 60, 1920, 960), shutter.crop((1920, 1080), (1000, 500)))
 
 
 class FlowTest(unittest.TestCase):
@@ -118,25 +135,67 @@ class FlowTest(unittest.TestCase):
             capturer._shoot()
         return capturer._toasts.show, capturer._post_match.show
 
-    def test_off_by_default(self):
-        toast, shown = self.shoot()
+    def test_can_be_turned_off(self):
+        toast, shown = self.shoot(post_match=False)
         toast.assert_called_once()
         shown.assert_not_called()
 
+    def test_on_even_if_the_first_version_saved_it_off(self):
+        """La 1.3.0 lo teneva spento se non lo si attivava; dopo, vale la scelta dell'utente."""
+        path = self.root / "config.json"
+        for stored, expected in (({}, True), ({"post_match": False, "post_match_hotkey": "Ctrl+F11"}, True), ({"post_match": False}, False)):
+            path.write_text(json.dumps(stored), encoding="utf-8")
+            self.assertEqual(expected, config_module.load(path).post_match)
+
+    def test_opens_again_for_a_screenshot_already_taken(self):
+        self.storage.save_match({**make_match(mode="Duo"), "id": "p-1", "date": "2026-12-20", "time": "21:00"})
+        shot = self.root / "prima.jpg"
+        shot.write_bytes(b"jpg")
+        self.storage.save_file(str(shot), "1", "p-1")
+        toast, shown = self.shoot()
+        toast.assert_not_called()
+        path, match, status = shown.call_args.args
+        self.assertEqual((shot, "p-1", "note"), (Path(path), match["id"], status[2]))
+        self.assertTrue(shot.exists())
+
     def test_takes_the_place_of_the_notice(self):
-        toast, shown = self.shoot(post_match=True)
+        toast, shown = self.shoot()
         toast.assert_not_called()
         path, match, status = shown.call_args.args
         self.assertTrue(path.exists() and match["date"] and match["time"])
         self.assertEqual("ok", status[2])
 
-    def test_without_its_key_it_closes_by_itself(self):
-        config = Config(nickname="Io", language="it")
-        shown = post_match.PostMatch(config, self.storage, Mock())
+    def presented(self, **patches):
+        """Il post-partita mostrato, con finestra e animazione finte: (oggetto, animazione)."""
+        shown = post_match.PostMatch(Config(nickname="Io", language="it"), self.storage, Mock())
         shown._overlay = Mock()
-        with patch.object(post_match, "Hotkey", side_effect=HotkeyError("occupato")), patch.object(shown, "_follow"):
-            shown.show(self.root / "a.jpg", make_match(), None)
-        self.assertEqual(post_match.SECONDS_WITHOUT_KEY, shown._overlay.show.call_args.args[1])
+        shot = self.root / "a.png"
+        Image.new("RGB", (192, 108)).save(shot)
+        with patch.object(shutter, "Shutter", **patches) as animation, patch.object(shown, "_follow"), \
+                patch.object(shutter, "is_wanted", return_value=True), \
+                patch.object(screen, "foreground_monitor", return_value=(1, (0, 0, 1920, 1080))):
+            shown.show(shot, make_match(), None)
+            self.assertTrue(shown._presented.wait(5))
+        return shown, animation
+
+    def test_the_animation_ends_on_the_panel(self):
+        shown, animation = self.presented()
+        _, box, panel, (left, top, right, bottom) = animation.call_args.args
+        self.assertEqual(((0, 0, 1920, 1080), panel.size), (box, (right - left, bottom - top)))
+        self.assertEqual((1920, 1080), (left + right, top + bottom) if panel.width % 2 == panel.height % 2 == 0 else (1920, 1080))
+        shown._overlay.show.assert_called_once()
+
+    def test_shown_even_without_the_animation(self):
+        shown, _ = self.presented(side_effect=OSError("niente memoria"))
+        shown._overlay.show.assert_called_once()
+
+    def test_closes_when_the_mouse_stays_hidden(self):
+        shown = post_match.PostMatch(Config(), self.storage, Mock())
+        shown._overlay = Mock()
+        with patch.object(screen, "cursor_visible", return_value=False), patch.object(post_match, "REFRESH_SECONDS", 0), \
+                patch.object(post_match, "SECONDS_WITHOUT_MOUSE", 0.05):
+            shown._follow(self.root / "a.jpg", {}, None, threading.Event())
+        shown._overlay.hide.assert_called_once()
 
     def test_correct_opens_the_match_in_the_page(self):
         app, shot = App(Config(), self.storage), self.root / "a.jpg"

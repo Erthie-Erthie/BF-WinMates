@@ -119,7 +119,8 @@ class Capturer:
         self._busy = threading.Lock()       # una pressione durante uno screenshot non ne fa un altro
         self._toasts = Toasts()
         self._post_match = PostMatch(config, storage, on_correct)
-        self._recent = []       # le ultime letture salvate, dalla più recente
+        self._recent = []       # le ultime partite lette e salvate, (percorso, partita), dalla più recente
+        self._shown = None      # la partita dell'ultimo screenshot, per il post-partita
         self.status = {"active": False, "error": "", "last": None}
 
     def apply(self):
@@ -155,8 +156,7 @@ class Capturer:
         try:
             detail = detail.format(error=message, players=message)
             if path and self._config.post_match:        # solo di una partita salvata; l'esito è scritto lì
-                date, hour = played_at(path)
-                self._post_match.show(path, {**self._recent[0], "date": date, "time": hour}, (title, detail, kind))
+                self._post_match.show(path, self._shown, (title, detail, kind))
             else:
                 self._toasts.show(title, detail, kind)
         finally:       # il suono anche se l'avviso non si può mostrare
@@ -164,7 +164,8 @@ class Capturer:
                 winsound.Beep(frequency, milliseconds)
 
     def take(self):
-        """Scatta, salva e controlla. Uno screenshot che non è la schermata di fine partita non si tiene."""
+        """Scatta, salva e controlla: (verdetto, messaggio, file della partita). Uno screenshot che non è la schermata di
+        fine partita non si tiene. Di uno già fatto non si tiene la copia, e il file è quello di prima."""
         config = self._config
         self._toasts.hide()         # l'avviso e il post-partita di prima non devono finire nello screenshot
         self._post_match.hide()
@@ -185,10 +186,21 @@ class Capturer:
             return verdict, message, None
         reading = read_match(path)      # già letto da judge: la lettura è ancora in memoria
         names.apply(reading)
-        if any(is_identical(reading, match) for match in [*self._recent, *self._storage.matches()]):
+        same = self._already_saved(reading)
+        if same:
             path.unlink(missing_ok=True)
-            return "already", "", None
+            known, self._shown = same
+            return "already", "", known
         # Anche le letture non ancora importate: con il tasto premuto due volte l'importazione può essere in corso
-        self._recent = [reading, *self._recent][:RECENT_READINGS]
+        date, hour = played_at(path)
+        self._shown = {**reading, "date": date, "time": hour}
+        self._recent = [(path, self._shown), *self._recent][:RECENT_READINGS]
         self._on_saved()
         return verdict, message, path
+
+    def _already_saved(self, reading):
+        """(percorso, partita) di uno screenshot con gli stessi dati; il percorso è None se il file non c'è più."""
+        for match in self._storage.matches():
+            if is_identical(reading, match):
+                return self._storage.match_path(match["id"]), match
+        return next(((path, match) for path, match in self._recent if is_identical(reading, match)), None)

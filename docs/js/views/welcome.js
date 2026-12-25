@@ -67,7 +67,6 @@ export async function startTour(config) {
   running = true;
   if (location.hash !== '#impostazioni') location.hash = 'impostazioni';
   await waitFor(() => document.querySelector('#view input[name="nickname"]'));
-  document.getElementById('settings-setup')?.click();      // i campi della guida sono tutti nel Setup
   await pause(450);        // la fine del cambio di sezione
 
   const shade = el('div', { class: 'tour-shade' });

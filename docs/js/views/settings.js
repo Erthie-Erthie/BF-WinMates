@@ -4,9 +4,6 @@ import { locale, t, tParts, translated } from '../i18n.js';
 import { captureCard, postMatchCard } from './capture.js';
 import { backupNotice, restoreFromSheet, sheetGuide } from './sheet.js';
 
-// La sezione aperta, Setup o Opzioni, resta la stessa quando la pagina si ridisegna
-let shownSection = 'setup';
-
 const FRIENDS_PAGE = 'https://erthie-erthie.github.io/BF-WinMates/';
 
 // Si salva solo l'ID, ma nella pagina si mostra sempre il link completo
@@ -80,23 +77,24 @@ export function settings({ config, version, capture, folder: usage, refresh }) {
 
   const setup = [
     el('p', { class: 'legend parts' },
-      el('span', { class: 'required' }, el('i'), t('Necessario: senza questi dati il programma non può creare le statistiche')),
-      el('span', { class: 'optional' }, el('i'), t('Facoltativo: il programma funziona anche senza'))),
-    part(true, card(t('Screenshot'), t('Vengono lette anche le sottocartelle.'), screenshotGuide(config), el('div', { class: 'form' },
+      el('span', { class: 'required' }, el('i'), t('Necessario, da compilare: senza questi dati il programma non può creare le statistiche')),
+      el('span', { class: 'optional' }, el('i'), t('Facoltativo, da compilare: il programma funziona anche senza')),
+      el('span', { class: 'ready' }, el('i'), t('Configurato'))),
+    part('required', config.nickname && config.screenshots_dir, card(t('Screenshot'), t('Vengono lette anche le sottocartelle.'), screenshotGuide(config), el('div', { class: 'form' },
       el('label', {}, t('Il tuo nickname nel gioco'), input('nickname')),
       el('label', {}, t('Cartella'), el('div', { class: 'row' }, folder,
         el('button', { type: 'button', onclick: choose }, t('Sfoglia…')),
         config.screenshots_dir ? openFolderLink() : null), folderUsage(usage))),
       el('p', { class: 'note' }, t('I nickname scritti con caratteri non latini vengono letti solo se la lingua corrispondente è installata in Windows (Impostazioni > Data/ora e lingua > Lingua). In caso contrario il nickname non viene riconosciuto: il giocatore resta senza nome e i suoi dati non vengono attribuiti a nessuno finché non lo inserisci a mano nella partita.')))),
-    part(false, captureCard(config, capture, folder)),
-    part(false, card(t('Foglio Google'), null, backupNotice(config), sheetGuide(config), el('div', { class: 'form' },
+    part('optional', config.capture_enabled && !capture?.error, captureCard(config, capture, folder)),
+    part('optional', config.sheet_id && config.sheet_script_url, card(t('Foglio Google'), null, backupNotice(config), sheetGuide(config), el('div', { class: 'form' },
       el('label', {}, t('Link del foglio'), el('div', { class: 'row' },
         input('sheet_id', { value: config.sheet_id ? sheetUrl(config.sheet_id) : '' }),
         config.sheet_id ? externalLink(sheetUrl(config.sheet_id), t('Apri il foglio')) : null)),
       el('label', {}, t('Indirizzo dello script (finisce con /exec)'),
         input('sheet_script_url', { type: 'url', placeholder: 'https://script.google.com/macros/s/…/exec' }))),
       restoreFromSheet(config, refresh))),
-    part(false, card(t('Statistiche ufficiali'), t('Mentre il programma è aperto, ogni 5 minuti legge i totali del tuo account: registra le partite senza screenshot, di ogni modalità, e confronta gli screenshot con i numeri ufficiali.'),
+    part('optional', config.nucleus_id, card(t('Statistiche ufficiali'), t('Mentre il programma è aperto, ogni 5 minuti legge i totali del tuo account: registra le partite senza screenshot, di ogni modalità, e confronta gli screenshot con i numeri ufficiali.'),
       officialGuide(), el('div', { class: 'form' },
         el('label', {}, t('Nome del tuo account EA (EA ID)'), el('div', { class: 'row' }, eaId,
           el('button', { type: 'button', onclick: findUser }, t('Trova il numero')))),
@@ -116,30 +114,19 @@ export function settings({ config, version, capture, folder: usage, refresh }) {
     ...(version ? [card(t('Versione del programma'), null, ...versionInfo(version).map((text) => el('p', {}, text)),
       version.development ? null : updateButton(version))] : []),
   ];
-  // Un modulo solo: "Salva e aggiorna" vale per tutte e due le sezioni, anche per quella che non si vede
-  const sections = { setup: el('div', { class: 'stack' }, setup), options: el('div', { class: 'stack' }, options) };
-  const tabs = [['setup', t('Setup')], ['options', t('Opzioni')]].map(([key, label]) => el('button', {
-    type: 'button', id: `settings-${key}`, onclick: () => show(key),
-  }, label));
-  function show(key) {
-    shownSection = key;
-    Object.entries(sections).forEach(([name, section]) => { section.hidden = name !== key; });
-    tabs.forEach((tab) => tab.setAttribute('aria-pressed', String(tab.id === `settings-${key}`)));
-  }
-  show(shownSection);
-  const form = el('form', { class: 'stack', onsubmit: save },
-    el('div', {}, el('div', { class: 'segmented', role: 'group', 'aria-label': t('Impostazioni') }, tabs)),
-    sections.setup, sections.options,
+  return el('form', { class: 'stack', onsubmit: save },
+    separator(t('Setup')), setup, separator(t('Opzioni')), options,
     el('div', { class: 'actions' }, el('button', { class: 'primary' }, t('Salva e aggiorna')), message));
-  // Una casella non valida nella sezione nascosta bloccherebbe il salvataggio senza spiegazioni: la si mostra
-  form.addEventListener('invalid', ({ target }) => show(sections.setup.contains(target) ? 'setup' : 'options'), true);
-  return form;
 }
 
-// Le parti del Setup, con due colori: quelle necessarie e quelle facoltative
-function part(required, section) {
-  section.classList.add('part', required ? 'required' : 'optional');
-  section.querySelector('h2').append(el('span', { class: 'tag' }, required ? t('Necessario') : t('Facoltativo')));
+const separator = (title) => el('h2', { class: 'section separator' }, title);
+
+// Le parti del Setup, con tre colori: necessarie o facoltative da compilare, e già configurate (con i dati salvati)
+const PART_LABELS = { required: t('Necessario'), optional: t('Facoltativo'), ready: `✓ ${t('Configurato')}` };
+function part(kind, isReady, section) {
+  const shown = isReady ? 'ready' : kind;
+  section.classList.add('part', shown);
+  section.querySelector('h2').append(el('span', { class: 'tag' }, PART_LABELS[shown]));
   return section;
 }
 

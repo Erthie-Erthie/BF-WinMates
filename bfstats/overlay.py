@@ -1,7 +1,7 @@
 """Una finestra sopra il gioco: sempre in primo piano, non prende mai il focus (il gioco resta attivo, anche a schermo
 intero). Mostra un'immagine già disegnata; se ha dei pulsanti riceve i loro clic, altrimenti li lascia passare al gioco.
 
-La usano l'avviso degli screenshot (toast.py) e il post-partita (post_match.py).
+La usano l'avviso degli screenshot (toast.py) e il post-partita (post_match.py); shutter.py ne condivide la classe di Windows.
 """
 import ctypes
 import threading
@@ -18,13 +18,15 @@ _LRESULT = ctypes.c_ssize_t
 _WNDPROC = ctypes.WINFUNCTYPE(_LRESULT, wintypes.HWND, wintypes.UINT, wintypes.WPARAM, wintypes.LPARAM)
 
 _TOPMOST, _TOOL_WINDOW, _LAYERED, _CLICK_THROUGH, _NO_ACTIVATE = 0x8, 0x80, 0x80000, 0x20, 0x8000000
-_POPUP, _SHOW_NO_ACTIVATE = 0x80000000, 4
+_WITH_CLICKS_STYLE = _TOPMOST | _TOOL_WINDOW | _LAYERED | _NO_ACTIVATE
+CLICK_THROUGH_STYLE = _WITH_CLICKS_STYLE | _CLICK_THROUGH
+POPUP, SHOW_NO_ACTIVATE = 0x80000000, 4
 _WM_DESTROY, _WM_PAINT, _WM_CLOSE, _WM_SETCURSOR, _WM_MOUSEACTIVATE = 0x2, 0xF, 0x10, 0x20, 0x21
 _WM_TIMER, _WM_LBUTTONUP, _WM_REDRAW = 0x113, 0x202, 0x8001
 _MA_NOACTIVATE = 3
 _ARROW, _HAND = 32512, 32649
 _MOVE_FLAGS = 0x10 | 0x4                # non attivarla, non cambiare l'ordine delle finestre
-_CLASS_NAME = "BFWinMatesOverlay"
+CLASS_NAME = "BFWinMatesOverlay"
 
 
 class _PaintStruct(ctypes.Structure):
@@ -32,7 +34,7 @@ class _PaintStruct(ctypes.Structure):
                 ("fRestore", wintypes.BOOL), ("fIncUpdate", wintypes.BOOL), ("rgbReserved", ctypes.c_byte * 32)]
 
 
-class _BitmapInfo(ctypes.Structure):
+class BitmapInfo(ctypes.Structure):
     _fields_ = [("biSize", wintypes.DWORD), ("biWidth", ctypes.c_long), ("biHeight", ctypes.c_long),
                 ("biPlanes", wintypes.WORD), ("biBitCount", wintypes.WORD), ("biCompression", wintypes.DWORD),
                 ("biSizeImage", wintypes.DWORD), ("biXPelsPerMeter", ctypes.c_long),
@@ -59,6 +61,7 @@ _user32.PostMessageW.argtypes = [wintypes.HWND, wintypes.UINT, wintypes.WPARAM, 
 _user32.SetWindowPos.argtypes = [wintypes.HWND, wintypes.HWND] + [ctypes.c_int] * 4 + [wintypes.UINT]
 _user32.InvalidateRect.argtypes = [wintypes.HWND, ctypes.c_void_p, wintypes.BOOL]
 _user32.ShowWindow.argtypes = [wintypes.HWND, ctypes.c_int]
+_user32.UpdateWindow.argtypes = [wintypes.HWND]
 _user32.SetTimer.argtypes = [wintypes.HWND, ctypes.c_size_t, wintypes.UINT, ctypes.c_void_p]
 _user32.SetLayeredWindowAttributes.argtypes = [wintypes.HWND, wintypes.DWORD, wintypes.BYTE, wintypes.DWORD]
 _user32.LoadCursorW.argtypes = [wintypes.HINSTANCE, ctypes.c_void_p]
@@ -74,6 +77,17 @@ _gdi32.SetDIBitsToDevice.argtypes = [wintypes.HDC] + [ctypes.c_int] * 4 + [ctype
 _kernel32.GetModuleHandleW.restype = wintypes.HMODULE
 
 
+def scale_of(box):
+    """Quanto ingrandire ciò che è disegnato per uno schermo alto 1080 pixel. box: quello dello schermo."""
+    return max(1.0, (box[3] - box[1]) / 1080)
+
+
+def position(size, box, centered):
+    """L'angolo in alto a sinistra di una finestra: al centro dello schermo oppure in alto."""
+    (width, height), (left, top, right, bottom) = size, box
+    return left + (right - left - width) // 2, top + ((bottom - top - height) // 2 if centered else round(40 * (bottom - top) / 1080))
+
+
 class Overlay:
     """Mostra una finestra per volta: una nuova chiude quella di prima."""
 
@@ -85,11 +99,14 @@ class Overlay:
 
     def show(self, draw, seconds=None, centered=False, on_click=None, on_closed=lambda: None):
         """draw(scale) -> (immagine, {nome: (sinistra, alto, destra, basso)}), con le zone da cliccare. seconds: dopo
-        quanto sparisce da sola. on_click(nome) e on_closed() girano nel thread della finestra."""
+        quanto sparisce da sola. on_click(nome) e on_closed() girano nel thread della finestra. Restituisce un Event che
+        scatta quando si vede (o quando non si vedrà più)."""
+        visible = threading.Event()
         with self._lock:
             self._wanted = request = object()
             self._draw = draw
-        threading.Thread(target=self._run, args=(request, seconds, centered, on_click, on_closed), daemon=True).start()
+        threading.Thread(target=self._run, args=(request, seconds, centered, on_click, on_closed, visible), daemon=True).start()
+        return visible
 
     def update(self, draw):
         """Ridisegna la finestra visibile."""
@@ -109,28 +126,29 @@ class Overlay:
         while self._current == window and time.monotonic() < deadline:
             time.sleep(0.01)
 
-    def _run(self, request, seconds, centered, on_click, on_closed):
+    def _run(self, request, seconds, centered, on_click, on_closed, visible):
         try:
-            self._show_window(request, seconds, centered, on_click)
+            self._show_window(request, seconds, centered, on_click, visible)
         finally:
+            visible.set()
             with self._lock:
                 if self._wanted is request:
                     self._wanted = None
             on_closed()
 
-    def _show_window(self, request, seconds, centered, on_click):
-        _, (left, top, right, bottom) = screen.foreground_monitor()
-        scale = max(1.0, (bottom - top) / 1080)
+    def _show_window(self, request, seconds, centered, on_click, visible):
+        _, box = screen.foreground_monitor()
+        scale = scale_of(box)
         shown = {}
 
         def load():
             image, areas = self._draw(scale)
+            x, y = position(image.size, box, centered)
             shown.update(
                 width=image.width, height=image.height, areas=areas,
                 pixels=image.convert("RGBA").tobytes("raw", "BGRA"),
-                info=_BitmapInfo(ctypes.sizeof(_BitmapInfo), image.width, -image.height, 1, 32, 0),
-                x=left + (right - left - image.width) // 2,
-                y=top + ((bottom - top - image.height) // 2 if centered else round(40 * (bottom - top) / 1080)))
+                info=BitmapInfo(ctypes.sizeof(BitmapInfo), image.width, -image.height, 1, 32, 0),
+                x=x, y=y)
 
         def area_at(x, y):
             return next((name for name, (x1, y1, x2, y2) in shown["areas"].items() if x1 <= x < x2 and y1 <= y < y2), None)
@@ -176,9 +194,9 @@ class Overlay:
         load()
         callback = _WNDPROC(procedure)      # va tenuto finché la finestra esiste
         instance = _kernel32.GetModuleHandleW(None)
-        _register_class(instance)
-        style = _TOPMOST | _TOOL_WINDOW | _LAYERED | _NO_ACTIVATE | (0 if on_click else _CLICK_THROUGH)
-        window = _user32.CreateWindowExW(style, _CLASS_NAME, None, _POPUP, shown["x"], shown["y"], shown["width"],
+        register_class(instance)
+        style = _WITH_CLICKS_STYLE if on_click else CLICK_THROUGH_STYLE
+        window = _user32.CreateWindowExW(style, CLASS_NAME, None, POPUP, shown["x"], shown["y"], shown["width"],
                                          shown["height"], None, None, instance, None)
         # La procedura si collega dopo: la classe ne ha una sola, ogni finestra disegna la sua immagine
         _user32.SetWindowLongPtrW(window, -4, ctypes.cast(callback, ctypes.c_void_p))
@@ -190,7 +208,9 @@ class Overlay:
             if self._current:
                 _user32.PostMessageW(self._current, _WM_CLOSE, 0, 0)
             self._current = window
-        _user32.ShowWindow(window, _SHOW_NO_ACTIVATE)
+        _user32.ShowWindow(window, SHOW_NO_ACTIVATE)
+        _user32.UpdateWindow(window)        # disegnata subito
+        visible.set()
         if seconds:
             _user32.SetTimer(window, 1, round(seconds * 1000), None)
         message = wintypes.MSG()
@@ -207,11 +227,11 @@ _registered = threading.Lock()
 _class_ready = False
 
 
-def _register_class(instance):
+def register_class(instance):
     global _class_ready
     with _registered:
         if not _class_ready:
             default = ctypes.cast(_user32.DefWindowProcW, ctypes.c_void_p)
             _user32.RegisterClassExW(ctypes.byref(_WndClass(ctypes.sizeof(_WndClass), 0, default, 0, 0, instance, None,
-                                                            None, None, None, _CLASS_NAME, None)))
+                                                            None, None, None, CLASS_NAME, None)))
             _class_ready = True

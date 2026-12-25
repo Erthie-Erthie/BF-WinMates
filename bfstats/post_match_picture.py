@@ -3,7 +3,6 @@ from PIL import Image, ImageDraw, ImageFont
 
 from .overlay import TRANSPARENT
 from .toast import BACKGROUND, COLORS, DETAIL, FONTS, TEXT, shortened
-from .tray import hotkey_label
 
 TEXTS = {
     "it": {
@@ -15,7 +14,7 @@ TEXTS = {
         "this": "Questa partita", "previous": ["Penultima", "Terzultima"], "none": "Nessuna partita {mode} precedente",
         "legend": "Le frecce dicono quanto questa partita è sopra o sotto quella della riga",
         "damage_later": "I danni dei giocatori arrivano dai totali ufficiali qualche minuto dopo la partita",
-        "correct": "Correggi", "close": "Chiudi: {key}", "close_mouse": "Chiudi con la X",
+        "correct": "Correggi",
     },
     "en": {
         "squad_kills": "Squad kills", "squad_damage": "Squad damage", "player": "Player", "damage": "Damage",
@@ -26,7 +25,7 @@ TEXTS = {
         "this": "This match", "previous": ["Previous", "Two matches ago"], "none": "No previous {mode} matches",
         "legend": "Arrows show how far this match is above or below the one in that row",
         "damage_later": "Players’ damage comes from the official totals a few minutes after the match",
-        "correct": "Correct", "close": "Close: {key}", "close_mouse": "Close with the X",
+        "correct": "Correct",
     },
 }
 WIDTH, PAD = 1120, 28
@@ -78,16 +77,16 @@ def difference(field, this, other, language):
     return text, 1 if (change < 0) == (field in _LOWER_IS_BETTER) else -1
 
 
-def picture(match, others, status, language, key, waits_damage, scale=1.0):
+def picture(match, others, status, language, waits_damage, scale=1.0):
     """match e others: post_match.summary della partita e delle precedenti. status: (titolo, dettaglio, tipo) dello
-    screenshot, o None. key: il tasto per chiudere, vuoto se non c'è. Restituisce (immagine, zone da cliccare)."""
-    return _Picture(match, others, status, language if language in TEXTS else "en", key, waits_damage, scale).draw()
+    screenshot, o None. Restituisce (immagine, zone da cliccare)."""
+    return _Picture(match, others, status, language if language in TEXTS else "en", waits_damage, scale).draw()
 
 
 class _Picture:
-    def __init__(self, match, others, status, language, key, waits_damage, scale):
+    def __init__(self, match, others, status, language, waits_damage, scale):
         self.match, self.others, self.status, self.language = match, others, status, language
-        self.key, self.waits_damage, self.scale = key, waits_damage, scale
+        self.waits_damage, self.scale = waits_damage, scale
         self.texts = TEXTS[language]
         self.areas = {}
         self.fonts = {}
@@ -242,9 +241,7 @@ class _Picture:
         self._box(left, y, left + width, y + 32, _BRAND if is_problem else _RAISED, radius=6)
         self._text(left + width / 2, y + 16, label, 15, _ON_BRAND if is_problem else TEXT, bold=True, anchor="mm")
         self._area("correct", left, y, left + width, y + 32)
-        close = self.texts["close"].format(key=hotkey_label(self.key, self.language)) if self.key else self.texts["close_mouse"]
-        self._text(left - 20, y + 16, close, 15, TEXT, anchor="rm")
-        room = left - 20 - self._width(close, 15) - 24 - PAD - 12
+        room = left - 24 - PAD - 12
         notes = [self.texts["damage_later"]] if self.waits_damage else []
         notes += [self.texts["legend"]] if self.others else []
         for i, note in enumerate(notes):

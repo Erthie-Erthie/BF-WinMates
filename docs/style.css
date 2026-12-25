@@ -503,9 +503,14 @@ details > .scroll { margin-top: 8px; }
   .mate-row .group { border-left: none; padding-left: 0; }
   .mate-head { display: none; }
 }
-/* Setup: arancione le parti necessarie, blu quelle facoltative */
-.required { --part: var(--brand); }
+/* Setup: rosso le parti necessarie e blu quelle facoltative da compilare, verde quelle già configurate */
+.required { --part: #f0524f; }
 .optional { --part: var(--s1); }
+.ready { --part: var(--better); }
+/* Le due parti delle Impostazioni: titolo e linea */
+.separator { display: flex; align-items: center; gap: 16px; }
+.separator::after { content: ""; flex: 1; border-top: 1px solid var(--axis); }
+.stack > .separator:not(:first-child) { margin-top: 24px; }
 .card.part { border-left: 5px solid var(--part); }
 .part > h2 .tag { margin-left: 12px; vertical-align: 2px; color: var(--part); border-color: var(--part);
   font-family: system-ui, -apple-system, "Segoe UI", sans-serif; }

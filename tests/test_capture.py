@@ -144,7 +144,7 @@ class Repeated(unittest.TestCase):
         match = make_match(mode="Duo")
         self.assertEqual("ok", self.take(match)[0])
         verdict, _, path = self.take(match)
-        self.assertEqual(("already", None), (verdict, path))
+        self.assertEqual(("already", self.root / "shot.jpg"), (verdict, path))      # il post-partita si riapre su quello
         self.assertEqual(["shot.jpg"], [file.name for file in self.root.glob("*.jpg")])
         self.assertEqual(1, len(self.saved))        # importato una volta sola
 

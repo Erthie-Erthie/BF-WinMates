@@ -31,6 +31,10 @@ class _MonitorInfo(ctypes.Structure):
                 ("dwFlags", wintypes.DWORD)]
 
 
+class _CursorInfo(ctypes.Structure):
+    _fields_ = [("cbSize", wintypes.DWORD), ("flags", wintypes.DWORD), ("hCursor", wintypes.HANDLE), ("point", wintypes.POINT)]
+
+
 def grab():
     """L'immagine dello schermo della finestra in primo piano."""
     monitor, box = foreground_monitor()
@@ -52,6 +56,12 @@ def foreground_monitor():
         raise CaptureError("Schermo non trovato")
     rect = info.rcMonitor
     return monitor, (rect.left, rect.top, rect.right, rect.bottom)
+
+
+def cursor_visible():
+    """No mentre si gioca: il gioco nasconde il puntatore e non si può cliccare niente."""
+    info = _CursorInfo(cbSize=ctypes.sizeof(_CursorInfo))
+    return not _user32.GetCursorInfo(ctypes.byref(info)) or bool(info.flags & 1)
 
 
 def _graphics_capture(monitor):
