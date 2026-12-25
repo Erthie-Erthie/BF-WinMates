@@ -1,5 +1,4 @@
 // Riquadri con un solo numero in evidenza.
-import { sparkline } from './charts.js';
 import { el } from './dom.js';
 
 // Icone a tratto, in una griglia 24x24
@@ -14,6 +13,10 @@ const ICONS = {
   damage: 'M13 2L5 14h6l-1 8 9-12h-6z',
   clock: 'M12 3a9 9 0 1 0 0 18a9 9 0 0 0 0-18M12 7v5l3 3',
   folder: 'M3 5h6l2 3h10v11H3z',
+  swap: 'M4 8h15M15 4l4 4-4 4M20 16H5M9 12l-4 4 4 4',
+  reset: 'M4 4v5h5M4.5 9a8 8 0 1 1-.8 5',
+  one: 'M3 4h18v7H3zM3 14h18v7H3z',
+  two: 'M3 5h8v14H3zM13 5h8v14h-8z',
 };
 
 export function icon(name) {
@@ -27,17 +30,16 @@ export function icon(name) {
   return node;
 }
 
-// { icon, label, value, detail?, rate?: da 0 a 1, disegna una barra, comparison?, trend?: valori nel tempo, lead?: più grande }
-// Confronto e andamento stanno in fondo, così nei riquadri della stessa riga sono alla stessa altezza
-export function tile({ icon: name, label, value, detail, rate, comparison, trend, lead }) {
-  const foot = [comparison, trend ? sparkline(trend) : null].filter(Boolean);
+// { icon, label, value, detail?, rate?: da 0 a 1, disegna una barra, comparison?, lead?: più grande }
+// Il confronto sta in fondo, così nei riquadri della stessa riga è alla stessa altezza
+export function tile({ icon: name, label, value, detail, rate, comparison, lead }) {
   return el('div', { class: `tile ${lead ? 'lead' : ''}` },
     el('div', { class: 'body' },
       el('div', { class: 'label' }, name ? icon(name) : null, label),
       el('div', { class: 'value' }, value),
       Number.isFinite(rate) ? el('div', { class: 'meter' }, el('span', { style: `width: ${rate * 100}%` })) : null,
       detail ? el('div', { class: 'detail' }, detail) : null),
-    foot.length ? el('div', { class: 'foot' }, foot) : null);
+    comparison ? el('div', { class: 'foot' }, comparison) : null);
 }
 
 // "▲ testo", verde se "value" è migliore di "usual" e rosso se è peggiore. show: come si scrivono i valori

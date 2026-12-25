@@ -1,13 +1,11 @@
 // Specialità: la statistica che il gioco mette in evidenza a fine partita,
 // per il giocatore scelto e per i compagni con cui ha giocato di più. Solo battle royale (Quad, ranked, Duo o Trio, come nel filtro):
 // quelle del multiplayer sono nella sua scheda.
-import { chartGrid, horizontalBars } from '../charts.js';
 import { card, el, table } from '../dom.js';
 import * as format from '../format.js';
 import { t } from '../i18n.js';
-import {
-  compareHighlight, FREQUENT_MATCHES, frequentTeammates, gamesOf, highlights, modeLabel,
-} from '../stats.js';
+import { matrixCard } from '../matrix.js';
+import { FREQUENT_MATCHES, frequentTeammates, gamesOf, highlights, modeLabel } from '../stats.js';
 
 // Usate anche dalla scheda Multiplayer, che ha le sue specialità
 export const COLUMNS = [
@@ -18,24 +16,13 @@ export const COLUMNS = [
   { label: t('Migliore'), get: (row) => row.best, show: format.whole },
 ];
 
-const COMPARISON = [
-  { label: t('Giocatore'), text: true, get: (row) => row.name },
-  { label: t('Media'), get: (row) => row.average, show: format.decimal, best: 'max' },
-  { label: t('Migliore'), get: (row) => row.best, show: format.whole, best: 'max' },
-  { label: t('Totale'), get: (row) => row.total, show: format.whole, best: 'max' },
-  { label: t('Volte'), get: (row) => row.times, show: format.whole, best: 'max' },
-  { label: t('Partite'), get: (row) => row.matches, show: format.whole },
-  { label: t('Frequenza'), get: (row) => row.share, show: format.percent, best: 'max' },
-];
-
 const MODES = [
-  { key: 'giocatori', label: t('Per giocatore'), draw: byPlayer },
-  { key: 'confronto', label: t('Confronta una specialità'), draw: comparison },
+  { label: t('Confronta le specialità'), draw: comparison },
+  { label: t('Per giocatore'), draw: byPlayer },
 ];
 
-// Le scelte restano le stesse quando la pagina si ridisegna
+// La scelta resta la stessa quando la pagina si ridisegna
 let chosenMode = MODES[0];
-let chosenHighlight = '';
 
 export function specialties({ matches, allMatches, filters }) {
   const name = filters.player;
@@ -72,46 +59,31 @@ function gameCount(n, isTogether) {
   return format.matchCount(n);
 }
 
+// Una riga per specialità e una colonna per giocatore: la media e, fra parentesi, quante volte è stata assegnata e in
+// quale parte delle sue partite
 function comparison(people) {
   const available = highlights(people.flatMap(({ games }) => games));
   if (!available.length) return el('p', { class: 'empty' }, t('Nessuna specialità in questo periodo.'));
 
-  const detail = el('div');
-  const select = el('select', { 'aria-label': t('Specialità'), onchange: () => choose(select.value) },
-    available.map(({ label, times }) => el('option', { value: label },
-      `${label} · ${format.timesCount(times)}`)));
-  function choose(label) {
-    chosenHighlight = available.some((each) => each.label === label) ? label : available[0].label;
-    select.value = chosenHighlight;
-    detail.replaceChildren(highlightDetail(chosenHighlight, compareHighlight(chosenHighlight, people)));
-  }
-  choose(chosenHighlight);
-  return el('div', { class: 'stack' },
-    el('div', { class: 'team-choice' }, el('h2', { class: 'section' }, t('Specialità')), select), detail);
-}
-
-function highlightDetail(label, rows) {
-  return el('div', { class: 'stack' },
-    card(label, t('Dalla media più alta. Clicca un’intestazione per ordinare; ★ indica il valore migliore.'),
-      table(COMPARISON, rows, { id: 'specialita-confronto' })),
-    chartGrid('specialita', [
-      ranking('media', t('Valore medio'), t('Nelle partite in cui è stata assegnata'), rows, 'average', format.decimal),
-      ranking('migliore', t('Valore migliore'), t('In una sola partita'), rows, 'best', format.whole),
-      ranking('frequenza', t('Frequenza'), t('In quante partite è stata assegnata'), rows, 'share', format.percent, 1),
-    ]));
-}
-
-function ranking(key, title, note, rows, field, show, max) {
-  const known = rows.filter((row) => row.times).sort((a, b) => (b[field] || 0) - (a[field] || 0));
-  return {
-    key, title, note,
-    draw: () => horizontalBars(known.map((row) => ({
-      label: row.name,
-      value: row[field],
-      title: show(row[field]),
-      lines: [row.name, row.times === 1
-        ? t('Assegnata {times} volta su {matches} partite', { times: row.times, matches: row.matches })
-        : t('Assegnata {times} volte su {matches} partite', { times: row.times, matches: row.matches })],
-    })), { format: show, max }),
-  };
+  const taken = new Map(people.map(({ name, games }) => [name, new Map(highlights(games).map((each) => [each.label, each]))]));
+  const of = (highlight, player) => taken.get(player.key).get(highlight.key);
+  return matrixCard('specialita', {
+    title: t('Specialità a confronto'),
+    explanation: t('In ogni riquadro la media della specialità e, fra parentesi, quante volte è stata assegnata e in quale percentuale delle partite del giocatore. ★ indica la media più alta. Trascina le intestazioni per riordinare righe e colonne; l’icona in alto a destra le inverte. Clicca una specialità per ordinare i giocatori secondo la media, un giocatore per ordinare le specialità secondo quante volte le ha prese; al terzo clic torna l’ordine di prima.'),
+    axes: [
+      { label: t('Specialità'), sortable: true, lines: available.map(({ label }) => ({ key: label, header: () => label })) },
+      {
+        label: t('Giocatore'), sortable: true, lines: people.map(({ name, games }) => ({
+          key: name, matches: games.length, header: () => [name, el('small', {}, format.matchCount(games.length))],
+        })),
+      },
+    ],
+    compared: 1,
+    value: (highlight, player) => of(highlight, player)?.average ?? NaN,
+    sortValue: (highlight, player, axis) => of(highlight, player)?.[axis === 0 ? 'average' : 'times'] ?? NaN,
+    show: (average, highlight, player) => {
+      const times = of(highlight, player)?.times;
+      return times ? [format.decimal(average), el('small', {}, ` (${times} · ${format.percent(times / player.matches)})`)] : null;
+    },
+  });
 }

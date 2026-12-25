@@ -1,13 +1,12 @@
-// Le ranked della stagione in corso: il rank e gli RP dell'utente. Non hanno una scheda: rank e andamento degli RP
-// sono in Personal Stats, gli RP di ogni partita in Partite, i valori letti nel gioco in Controlli.
+// Le ranked della stagione in corso: gli RP dell'utente. Non hanno una scheda: l'andamento degli RP, con il rank, è
+// in Personal Stats, gli RP di ogni partita in Partite, i valori letti nel gioco in Controlli.
 // Gli RP si calcolano da posizione, kill e assist (stats.js) e si rimettono a posto con i valori letti nel gioco.
 import { columnChart, lineChart } from '../charts.js';
 import { send } from '../data.js';
 import { card, el, table } from '../dom.js';
 import * as format from '../format.js';
 import { t, translated } from '../i18n.js';
-import { average, gamesOf, isRanked, nextDivision, rankedProgress, seasonOf } from '../stats.js';
-import { tile } from '../tiles.js';
+import { average, gamesOf, isRanked, rankedProgress, seasonOf } from '../stats.js';
 
 const LAST_DAYS = 30;
 const byTime = (a, b) => `${a.date}${a.time}`.localeCompare(`${b.date}${b.time}`);
@@ -27,34 +26,6 @@ export function rankedSeason(allMatches, me, allReadings = []) {
   const points = new Map(games.map(({ match, player }) => [
     match.id, known ? steps.get(match.id)?.gained ?? null : player.rankedPoints]));
   return { season, readings, progress, known, points };
-}
-
-// Riquadri di rank e RP nel periodo, da mettere accanto agli altri. matches: le partite del periodo
-export function rankedTiles({ season, progress, known, points }, matches) {
-  const gained = matches.map(({ id }) => points.get(id)).filter(Number.isFinite);
-  const total = gained.reduce((all, value) => all + value, 0);
-  return [
-    known ? rankTile(season, progress.at(-1)) : null,
-    tile({
-      icon: 'score', label: known ? t('RP nel periodo') : t('RP nel periodo, senza costo d’ingresso'),
-      value: format.signed(total),
-      detail: gained.length ? t('{n} a partita', { n: format.signed(total / gained.length) }) : null,
-    }),
-  ];
-}
-
-// Il rank attuale, con quanto manca alla divisione successiva
-function rankTile(season, { total, division }) {
-  const next = nextDivision(season, division);
-  return tile({
-    icon: 'trophy', label: t('Rank'), value: division.name,
-    rate: next ? Math.min(1, Math.max(0, (total - division.threshold) / (next.threshold - division.threshold))) : 1,
-    detail: next
-      ? t('{points} RP · {missing} per {division}', {
-        points: format.whole(total), missing: format.whole(Math.max(0, next.threshold - total)), division: next.name,
-      })
-      : t('{points} RP', { points: format.whole(total) }),
-  });
 }
 
 // I grafici degli RP: andamento nella stagione (solo con valori letti) e media giornaliera nel periodo

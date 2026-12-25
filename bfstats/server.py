@@ -60,6 +60,7 @@ class _Handler(BaseHTTPRequestHandler):
             return
         actions = {
             "/api/refresh": lambda data: self.app.updater.start(),
+            "/api/correction-opened": lambda data: self.app.correction_opened(),
             "/api/match": lambda data: self.app.edit_match(data["id"], data["values"]),
             "/api/rename": lambda data: {"matches": self.app.rename_player(data["old"], data["new"])},
             "/api/nickname/confirm": lambda data: self.app.confirm_player(data["name"], data["confirmed"]),
@@ -103,15 +104,21 @@ class _Handler(BaseHTTPRequestHandler):
         return False
 
     def _follow_page(self):
-        """Connessione che dura quanto la pagina: scrivere fallisce quando si chiude."""
+        """Connessione che dura quanto la pagina: scrivere fallisce quando si chiude. Avvisa la pagina se c'è una
+        partita da correggere ("Correggi" nel post-partita)."""
+        requested = self.app.correction_requested
         self.send_response(200)
         self.send_header("Content-Type", "text/event-stream")
         self.end_headers()
         with self.presence:
             try:
                 while True:
-                    self.wfile.write(b":\n\n")
-                    time.sleep(PRESENCE_SECONDS)
+                    if requested.is_set():
+                        self.wfile.write(b"event: correction\ndata: 1\n\n")
+                        time.sleep(PRESENCE_SECONDS)
+                    else:
+                        self.wfile.write(b":\n\n")
+                        requested.wait(PRESENCE_SECONDS)
             except OSError:
                 pass
 

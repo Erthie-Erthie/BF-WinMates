@@ -18,7 +18,7 @@ export function showTeammateDamage(shown) {
 }
 export const teammateDamages = () => (teammateDamage ? DAMAGES : []);
 
-const known = (n) => (n === 1 ? t('Noti in {n} partita', { n }) : t('Noti in {n} partite', { n }));
+export const known = (n) => (n === 1 ? t('Noti in {n} partita', { n }) : t('Noti in {n} partite', { n }));
 
 // Le colonne delle tabelle con un giocatore per riga
 export const damageColumns = () => teammateDamages().map(({ label, field, count }) => ({

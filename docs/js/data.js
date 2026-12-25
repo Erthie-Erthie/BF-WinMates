@@ -9,9 +9,15 @@ export const readOnly = Boolean(sheetId);
 // Una sola connessione per browser: Chrome ed Edge ne permettono 6 per indirizzo, quindi con una per
 // scheda dalla sesta in poi la pagina restava bianca. Il lucchetto lo tiene una scheda; quando quella
 // si chiude passa subito a un'altra ancora aperta.
-export function keepProgramOpen() {
+// onCorrection: il programma chiede di correggere una partita; chi ha la connessione avvisa anche le altre schede.
+export function keepProgramOpen(onCorrection) {
   if (readOnly) return;
-  const follow = () => new EventSource('/api/presence');
+  const others = new BroadcastChannel('bfstats-correction');
+  others.addEventListener('message', onCorrection);
+  const follow = () => new EventSource('/api/presence').addEventListener('correction', () => {
+    onCorrection();
+    others.postMessage(null);
+  });
   if (navigator.locks) navigator.locks.request('bfstats-presence', () => new Promise(follow));
   else follow();
 }

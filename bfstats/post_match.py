@@ -1,0 +1,140 @@
+"""Post-partita: dopo uno screenshot fatto con il tasto rapido, il riepilogo della partita sopra il gioco, con il
+confronto con le due precedenti della stessa modalità. Il disegno è in post_match_picture.py.
+
+Resta finché non si chiude, con la X o con il suo tasto. "Correggi" apre la partita nella pagina del programma.
+I danni dei singoli giocatori arrivano dai totali ufficiali dopo la partita: finché è aperto, si aggiorna da solo.
+"""
+import threading
+from datetime import datetime
+
+from .checks import find_issues
+from .columns import MAX_PLAYERS, PLAYER_NUMBERS, VICTORY, is_multiplayer, player_key
+from .duplicates import is_retake, is_same_match
+from .hotkey import Hotkey, HotkeyError
+from .overlay import Overlay
+from .post_match_picture import picture
+
+COMPARED = 2                # la penultima e la terzultima
+REFRESH_SECONDS = 3
+# Se il tasto per chiuderlo non è disponibile e il gioco nasconde il mouse non si potrebbe togliere: sparisce da solo
+SECONDS_WITHOUT_KEY = 60
+SAME_MOMENT_MINUTES = 1
+_NUMBERS = (*PLAYER_NUMBERS, "damage")
+_SHARED = ("damage", "kills", "deaths", "assists")          # le voci con la percentuale sul totale della squadra
+
+
+def summary(match, aliases=None, teammate_damage=True):
+    """I dati del riepilogo: {"mode", "placement", "outcome", ..., "players": [{"name", "kills", "kills_share", ...}]}.
+    Le percentuali sono None quando non si conosce il totale. Zero morti contano come una, come in stats.js."""
+    players = []
+    for slot in range(1, MAX_PLAYERS + 1):
+        name, numbers = match.get(player_key(slot, "name")), {f: match.get(player_key(slot, f)) for f in _NUMBERS}
+        if not name and all(numbers[field] is None for field in PLAYER_NUMBERS):
+            continue
+        if slot > 1 and not teammate_damage:        # spenti nelle Impostazioni: non si mostrano, come nella pagina
+            numbers["damage"] = None
+        kills, assists, deaths = numbers["kills"], numbers["assists"], numbers["deaths"]
+        known = None not in (kills, deaths)
+        players.append({
+            "name": (aliases or {}).get(name, name) or "", "is_me": slot == 1, **numbers,
+            "kill_death": kills / max(1, deaths) if known else None,
+            "kda": (kills + assists) / max(1, deaths) if known and assists is not None else None,
+        })
+    # I totali letti possono essere più bassi del vero (screenshot durante l'animazione): vale il più alto
+    read = {"kills": match.get("squad_kills"), "damage": match.get("squad_damage")}
+    for field in _SHARED:
+        values = [player[field] for player in players]
+        complete = sum(values) if values and None not in values else None
+        total = max((value for value in (complete, read.get(field)) if value is not None), default=None)
+        for player in players:
+            player[f"{field}_share"] = player[field] / total if total and player[field] is not None else None
+    return {
+        **{key: match.get(key) for key in ("mode", "map", "duration", "date", "time", "placement", "squad_kills", "squad_damage")},
+        "won": match.get("outcome") == VICTORY if match.get("outcome") else None,
+        "multiplayer": is_multiplayer(match), "players": players,
+    }
+
+
+def previous(match, matches, count=COMPARED):
+    """Le partite giocate prima nella stessa modalità, dalla più recente. Quad, Duo, Trio e le altre non si mescolano
+    mai. matches: dalla più vecchia; può già contenere la partita stessa, anche da uno screenshot rifatto."""
+    def is_other(other):
+        same = other.get("id") == match.get("id") if match.get("id") else False
+        retaken = is_retake(match, other) and _minutes_between(match, other) <= SAME_MOMENT_MINUTES
+        return not same and not retaken and not is_same_match(match, other)
+
+    before = [other for other in matches
+              if other.get("mode") == match.get("mode") and _moment(other) <= _moment(match) and is_other(other)]
+    return before[::-1][:count]
+
+
+def _moment(match):
+    return match.get("date") or "", match.get("time") or ""
+
+
+def _minutes_between(first, second):
+    try:
+        a, b = (datetime.strptime(" ".join(_moment(match)), "%Y-%m-%d %H:%M") for match in (first, second))
+    except ValueError:
+        return float("inf")
+    return abs((a - b).total_seconds()) / 60
+
+
+class PostMatch:
+    """on_correct(percorso dello screenshot): l'utente vuole correggere la partita."""
+
+    def __init__(self, config, storage, on_correct):
+        self._config, self._storage, self._on_correct = config, storage, on_correct
+        self._overlay = Overlay()
+
+    def hide(self):
+        self._overlay.hide()
+
+    def show(self, path, match, status):
+        """match: la lettura dello screenshot con data e ora, forse non ancora importata. status: (titolo, dettaglio,
+        tipo di avviso) dello screenshot, come nell'avviso che questo riquadro sostituisce."""
+        hotkey = self._closing_key()
+        closed = threading.Event()
+
+        def on_closed():
+            closed.set()
+            if hotkey:
+                hotkey.stop()
+
+        def on_click(name):
+            threading.Thread(target=self._clicked, args=(name, path), daemon=True).start()
+
+        draw = self._drawing(match, status, bool(hotkey))
+        self._overlay.show(draw, None if hotkey else SECONDS_WITHOUT_KEY, centered=True, on_click=on_click, on_closed=on_closed)
+        threading.Thread(target=self._follow, args=(path, match, status, bool(hotkey), closed), daemon=True).start()
+
+    def _clicked(self, name, path):
+        self._overlay.hide()
+        if name == "correct":
+            self._on_correct(path)
+
+    def _closing_key(self):
+        try:
+            return Hotkey(self._config.post_match_hotkey, self._overlay.hide)
+        except HotkeyError:
+            return None
+
+    def _drawing(self, match, status, has_key):
+        config, aliases = self._config, self._storage.aliases()
+        shown = [summary(each, aliases, config.teammate_damage)
+                 for each in (match, *previous(match, self._storage.matches()))]
+        waits_damage = bool(config.nucleus_id) and shown[0]["players"] and shown[0]["players"][0]["damage"] is None
+        key = config.post_match_hotkey if has_key else ""
+        return lambda scale: picture(shown[0], shown[1:], status, config.language, key, waits_damage, scale)
+
+    def _follow(self, path, match, status, has_key, closed):
+        """Finché è aperto, ridisegna quando la partita salvata cambia: danni arrivati o dati corretti."""
+        while not closed.wait(REFRESH_SECONDS):
+            saved = self._storage.match(self._storage.file_matches().get(str(path), ""))
+            if saved is None or saved == match:
+                continue
+            match = saved
+            self._overlay.update(self._drawing(match, None if self._is_fine(match) else status, has_key))
+
+    def _is_fine(self, match):
+        return match["id"] not in find_issues(self._storage.matches(), self._config.nickname)

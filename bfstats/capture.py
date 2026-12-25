@@ -2,7 +2,7 @@
 
 Lo screenshot va nella cartella degli screenshot, con la sottocartella e il nome scelti nelle impostazioni, e si legge
 subito: mentre si gioca la pagina non si vede, quindi il risultato si sente e compare per qualche secondo in alto sullo
-schermo (toast.py). Se i numeri stanno ancora salendo (mancano i totali di squadra) si riprova da solo.
+schermo (toast.py), oppure nel post-partita, se attivato (post_match.py). Se i numeri stanno ancora salendo (mancano i totali di squadra) si riprova da solo.
 Uno screenshot con gli stessi dati di uno già fatto (il tasto premuto due volte) non si tiene.
 """
 import re
@@ -15,8 +15,9 @@ from pathlib import Path
 from . import checks, screen
 from .duplicates import is_identical
 from .hotkey import Hotkey, HotkeyError
-from .importer import IMAGE_TYPES
+from .importer import IMAGE_TYPES, played_at
 from .names import NameBook
+from .post_match import PostMatch
 from .reading.reader import NotAMatchScreenshot, read_match
 from .toast import Toasts
 
@@ -109,13 +110,15 @@ def judge(path, nickname="", names=None):
 
 class Capturer:
     """Attiva il tasto rapido secondo le impostazioni. on_saved: dopo ogni screenshot salvato (per importarlo).
-    storage: le partite salvate e i nick corretti, per leggere i nomi come li legge l'importazione."""
+    storage: le partite salvate e i nick corretti, per leggere i nomi come li legge l'importazione.
+    on_correct: "Correggi" nel post-partita, con il percorso dello screenshot."""
 
-    def __init__(self, config, storage, on_saved):
+    def __init__(self, config, storage, on_saved, on_correct=lambda path: None):
         self._config, self._storage, self._on_saved = config, storage, on_saved
         self._hotkey = None
         self._busy = threading.Lock()       # una pressione durante uno screenshot non ne fa un altro
         self._toasts = Toasts()
+        self._post_match = PostMatch(config, storage, on_correct)
         self._recent = []       # le ultime letture salvate, dalla più recente
         self.status = {"active": False, "error": "", "last": None}
 
@@ -150,7 +153,12 @@ class Capturer:
         texts = MESSAGES.get(self._config.language, MESSAGES["en"])
         title, detail = texts["problem" if verdict == "incomplete" else verdict]
         try:
-            self._toasts.show(title, detail.format(error=message, players=message), kind)
+            detail = detail.format(error=message, players=message)
+            if path and self._config.post_match:        # solo di una partita salvata; l'esito è scritto lì
+                date, hour = played_at(path)
+                self._post_match.show(path, {**self._recent[0], "date": date, "time": hour}, (title, detail, kind))
+            else:
+                self._toasts.show(title, detail, kind)
         finally:       # il suono anche se l'avviso non si può mostrare
             for frequency, milliseconds in _VERDICT_SOUNDS.get(verdict, _SOUNDS[kind]):
                 winsound.Beep(frequency, milliseconds)
@@ -158,7 +166,8 @@ class Capturer:
     def take(self):
         """Scatta, salva e controlla. Uno screenshot che non è la schermata di fine partita non si tiene."""
         config = self._config
-        self._toasts.hide()         # l'avviso di prima non deve finire nello screenshot
+        self._toasts.hide()         # l'avviso e il post-partita di prima non devono finire nello screenshot
+        self._post_match.hide()
         image = screen.grab()       # subito: il nome del file conta gli screenshot della cartella, e può richiedere tempo
         path = target_path(config.screenshots_dir, config.capture_folder, config.capture_file_name, datetime.now())
         path.parent.mkdir(parents=True, exist_ok=True)

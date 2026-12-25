@@ -119,8 +119,6 @@ const RANKED_SEASONS = SEASON_FILE.seasons.map((season, i, all) => ({
 export const seasonOf = (date) => (date ? RANKED_SEASONS.findLast(({ start }) => date >= start) ?? null : null);
 const divisionIndex = (season, points) => Math.max(0, season.divisions.findLastIndex(({ threshold }) => points >= threshold));
 const divisionOf = (season, points) => season.divisions[divisionIndex(season, points)];
-// La divisione successiva: null nell'ultima
-export const nextDivision = (season, division) => season.divisions[season.divisions.indexOf(division) + 1] ?? null;
 
 // Gli RP che una partita dà prima del costo d'ingresso, che dipende dal rank: posizione, poi kill e assist, al
 // valore pieno fino a fullValueUpTo e ridotto dopo. null se manca un dato o la stagione non è nel file.
@@ -313,15 +311,14 @@ const byPerformance = ({ player: a }, { player: b }) => b.kills - a.kills
   || (b.assists ?? 0) - (a.assists ?? 0)
   || (b.score ?? 0) - (a.score ?? 0);
 
-// La partita migliore di oggi, della settimana (da lunedì) e di sempre
+// La partita migliore di sempre e della settimana (da lunedì)
 export function bestGames(games, today = new Date()) {
   const daysFromMonday = (today.getDay() + 6) % 7;
   const ranking = games.filter((game) => isNumber(game.player.kills) && countOf(game) === 1).sort(byPerformance);
   const bestSince = (from) => ranking.find((game) => (game.match.date ?? '') >= from);
   return {
-    today: bestSince(daysBefore(today, 0)),
-    week: bestSince(daysBefore(today, daysFromMonday)),
     ever: bestSince(''),
+    week: bestSince(daysBefore(today, daysFromMonday)),
   };
 }
 
@@ -423,6 +420,32 @@ export function teams(name, matches, regular) {
   return [...groups].map((key) => squad(name, matches, key.split('\n'))).sort((a, b) => b.matches - a.matches);
 }
 
+// La squadra migliore di "name" fra quelle di compagni abituali ("regular", un Set di nomi) con almeno FREQUENT_MATCHES
+// partite. Prima le squadre al completo ("slots" compagni); solo se non ce ne sono, quelle con un compagno in meno.
+// Come in rankTeammates devono andare bene tutte e due le cose, kill di squadra e vittorie: si sommano le posizioni nelle
+// due classifiche, sulle medie pesate, e a parità contano le kill. usual: le medie di "name" con chiunque. null: nessuna
+export function bestSquad(name, matches, regular, slots, usual) {
+  const played = new Map();       // { gruppo: partite in cui c'erano tutti }
+  gamesOf(name, matches).forEach(({ match }) => {
+    const present = players(match).map((player) => player.name).filter((other) => regular.has(other)).sort((a, b) => a.localeCompare(b));
+    const groups = present.reduce((all, other) => [...all, ...all.map((group) => [...group, other])], [[]]);
+    groups.map((group) => group.join('\n')).forEach((key) => played.set(key, (played.get(key) ?? 0) + 1));
+  });
+  for (let size = slots; size > 0; size -= 1) {
+    const rows = [...played].filter(([key, count]) => key && key.split('\n').length === size && count >= FREQUENT_MATCHES)
+      .map(([key]) => squad(name, matches, key.split('\n')))
+      .map((row) => ({
+        row,
+        kills: weightedAverage(row.squadKills, row.matches, usual.squadKills),
+        wins: weightedAverage(row.winRate, row.matches, usual.winRate),
+      }));
+    const position = (row, field) => rows.filter((other) => other[field] > row[field]).length;
+    const total = (row) => position(row, 'kills') + position(row, 'wins');
+    if (rows.length) return rows.sort((a, b) => total(a) - total(b) || b.kills - a.kills)[0].row;
+  }
+  return null;
+}
+
 // Quanto porta in media a partita ognuno di "names" nelle partite "games"; chi non c'era conta zero.
 // In fondo tutti gli altri sommati: insieme fanno il totale della squadra. [{ name, value }, ..., { value }]
 export function contributions(games, names, field) {
@@ -460,12 +483,4 @@ export function highlights(games) {
       label, times: taken.length, total: sum(values), average: average(values), best: values.length ? Math.max(...values) : NaN,
     };
   }).sort((a, b) => b.times - a.times || b.total - a.total);
-}
-
-// La stessa specialità per più giocatori, dalla media più alta. people: [{ name, games }]
-export function compareHighlight(label, people) {
-  return people.map(({ name, games }) => {
-    const taken = highlights(games).find((each) => each.label === label) ?? { times: 0 };
-    return { ...taken, name, matches: games.length, share: taken.times / games.length };
-  }).sort((a, b) => (b.average || 0) - (a.average || 0));
 }

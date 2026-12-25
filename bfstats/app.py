@@ -8,7 +8,7 @@ from datetime import datetime
 from pathlib import Path
 
 from . import config as config_module
-from . import damage, official, recorder, recycle_bin, sheet_client, sheets, updates
+from . import damage, official, page_window, recorder, recycle_bin, sheet_client, sheets, updates
 from .capture import MESSAGES, Capturer
 from .checks import find_issues
 from .columns import COLUMNS, EDITABLE, NAME_KEYS, parse_value
@@ -37,7 +37,9 @@ class App:
         self.config = config
         self.storage = storage
         self.updater = Updater(config, storage)
-        self.capturer = Capturer(config, storage, on_saved=self.updater.start)
+        self.capturer = Capturer(config, storage, on_saved=self.updater.start, on_correct=self.ask_correction)
+        self._to_correct = None      # lo screenshot della partita da correggere, finché la pagina non la apre
+        self.correction_requested = threading.Event()       # avvisa le pagine aperte (server.py)
         self.restart_requested = threading.Event()
         self.quit_requested = threading.Event()        # "Chiudi" nel menu dell'icona
         self.presence = Presence()      # le pagine aperte
@@ -76,9 +78,24 @@ class App:
             "job": self.updater.status,
             "capture": self.capturer.status,
             "folder": self.updater.folder,
+            "correction": self._correction(),
             "script_outdated": self.updater.script_outdated,
             "version": updates.status(),
         }
+
+    def ask_correction(self, path):
+        """"Correggi" nel post-partita: porta davanti la pagina, che apre la finestra di correzione."""
+        self._to_correct = str(path)
+        self.correction_requested.set()
+        page_window.show_page(self.presence.has_pages())
+
+    def _correction(self):
+        """La partita che la pagina deve aprire: {"id"}, None se nessuna. L'id manca finché non è importata."""
+        return self._to_correct and {"id": self.storage.file_matches().get(self._to_correct)}
+
+    def correction_opened(self):
+        self._to_correct = None
+        self.correction_requested.clear()
 
     def edit_match(self, match_id, values):
         match = self.storage.match(match_id)

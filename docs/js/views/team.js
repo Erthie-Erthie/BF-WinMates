@@ -1,10 +1,11 @@
-// La squadra: si sceglie chi c'era e si vede come va e chi fa cosa. Sotto, le squadre più giocate a confronto.
+// La squadra: si sceglie chi c'era e si vede come va e chi fa cosa; le squadre più giocate sono in un elenco a
+// scomparsa. Sotto, gli stessi valori per la squadra migliore.
 // Si scelgono le persone e non le combinazioni, che crescono troppo in fretta.
 import { donut } from '../charts.js';
 import { card, el, table } from '../dom.js';
 import * as format from '../format.js';
 import { t } from '../i18n.js';
-import { contributions, FREQUENT_MATCHES, players, SQUAD_SIZE, squad, teams } from '../stats.js';
+import { bestSquad, contributions, FREQUENT_MATCHES, players, SQUAD_SIZE, squad, teams } from '../stats.js';
 import { comparison, tile } from '../tiles.js';
 import { damageColumns, damageNote } from './damage.js';
 
@@ -22,6 +23,7 @@ const withCount = ({ field, count, show }, row) => [show(row[field]), count ? el
 
 // La scelta resta la stessa quando la pagina si ridisegna
 let picked = [];
+let listOpen = false;
 
 const byName = (a, b) => a.localeCompare(b);
 const keyOf = (names) => [...names].sort(byName).join('\n');
@@ -40,7 +42,11 @@ export function squads(me, mates, matches, mine) {
   const head = el('div', { class: 'squad-head' });
   const result = el('div', { class: 'stack' });
   const list = el('div');
-  const chosen = card(t('La tua squadra'), t('Scegli chi c’era insieme a te: contano tutte le partite in cui c’erano tutti quelli scelti, chiunque fosse negli altri posti. Il numero accanto a ogni nome dice quante partite restano aggiungendolo. ▲ e ▼ confrontano la squadra con la tua media con chiunque; K/D e KDA della squadra, con quelli delle altre squadre.'), head, result);
+  const mostPlayed = el('details', { class: 'most-played', open: listOpen, ontoggle: () => { listOpen = mostPlayed.open; } },
+    el('summary', {}, t('Le squadre più giocate')),
+    el('p', { class: 'note' }, t('Quelle con almeno {n} partite. Ogni riga conta tutte le partite in cui c’erano quei teammates, quindi le righe possono condividere delle partite. La riga in alto è la tua media con chiunque. Clicca una riga per sceglierla come squadra.', { n: FREQUENT_MATCHES })),
+    list);
+  const chosen = card(t('La tua squadra'), t('Scegli chi c’era insieme a te: contano tutte le partite in cui c’erano tutti quelli scelti, chiunque fosse negli altri posti. Il numero accanto a ogni nome dice quante partite restano aggiungendolo. ▲ e ▼ confrontano la squadra con la tua media con chiunque; K/D e KDA della squadra, con quelli delle altre squadre.'), head, mostPlayed, result);
   chosen.classList.add('squad');
 
   function pick(choice) {
@@ -48,19 +54,10 @@ export function squads(me, mates, matches, mine) {
     const current = squad(me, matches, picked);
     picker.replaceChildren(el('span', {}, t('Tu +')), ...names.map((name) => chip(name, current)));
     head.replaceChildren(el('div', { class: 'stack' }, picker,
-      picked.length ? el('h3', {}, together([t('Tu'), ...picked])) : null), ...(picked.length ? [totals(current, rest(current))] : []));
+      picked.length ? el('h3', {}, together([t('Tu'), ...picked])) : null), ...(picked.length ? [totals(current, otherSquads(me, matches, current))] : []));
     result.replaceChildren(...(picked.length ? squadResult(me, current, mine)
       : [el('p', { class: 'note' }, t('Scegli almeno un teammate.'))]));
-    list.replaceChildren(squadTable(frequent, mine, (row) => {
-      pick(row.others);
-      chosen.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    }));
-  }
-
-  // Le partite dell'utente con le altre squadre: quelle in cui non c'erano tutti quelli scelti
-  function rest(current) {
-    const inSquad = new Set(current.games.map(({ match }) => match));
-    return squad(me, matches.filter((match) => !inSquad.has(match)), []);
+    list.replaceChildren(squadTable(frequent, mine, (row) => pick(row.others)));
   }
 
   function chip(name, current) {
@@ -80,8 +77,24 @@ export function squads(me, mates, matches, mine) {
   // La scelta di prima, se ha ancora partite; altrimenti la squadra più giocata
   const isValid = picked.length && picked.every((name) => names.includes(name)) && squad(me, matches, picked).matches;
   pick(isValid ? picked : (frequent[0]?.others ?? names.slice(0, 1)));
-  return el('div', { class: 'stack' }, chosen,
-    card(t('Le squadre più giocate'), t('Quelle con almeno {n} partite. Ogni riga conta tutte le partite in cui c’erano quei teammates, quindi le righe possono condividere delle partite. La riga in alto è la tua media con chiunque. Clicca una riga per sceglierla come squadra.', { n: FREQUENT_MATCHES }), list));
+  return el('div', { class: 'stack' }, chosen, bestCard(me, matches, bestSquad(me, matches, new Set(names), slots, mine), mine));
+}
+
+// Gli stessi valori della squadra scelta, per quella con i risultati migliori
+function bestCard(me, matches, best, mine) {
+  const section = card(t('La tua miglior squadra'), t('Quella con la media di kill di squadra e la percentuale di vittorie più alte, fra le squadre con almeno {n} partite. Si guardano prima le squadre al completo e, solo se non ce ne sono, quelle con un teammate in meno. Si sommano le posizioni nelle due classifiche; a parità contano le kill. Chi ha poche partite viene avvicinato alla tua media.', { n: FREQUENT_MATCHES }),
+    ...(best ? [
+      el('div', { class: 'squad-head' }, el('h3', {}, together([t('Tu'), ...best.others])), totals(best, otherSquads(me, matches, best))),
+      el('div', { class: 'stack' }, squadResult(me, best, mine, 'squadra-migliore-giocatori')),
+    ] : [el('p', { class: 'note' }, t('In questo periodo nessuna squadra ha almeno {n} partite.', { n: FREQUENT_MATCHES }))]));
+  section.classList.add('squad');
+  return section;
+}
+
+// Le partite dell'utente con le altre squadre: quelle in cui non c'erano tutti quelli di "current"
+function otherSquads(me, matches, current) {
+  const inSquad = new Set(current.games.map(({ match }) => match));
+  return squad(me, matches.filter((match) => !inSquad.has(match)), []);
 }
 
 // I totali di tutta la squadra nelle partite scelte. K/D e KDA con "(▲ 12%)": lo scarto da quelli delle altre
@@ -99,7 +112,7 @@ function totals(current, rest) {
     ratio('squadKda', t('KDA della squadra')));
 }
 
-function squadResult(me, current, mine) {
+function squadResult(me, current, mine, tableId = 'squadra-giocatori') {
   const members = [me, ...current.others];
   // Il colore segue il giocatore, uguale nei due grafici; l'ordine va dal valore più alto, con "Altri" in fondo
   const share = (title, field, total) => el('div', {}, el('h3', {}, title),
@@ -126,7 +139,7 @@ function squadResult(me, current, mine) {
       { label: 'KDA', get: (row) => row.kda, show: format.ratio, best: 'max' },
       { label: t('Punteggio'), get: (row) => row.score, show: format.whole, best: 'max' },
       ...damageColumns(),
-    ], people, { id: 'squadra-giocatori' }), damageNote(people)),
+    ], people, { id: tableId }), damageNote(people)),
   ];
 }
 

@@ -1,4 +1,4 @@
-// Le scelte della pagina in alto a destra: lingua e tema chiaro o scuro. Restano salvate nel browser.
+// La scelta della lingua, in alto a destra. Resta salvata nel browser.
 import { el } from './dom.js';
 import { language, LANGUAGES, setLanguage, t } from './i18n.js';
 
@@ -32,24 +32,4 @@ export function languagePicker() {
   document.addEventListener('keydown', (event) => { if (event.key === 'Escape') show(false); });
   const picker = el('div', { class: 'languages' }, [button, menu]);
   return picker;
-}
-
-export function themeButton() {
-  const root = document.documentElement;
-  const isDark = () => root.dataset.theme === 'dark';       // lo imposta theme.js
-  const button = el('button', { type: 'button', class: 'theme' });
-  // Solo il simbolo, come la bandiera della lingua: il nome compare passandoci sopra
-  const label = () => {
-    const dark = isDark();
-    button.textContent = dark ? '☀' : '☾';
-    button.title = dark ? t('Tema chiaro') : t('Tema scuro');
-    button.setAttribute('aria-label', button.title);
-  };
-  button.addEventListener('click', () => {
-    root.dataset.theme = isDark() ? 'light' : 'dark';
-    localStorage.setItem('theme', root.dataset.theme);
-    label();
-  });
-  label();
-  return button;
 }

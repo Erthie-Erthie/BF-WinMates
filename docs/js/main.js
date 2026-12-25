@@ -3,7 +3,7 @@ import { keepProgramOpen, loadState, readOnly, send } from './data.js';
 import { attachTooltip, el } from './dom.js';
 import { hero, joinTopbar, preload } from './hero.js';
 import { language, t, translated } from './i18n.js';
-import { languagePicker, themeButton } from './preferences.js';
+import { languagePicker } from './preferences.js';
 import {
   FREQUENT_MATCHES, RANKED_CHOICES, SCREENSHOT_MODES, chosenModes, filterMatches, filterOthers, hasRankedChoice,
   modeLabel, onlyRanked, playerNames, players, RANKED, withAliases, withoutTeammateDamage,
@@ -12,7 +12,7 @@ import { showTeammateDamage } from './views/damage.js';
 import { isFirstVisit, startTour } from './views/welcome.js';
 import { changePage } from './transitions.js';
 import { checks } from './views/checks.js';
-import { matchesPage } from './views/matches.js';
+import { editMatch, matchesPage } from './views/matches.js';
 import { mates } from './views/mates.js';
 import { multiplayer } from './views/multiplayer.js';
 import { officialView } from './views/official.js';
@@ -67,7 +67,7 @@ const VIEWS = [
   },
   {
     id: 'impostazioni', label: t('Impostazioni'), group: 'tools', draw: settings, local: true,
-    hero: { image: 'tank', title: t('Impostazioni'), text: t('Screenshot, foglio Google e pagina per gli amici') },
+    hero: { image: 'tank', title: t('Impostazioni'), text: t('Setup del programma e opzioni') },
   },
 ].filter((view) => !view.local || !readOnly);
 
@@ -96,6 +96,7 @@ async function refresh({ redraw = true } = {}) {
   }
   if (redraw) draw();
   else drawStatus();
+  openRequestedCorrection();
   if (state.job?.running) pollJob();
   // La prima volta, la guida iniziale (una sola volta per pagina)
   if (!readOnly && !welcomed && isFirstVisit(state.config)) {
@@ -142,6 +143,31 @@ async function showNewMatches() {
   state = latest;
   draw();
   if (state.job.running) pollJob();
+}
+
+// "Correggi" nel post-partita (bfstats/post_match.py): il programma porta davanti questa pagina, che apre la finestra di
+// correzione della partita. Lo screenshot può essere ancora da importare: si aspetta qualche secondo
+const CORRECTION_ATTEMPTS = 20;
+let correcting = false;
+async function openRequestedCorrection() {
+  // Con più schede la apre quella che si vede
+  if (readOnly || correcting || document.hidden || document.querySelector('dialog[open], .tour')) return;
+  correcting = true;
+  for (let attempt = 0; attempt < CORRECTION_ATTEMPTS; attempt += 1) {
+    const latest = await loadState().catch(() => null);
+    if (!latest?.correction) break;
+    const match = latest.matches.find(({ id }) => id === latest.correction.id);
+    if (match) {
+      state = latest;
+      await send('correction-opened').catch(() => {});
+      // Nelle Impostazioni non si ridisegna: un modulo a metà andrebbe perso
+      const redrawn = { redraw: currentView().id !== 'impostazioni' };
+      editMatch(match, { issues: state.issues, columns: state.columns, refresh: () => refresh(redrawn) });
+      break;
+    }
+    await new Promise((resolve) => { setTimeout(resolve, 1000); });
+  }
+  correcting = false;
 }
 
 function draw() {
@@ -266,19 +292,20 @@ function otherModesControl(onChange) {
   return control;
 }
 
-// Accanto a lingua e tema, raggiungibile da ogni sezione: la guida iniziale (non nella pagina per gli amici)
+// Accanto alla lingua, raggiungibile da ogni sezione: la guida iniziale (non nella pagina per gli amici)
 const helpButton = () => el('button', {
   type: 'button', class: 'help', title: t('Guida iniziale'), 'aria-label': t('Guida iniziale'),
   onclick: () => { if (state) startTour(state.config); },
 }, '?');
-find('preferences').replaceChildren(...[readOnly ? null : helpButton(), languagePicker(), themeButton()].filter(Boolean));
+find('preferences').replaceChildren(...[readOnly ? null : helpButton(), languagePicker()].filter(Boolean));
 find('tabs').setAttribute('aria-label', t('Sezioni'));
 find('footer').replaceChildren(t('Progetto amatoriale, non affiliato a Electronic Arts né approvato da EA. Immagini di Battlefield 6 © Electronic Arts, dalla pagina Steam del gioco.'));
 document.addEventListener('visibilitychange', showNewMatches);
 setInterval(showNewMatches, WATCH_MS);
+document.addEventListener('visibilitychange', openRequestedCorrection);
 window.addEventListener('hashchange', () => {
   if (state) changePage(draw, VIEWS.indexOf(currentView()) > VIEWS.indexOf(shownView));
 });
 joinTopbar(document.querySelector('.topbar'));
-keepProgramOpen();
+keepProgramOpen(openRequestedCorrection);
 refresh();

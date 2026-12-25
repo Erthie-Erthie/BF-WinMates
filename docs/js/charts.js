@@ -1,6 +1,7 @@
 // Grafici in SVG, senza librerie. Ogni grafico mostra anche i suoi dati come testo o tabella.
 import { attachTooltip, card, el, table } from './dom.js';
 import { t } from './i18n.js';
+import { icon } from './tiles.js';
 
 const HEIGHT = 230;
 const MARGIN = { top: 22, right: 8, bottom: 28, left: 48 };
@@ -269,22 +270,10 @@ function ring(start, end) {
     + `L${point(end, 62)}A62,62 0 ${large} 0 ${point(start, 62)}Z`;
 }
 
-// Andamento in miniatura, senza assi: accompagna un numero
-export function sparkline(values) {
-  const known = values.filter(Number.isFinite);
-  if (known.length < 2) return null;
-  const [low, high] = [Math.min(...known), Math.max(...known)];
-  const point = (value, i) => [4 + (i / (known.length - 1)) * 88, 24 - ((value - low) / (high - low || 1)) * 20];
-  const points = known.map(point);
-  const [x, y] = points.at(-1);
-  return svg('svg', { class: 'spark', viewBox: '0 0 96 28', 'aria-hidden': true },
-    svg('polyline', { points: points.map((pair) => pair.join()).join(' ') }), svg('circle', { cx: x, cy: y, r: 4 }));
-}
-
 // Grafici, o altri contenuti, che si possono mostrare o nascondere; la scelta resta salvata nel browser.
 // charts: [{ key, title, note?, wide?: occupa tutta la riga, draw: () => grafico }]
-// options: { label, closed: la prima volta sono tutti nascosti }
-export function chartGrid(id, charts, { label = t('Grafici'), closed = false } = {}) {
+// options: { label, closed: la prima volta sono tutti nascosti, layouts: si sceglie se vederli due per riga o uno }
+export function chartGrid(id, charts, { label = t('Grafici'), closed = false, layouts = false } = {}) {
   const storageKey = `hidden-charts-${id}`;
   const saved = localStorage.getItem(storageKey);
   const hidden = new Set(saved ? JSON.parse(saved) : charts.filter(() => closed).map(({ key }) => key));
@@ -306,6 +295,34 @@ export function chartGrid(id, charts, { label = t('Grafici'), closed = false } =
     },
   }, title));
   draw();
-  return el('div', { class: 'charts' },
-    el('div', { class: 'toggles', role: 'group', 'aria-label': t('{label}: cosa mostrare', { label }) }, el('span', {}, label), toggles), grid);
+  const root = el('div', { class: 'charts' },
+    el('div', { class: 'chart-choices' },
+      el('div', { class: 'toggles', role: 'group', 'aria-label': t('{label}: cosa mostrare', { label }) }, el('span', {}, label), toggles),
+      layouts ? layoutButton(id, (single) => { root.classList.toggle('one', single); root.classList.toggle('two', !single); }) : null), grid);
+  if (layouts) root.classList.add(isSingle(id) ? 'one' : 'two');
+  return root;
+}
+
+// Grafici affiancati a due a due o uno per riga: l'icona mostra la disposizione che si ottiene premendola. La scelta
+// resta salvata nel browser
+const layoutKey = (id) => `chart-layout-${id}`;
+const isSingle = (id) => localStorage.getItem(layoutKey(id)) === 'one';
+function layoutButton(id, apply) {
+  const button = el('button', { type: 'button', class: 'layout' });
+  const tooltip = [''];
+  const label = () => {
+    const single = isSingle(id);
+    tooltip[0] = single ? t('Affianca i grafici a due a due') : t('Mostra ogni grafico a tutta larghezza');
+    button.setAttribute('aria-label', tooltip[0]);
+    button.replaceChildren(icon(single ? 'two' : 'one'));
+  };
+  button.addEventListener('click', () => {
+    localStorage.setItem(layoutKey(id), isSingle(id) ? 'two' : 'one');
+    label();
+    apply(isSingle(id));
+    document.getElementById('tooltip').hidden = true;
+  });
+  attachTooltip(button, null, tooltip);
+  label();
+  return button;
 }

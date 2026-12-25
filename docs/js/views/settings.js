@@ -1,8 +1,11 @@
 import { send, sheetCsvUrl, sheetUrl, waitForRestart } from '../data.js';
 import { card, el, externalLink } from '../dom.js';
 import { locale, t, tParts, translated } from '../i18n.js';
-import { captureCard } from './capture.js';
+import { captureCard, postMatchCard } from './capture.js';
 import { backupNotice, restoreFromSheet, sheetGuide } from './sheet.js';
+
+// La sezione aperta, Setup o Opzioni, resta la stessa quando la pagina si ridisegna
+let shownSection = 'setup';
 
 const FRIENDS_PAGE = 'https://erthie-erthie.github.io/BF-WinMates/';
 
@@ -69,45 +72,75 @@ export function settings({ config, version, capture, folder: usage, refresh }) {
     const values = Object.fromEntries(new FormData(event.target));
     values.sheet_id = sheetIdFrom(values.sheet_id);
     // Le spunte tolte non sono nel modulo
-    values.capture_enabled = event.target.elements.capture_enabled.checked;
-    values.teammate_damage = event.target.elements.teammate_damage.checked;
-    values.tray_icon = event.target.elements.tray_icon.checked;
+    ['capture_enabled', 'post_match', 'teammate_damage', 'tray_icon']
+      .forEach((name) => { values[name] = event.target.elements[name].checked; });
     await send('config', values);
     await refresh();
   });
 
-  return el('form', { class: 'stack', onsubmit: save },
-    card(t('Screenshot'), t('Vengono lette anche le sottocartelle.'), screenshotGuide(config), el('div', { class: 'form' },
+  const setup = [
+    el('p', { class: 'legend parts' },
+      el('span', { class: 'required' }, el('i'), t('Necessario: senza questi dati il programma non può creare le statistiche')),
+      el('span', { class: 'optional' }, el('i'), t('Facoltativo: il programma funziona anche senza'))),
+    part(true, card(t('Screenshot'), t('Vengono lette anche le sottocartelle.'), screenshotGuide(config), el('div', { class: 'form' },
       el('label', {}, t('Il tuo nickname nel gioco'), input('nickname')),
       el('label', {}, t('Cartella'), el('div', { class: 'row' }, folder,
         el('button', { type: 'button', onclick: choose }, t('Sfoglia…')),
         config.screenshots_dir ? openFolderLink() : null), folderUsage(usage))),
-      el('p', { class: 'note' }, t('I nickname scritti con caratteri non latini vengono letti solo se la lingua corrispondente è installata in Windows (Impostazioni > Data/ora e lingua > Lingua). In caso contrario il nickname non viene riconosciuto: il giocatore resta senza nome e i suoi dati non vengono attribuiti a nessuno finché non lo inserisci a mano nella partita.'))),
-    captureCard(config, capture, folder),
-    card(t('Foglio Google'), null, backupNotice(config), sheetGuide(config), el('div', { class: 'form' },
+      el('p', { class: 'note' }, t('I nickname scritti con caratteri non latini vengono letti solo se la lingua corrispondente è installata in Windows (Impostazioni > Data/ora e lingua > Lingua). In caso contrario il nickname non viene riconosciuto: il giocatore resta senza nome e i suoi dati non vengono attribuiti a nessuno finché non lo inserisci a mano nella partita.')))),
+    part(false, captureCard(config, capture, folder)),
+    part(false, card(t('Foglio Google'), null, backupNotice(config), sheetGuide(config), el('div', { class: 'form' },
       el('label', {}, t('Link del foglio'), el('div', { class: 'row' },
         input('sheet_id', { value: config.sheet_id ? sheetUrl(config.sheet_id) : '' }),
         config.sheet_id ? externalLink(sheetUrl(config.sheet_id), t('Apri il foglio')) : null)),
       el('label', {}, t('Indirizzo dello script (finisce con /exec)'),
         input('sheet_script_url', { type: 'url', placeholder: 'https://script.google.com/macros/s/…/exec' }))),
-      restoreFromSheet(config, refresh)),
-    card(t('Statistiche ufficiali'), t('Mentre il programma è aperto, ogni 5 minuti legge i totali del tuo account: registra le partite senza screenshot, di ogni modalità, e confronta gli screenshot con i numeri ufficiali.'),
+      restoreFromSheet(config, refresh))),
+    part(false, card(t('Statistiche ufficiali'), t('Mentre il programma è aperto, ogni 5 minuti legge i totali del tuo account: registra le partite senza screenshot, di ogni modalità, e confronta gli screenshot con i numeri ufficiali.'),
       officialGuide(), el('div', { class: 'form' },
         el('label', {}, t('Nome del tuo account EA (EA ID)'), el('div', { class: 'row' }, eaId,
           el('button', { type: 'button', onclick: findUser }, t('Trova il numero')))),
         el('label', {}, t('Numero utente EA'), userId),
-        eaMessage,
-        teammateDamage(config))),
-    card(t('Pagina per gli amici'), t('Sola lettura: mostra i dati del foglio Google anche quando questo PC è spento.'),
-      friendsLink(config)),
+        eaMessage))),
+  ];
+  const options = [
+    postMatchCard(config),
+    card(t('Danni dei teammates'), null, el('div', { class: 'form' }, teammateDamage(config))),
     card(t('Icona nell’area di notifica'), t('Il menu dell’icona (tasto destro) apre la pagina nel browser e la cartella degli screenshot, ricorda il tasto rapido per gli screenshot, se attivo, e chiude il programma.'),
       el('div', { class: 'form' },
         el('label', { class: 'check' },
           el('input', { type: 'checkbox', name: 'tray_icon', checked: Boolean(config.tray_icon) }), t('Mostra l’icona nell’area di notifica di Windows')),
         el('p', { class: 'note' }, t('Windows può collocarla fra le icone nascoste (freccia ^ sulla barra delle applicazioni): trascinala sulla barra per tenerla sempre in vista.')))),
-    version ? card(t('Versione del programma'), null, ...versionInfo(version).map((text) => el('p', {}, text)),
-      version.development ? null : updateButton(version)) : null,
+    card(t('Pagina per gli amici'), t('Sola lettura: mostra i dati del foglio Google anche quando questo PC è spento.'),
+      friendsLink(config)),
+    ...(version ? [card(t('Versione del programma'), null, ...versionInfo(version).map((text) => el('p', {}, text)),
+      version.development ? null : updateButton(version))] : []),
+  ];
+  // Un modulo solo: "Salva e aggiorna" vale per tutte e due le sezioni, anche per quella che non si vede
+  const sections = { setup: el('div', { class: 'stack' }, setup), options: el('div', { class: 'stack' }, options) };
+  const tabs = [['setup', t('Setup')], ['options', t('Opzioni')]].map(([key, label]) => el('button', {
+    type: 'button', id: `settings-${key}`, onclick: () => show(key),
+  }, label));
+  function show(key) {
+    shownSection = key;
+    Object.entries(sections).forEach(([name, section]) => { section.hidden = name !== key; });
+    tabs.forEach((tab) => tab.setAttribute('aria-pressed', String(tab.id === `settings-${key}`)));
+  }
+  show(shownSection);
+  const form = el('form', { class: 'stack', onsubmit: save },
+    el('div', {}, el('div', { class: 'segmented', role: 'group', 'aria-label': t('Impostazioni') }, tabs)),
+    sections.setup, sections.options,
     el('div', { class: 'actions' }, el('button', { class: 'primary' }, t('Salva e aggiorna')), message));
+  // Una casella non valida nella sezione nascosta bloccherebbe il salvataggio senza spiegazioni: la si mostra
+  form.addEventListener('invalid', ({ target }) => show(sections.setup.contains(target) ? 'setup' : 'options'), true);
+  return form;
+}
+
+// Le parti del Setup, con due colori: quelle necessarie e quelle facoltative
+function part(required, section) {
+  section.classList.add('part', required ? 'required' : 'optional');
+  section.querySelector('h2').append(el('span', { class: 'tag' }, required ? t('Necessario') : t('Facoltativo')));
+  return section;
 }
 
 // Come "Apri il foglio", ma la apre il programma in Esplora file: la cartella salvata, non quella scritta nella casella

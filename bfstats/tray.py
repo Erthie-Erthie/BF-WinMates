@@ -7,14 +7,13 @@ import ctypes
 import io
 import os
 import threading
-import webbrowser
 from ctypes import wintypes
 from pathlib import Path
 
 from PIL import Image
 
 from . import page_window
-from .config import NAME, PORT, PROJECT_DIR
+from .config import NAME, PROJECT_DIR
 
 # I testi del menu, nella lingua scelta nella pagina (come gli avvisi di capture.py)
 MESSAGES = {
@@ -31,7 +30,7 @@ _KEY_NAMES = {
 }
 _NUMPAD = {"NumAdd": "Num +", "NumSubtract": "Num −", "NumMultiply": "Num *", "NumDivide": "Num /", "NumDecimal": "Num ."}
 
-# Una copia propria di user32: i tipi degli argomenti dichiarati qui non toccano quelli di toast.py
+# Una copia propria di user32: i tipi degli argomenti dichiarati qui non toccano quelli degli altri moduli
 _user32 = ctypes.WinDLL("user32")
 _shell32 = ctypes.WinDLL("shell32")
 _kernel32 = ctypes.WinDLL("kernel32")
@@ -228,11 +227,7 @@ class Tray:
     def _choose(self, window, chosen):
         if chosen == _OPEN:
             # La pagina già aperta, non una nuova (chiesto dall'utente)
-            window = page_window.choose(page_window.browser_windows(), self._page_open())
-            if window:
-                page_window.bring_forward(window)
-            else:
-                webbrowser.open(f"http://127.0.0.1:{PORT}/")
+            page_window.show_page(self._page_open())
         elif chosen == _FOLDER:
             folder = Path(self._config.screenshots_dir)
             if folder.is_dir():

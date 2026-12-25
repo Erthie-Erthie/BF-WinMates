@@ -1,9 +1,10 @@
 // La risposta principale della scheda Teammates: chi gioca meglio e con chi gioca meglio anche l'utente.
 // In alto i riquadri sulle kill, sotto una tabella con tutte le voci: per ognuna quanto fa il teammate e quanto fa
 // l'utente insieme a lui.
-import { card, el, table } from '../dom.js';
+import { el } from '../dom.js';
 import * as format from '../format.js';
 import { t, tParts } from '../i18n.js';
+import { matrixCard } from '../matrix.js';
 import { PRIOR_MATCHES, rankTeammates } from '../stats.js';
 import { comparison, tile } from '../tiles.js';
 import { damageNote, teammateDamages } from './damage.js';
@@ -69,34 +70,37 @@ function answers(rows) {
 }
 
 // Ogni cella: quanto fa il teammate e, sotto, quanto fa l'utente insieme a lui rispetto alla sua media con chiunque.
-// Nella riga dell'utente, fissa in alto, le sue medie con chiunque.
-function metricColumn({ label, field, show, count }, usual) {
-  return {
-    label, get: (row) => row[field], best: 'max',
-    show: (value, row) => {
-      if (!Number.isFinite(value)) return null;
-      const mine = row.isMe ? NaN : row.mine[field];
-      return [
-        show(value),
-        count ? el('small', { class: 'count' }, ` (${row[count]})`) : null,
-        Number.isFinite(mine) ? el('small', { class: 'mine' }, t('Tu: {value}', { value: show(mine) }), ' ',
-          comparison(mine, usual[field], { show, inline: true })) : null,
-      ];
-    },
-  };
+// La voce dell'utente, fissa per prima, ha le sue medie con chiunque.
+function cell(value, { row, isMe }, { metric: { field, show, count } }, usual) {
+  if (!Number.isFinite(value)) return null;
+  const mine = isMe ? NaN : row.mine[field];
+  return [
+    show(value),
+    count ? el('small', { class: 'count' }, ` (${row[count]})`) : null,
+    Number.isFinite(mine) ? el('small', { class: 'mine' }, t('Tu: {value}', { value: show(mine) }), ' ',
+      comparison(mine, usual[field], { show, inline: true })) : null,
+  ];
 }
 
 function rankingTable(me, mates, usual, metrics, ranked) {
-  const explanation = t('Contano solo le partite giocate insieme. Per ogni voce, in grande quanto fa il teammate, sotto quanto fai tu insieme a lui. In alto chi va bene in entrambe le cose con le kill: si sommano le posizioni nelle due classifiche, quindi un 2° e 2° batte un 1° e 5°. Chi ha poche partite viene avvicinato alla media: con {n} il suo risultato conta per metà, poi sempre di più. Clicca un’intestazione per ordinare sui valori del teammate; al terzo clic torna l’ordine iniziale.', { n: PRIOR_MATCHES });
+  const explanation = t('Contano solo le partite giocate insieme. Per ogni voce, in grande quanto fa il teammate, sotto quanto fai tu insieme a lui. Per primo chi va bene in entrambe le cose con le kill: si sommano le posizioni nelle due classifiche, quindi un 2° e 2° batte un 1° e 5°. Chi ha poche partite viene avvicinato alla media: con {n} il suo risultato conta per metà, poi sempre di più. Clicca una voce per ordinare sui valori del teammate; al terzo clic torna l’ordine di prima. Trascina le intestazioni per riordinare righe e colonne; l’icona in alto a destra le inverte.', { n: PRIOR_MATCHES });
   const rpNote = t('RP di posizione, kill e assist di ogni partita, prima del costo d’ingresso, che dipende dal rank di ognuno.');
-  return card(t('Chi gioca meglio e con chi giochi meglio'), ranked ? `${explanation} ${rpNote}` : explanation,
-    el('div', { class: 'ranking metrics' }, table([
-      {
-        label: t('Teammate'), text: true, get: (row) => row.name,
-        show: (name, row) => [name, el('small', {}, row.isMe ? t('la tua media con chiunque') : format.matchCount(row.matches))],
-      },
-      ...metrics.map((metric) => metricColumn(metric, usual)),
-    ], mates, { id: 'classifica-teammates', pinned: { ...usual, name: me, isMe: true } })),
-    el('p', { class: 'note' }, t('▲ e ▼ dicono quanto fai in più o in meno rispetto alla tua media con chiunque. ★ indica il valore migliore fra i teammates.')),
-    damageNote([usual, ...mates]));
+  const line = (name, row, isMe = false) => ({
+    key: name, row, isMe, pinned: isMe,
+    header: () => [name, el('small', {}, isMe ? t('la tua media con chiunque') : format.matchCount(row.matches))],
+  });
+  return matrixCard('teammates', {
+    title: t('Chi gioca meglio e con chi giochi meglio'),
+    explanation: ranked ? `${explanation} ${rpNote}` : explanation,
+    className: 'ranking metrics',
+    axes: [
+      { label: t('Teammate'), sortable: false, lines: [line(me, usual, true), ...mates.map((mate) => line(mate.name, mate))] },
+      { label: t('Statistica'), sortable: true, lines: metrics.map((metric) => ({ key: metric.field, metric, header: () => metric.label })) },
+    ],
+    compared: 0,
+    value: ({ row }, { metric }) => row[metric.field],
+    show: (value, teammate, voice) => cell(value, teammate, voice, usual),
+  },
+  el('p', { class: 'note' }, t('▲ e ▼ dicono quanto fai in più o in meno rispetto alla tua media con chiunque. ★ indica il valore migliore fra i teammates.')),
+  damageNote([usual, ...mates]));
 }

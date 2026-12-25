@@ -10,6 +10,7 @@ dati in un foglio Google e mostra le statistiche in una pagina web locale.
 - Legge gli screenshot 21:9 e 16:9 sul tuo PC, senza servizi a pagamento
 - Separa Quad, Duo e Trio, le ranked e il multiplayer
 - Confronta le statistiche dei compagni: chi gioca meglio e con chi giochi meglio anche tu
+- Mostra sopra il gioco, se vuoi, il riepilogo della partita appena finita, a confronto con le due precedenti
 - Confronta i risultati con i totali ufficiali del giocatore
 - Può offrire agli amici una pagina in sola lettura
 

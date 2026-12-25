@@ -1,34 +1,32 @@
-/* Ogni colore è light-dark(chiaro, scuro): quale dei due vale lo decide color-scheme.
-   Arancione per i comandi, blu per i dati; s1-s4 sono i giocatori, in un ordine leggibile dai daltonici. */
+/* Solo tema scuro (chiesto dall'utente). Arancione per i comandi, blu per i dati; s1-s4 sono i giocatori, in un ordine leggibile dai daltonici. */
 :root {
   color-scheme: dark;
-  --page: light-dark(#f3f4f5, #0b0c0e);
-  --surface: light-dark(#ffffff, #191919);
-  --raised: light-dark(#f6f7f8, #222324);
-  --text: light-dark(#191919, #efefef);
-  --text-2: light-dark(#5f6266, #a2a5a8);
-  --grid: light-dark(#e7e7e7, #303030);
-  --axis: light-dark(#c2c2c2, #474747);
-  --border: light-dark(rgba(11, 11, 11, 0.10), rgba(255, 255, 255, 0.10));
+  --page: #0b0c0e;
+  --surface: #191919;
+  --raised: #222324;
+  --text: #efefef;
+  --text-2: #a2a5a8;
+  --grid: #303030;
+  --axis: #474747;
+  --border: rgba(255, 255, 255, 0.10);
   --brand: #f47230;
   --on-brand: #0b0b0b;
-  --link: light-dark(#a83d08, #ff9a63);
-  --s1: light-dark(#257de0, #338ced);
-  --s2: light-dark(#f47230, #e76624);
-  --s3: light-dark(#00b894, #00a888);
-  --s4: light-dark(#f2a600, #d28e05);
-  --muted-mark: light-dark(#b4b7ba, #5a5a5a);
+  --link: #ff9a63;
+  --s1: #338ced;
+  --s2: #e76624;
+  --s3: #00a888;
+  --s4: #d28e05;
+  --muted-mark: #5a5a5a;
   --warning: #fbb315;
   --critical: #dc3c3d;
-  --better: light-dark(#006c10, #53c556);
-  --worse: light-dark(#b92021, #f28183);
+  --better: #53c556;
+  --worse: #f28183;
   --width: clamp(1320px, 62vw, 1800px);     /* larghezza della pagina: sugli schermi larghi si allarga */
   --gutter: max(24px, (100vw - var(--width)) / 2 + 24px);     /* margine che allinea la barra in alto alla pagina */
-  --shadow: light-dark(0 1px 2px rgb(0 0 0 / 0.06), 0 1px 0 rgb(255 255 255 / 0.04) inset);
+  --shadow: 0 1px 0 rgb(255 255 255 / 0.04) inset;
   --ease: cubic-bezier(0.2, 0, 0, 1);
   --display: Bahnschrift, "DIN Alternate", "Roboto Condensed", "Segoe UI", system-ui, sans-serif;
 }
-:root[data-theme="light"] { color-scheme: light; }
 
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
@@ -57,8 +55,7 @@ small { font-size: 12px; font-weight: 400; color: var(--text-2); }
   position: sticky; top: 0; z-index: 5;
   display: flex; flex-wrap: wrap; align-items: center; gap: 0 16px;
   padding: 0 var(--gutter); min-height: 56px; border-bottom: 1px solid transparent;
-  /* Sempre scura, in entrambi i temi: sta sopra l'immagine della sezione */
-  color-scheme: dark; color: var(--text); --text-2: #c6c9cd;
+  --text-2: #c6c9cd;      /* più chiaro: sta sopra l'immagine della sezione */
   transition: background-color 200ms, border-color 200ms;
 }
 /* Scorrendo, l'immagine se ne va e sotto passano i contenuti: la barra diventa piena */
@@ -97,10 +94,8 @@ nav .tools .download strong { font: 700 14px/1.1 var(--display); letter-spacing:
 nav .tools .download small { font-size: 11px; color: inherit; opacity: 0.8; }
 .status { margin-inline: auto; padding-inline: 12px; display: flex; flex-direction: column; justify-content: center;
   align-items: center; gap: 2px; color: var(--text-2); font-size: 11.5px; white-space: nowrap; }
-/* Lingua e tema, in alto a destra */
+/* Guida e lingua, in alto a destra */
 .preferences { display: flex; align-items: center; gap: 8px; }
-.preferences .theme { width: 34px; height: 34px; padding: 0; border: none; background: none; font-size: 19px; line-height: 1; color: var(--text-2); }
-.preferences .theme:hover:not(:disabled) { background: var(--grid); color: var(--text); border-radius: 50%; }
 .languages { position: relative; }
 /* Solo la bandiera, con la freccia disegnata sopra l'angolo in basso a destra */
 .languages .current { position: relative; display: grid; place-items: center; padding: 4px; border: none; background: none; }
@@ -118,9 +113,9 @@ nav .tools .download small { font-size: 11px; color: inherit; opacity: 0.8; }
 main { position: relative; max-width: var(--width); margin: 0 auto; padding: 16px 24px 32px; }     /* relative: sopra l'immagine */
 footer { max-width: var(--width); margin: 0 auto; padding: 0 24px 24px; color: var(--text-2); font-size: 12px; }
 
-/* Immagine di sezione: sempre scura, in entrambi i temi */
+/* Immagine di sezione */
 .hero { position: relative; color: #ffffff; }
-/* Parte dietro la barra in alto (--topbar: la sua altezza, da hero.js) e, nel tema scuro, sfuma sotto i filtri */
+/* Parte dietro la barra in alto (--topbar: la sua altezza, da hero.js) e sfuma sotto i filtri */
 .hero .picture {
   position: absolute; inset: calc(-1 * var(--topbar, 57px)) 0 -170px; background: #0b0c0e center / cover no-repeat;
   isolation: isolate;     /* la velatura qui sotto resta dentro l'immagine, sotto titolo e filtri */
@@ -131,8 +126,6 @@ footer { max-width: var(--width); margin: 0 auto; padding: 0 24px 24px; color: v
 .hero .picture::before {
   content: ""; position: absolute; inset: 0; z-index: 1; background: linear-gradient(transparent 35%, var(--page));
 }
-:root[data-theme="light"] .hero .picture { bottom: 0; }
-:root[data-theme="light"] .hero .picture::before { content: none; }
 .hero .picture::after {
   content: ""; position: absolute; inset: 0;
   background: linear-gradient(rgb(8 9 11 / 0.72), rgb(8 9 11 / 0.5));     /* velo: le scritte si leggono su ogni immagine */
@@ -188,7 +181,7 @@ button.primary:hover:not(:disabled) { background: #ff8a4d; }
 :focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
 .filters { display: flex; flex-wrap: wrap; align-items: end; gap: 12px 16px; margin-bottom: 16px; }
 .filters:empty { display: none; }
-.filters label { display: grid; gap: 2px; font-size: 12px; color: light-dark(#5f6266, #c6c9cd); }     /* più chiare: stanno sull'immagine */
+.filters label { display: grid; gap: 2px; font-size: 12px; color: #c6c9cd; }     /* più chiare: stanno sull'immagine */
 .filters label.check { display: flex; align-items: center; gap: 8px; padding: 7px 0; font-size: 14px; cursor: pointer; }
 .filters label.check input { width: 18px; height: 18px; margin: 0; accent-color: var(--brand); }
 .filters select { font-size: 15px; color: var(--text); }
@@ -213,9 +206,20 @@ button.primary:hover:not(:disabled) { background: #ff8a4d; }
 .stack { display: grid; gap: 20px; grid-template-columns: minmax(0, 1fr); }
 .grid { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 600px), 1fr)); }
 .charts .grid { grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); }
+/* Personal Stats: due grafici per riga o uno solo (chartGrid, layouts) */
+.charts.two .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.charts.one .grid { grid-template-columns: minmax(0, 1fr); }
+@media (max-width: 900px) { .charts.two .grid { grid-template-columns: minmax(0, 1fr); } }
+.chart-choices { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .grid > .wide { grid-column: 1 / -1; }
 .card { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 18px; min-width: 0; box-shadow: var(--shadow); }
 .card > h2 { margin-bottom: 12px; }
+/* Pulsanti con un'icona sulla riga del titolo (matrix.js) e accanto ai grafici da mostrare */
+.card.with-tools { position: relative; }
+.card.with-tools > h2 { max-width: calc(100% - 90px); }
+.card-tools { position: absolute; top: 12px; right: 18px; display: flex; gap: 6px; }
+.card-tools button, .chart-choices .layout { display: grid; place-items: center; flex: none; padding: 5px 7px; color: var(--text-2); }
+.card-tools button:hover, .chart-choices .layout:hover { color: var(--text); border-color: var(--brand); }
 .card > .note { margin-bottom: 12px; }
 .card > h2 + .note { margin-top: -10px; }
 h2.explained { width: fit-content; }
@@ -254,9 +258,6 @@ h2.explained { width: fit-content; }
 .comparison { font-size: 13px; color: var(--text-2); }
 .comparison.better { color: var(--better); }
 .comparison.worse { color: var(--worse); }
-.spark { width: 96px; height: 28px; }
-.spark polyline { fill: none; stroke: var(--muted-mark); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
-.spark circle { fill: var(--s1); }
 
 /* Partite migliori */
 .best-games { display: grid; gap: 12px; margin-top: 12px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); }
@@ -300,14 +301,46 @@ h2.explained { width: fit-content; }
 .squad .grid h3 { margin-bottom: 8px; }
 .ranking.teams td { width: 22%; }
 .ranking.teams td:first-child { width: 34%; }
+/* Le squadre più giocate, dentro la squadra scelta */
+.most-played > summary { margin-top: 0; font-size: 14px; color: var(--link); }
+.most-played > .note { margin: 8px 0; }
 /* Classifica dei teammates: una colonna per voce, sotto il valore del teammate quello dell'utente insieme a lui */
 /* Le voci sono sei, sette con le ranked: si dividono lo spazio secondo il contenuto */
 .ranking.metrics td { width: auto; padding-inline: 10px; font-size: 18px; }
 .ranking.metrics th button { padding-inline: 10px; }
-.ranking.metrics td:first-child { width: 20%; padding-inline: 16px; }
-.ranking.metrics th:first-child button { padding-inline: 16px; }
 .ranking.metrics td small.mine { display: block; margin: 4px 0 0; color: var(--text-2); white-space: nowrap; }
 .ranking.metrics td small.mine .comparison { margin-left: 4px; }
+
+/* Tabelle a doppia entrata (matrix.js): ogni intestazione si trascina, anche quelle delle righe */
+.matrix .scroll { max-height: min(760px, 80vh); }
+.matrix th { user-select: none; text-align: left; }
+.matrix td { text-align: left; }
+.matrix .corner { padding: 9px 16px; color: var(--text-2); }
+.matrix th :is(button, .plain) { display: flex; align-items: center; gap: 8px; width: 100%; padding: 9px 10px; text-align: left; }
+.matrix th .name { white-space: normal; }
+.matrix th .name small { display: block; white-space: nowrap; }
+.matrix th[scope="col"] :is(button, .plain) { color: var(--text-2); font-weight: 600; }
+.matrix th[scope="col"].pinned-line .plain, .matrix th[aria-sort] button { color: var(--text); }
+.matrix th[scope="row"] { background: var(--surface); font-size: 15px; font-weight: 600; }
+.matrix th[scope="row"] :is(button, .plain) { padding-left: 16px; color: var(--text); font-weight: 600; }
+/* Larghezza fissa: la colonna dell'utente, quando le righe sono le voci, si ferma subito dopo (left) */
+.matrix :is(.corner, th[scope="row"]) { width: 190px; min-width: 190px; max-width: 190px; overflow-wrap: anywhere; }
+.matrix tbody tr:hover th { background: var(--raised); }
+.matrix .movable, .matrix .movable button { cursor: grab; }
+.matrix .grip { flex: none; width: 8px; height: 14px; opacity: 0.35; touch-action: none;
+  background: radial-gradient(circle, currentColor 1.1px, transparent 1.4px) 0 0 / 4px 4.6px; }
+.matrix .movable:hover .grip { opacity: 0.9; }
+/* La voce dell'utente, fissa: in alto se è una riga, a sinistra se è una colonna */
+.matrix :is(tr.pinned > *, .pinned-line) { background: color-mix(in srgb, var(--brand) 12%, var(--surface)); }
+.matrix tr.pinned > * { border-bottom: 3px solid var(--brand); }
+.matrix td.pinned-line, .matrix th[scope="col"].pinned-line { position: sticky; left: 190px; z-index: 1; border-right: 3px solid var(--brand); }
+/* Trascinando: la voce presa è più tenue e una linea arancione mostra dove finirà */
+.dragging, .dragging * { cursor: grabbing !important; user-select: none; }
+.matrix tr.dragged > * > *, .matrix :is(th, td).dragged > * { opacity: 0.35; }
+.matrix :is(th, td).drop-before { box-shadow: inset 3px 0 0 var(--brand); }
+.matrix :is(th, td).drop-after { box-shadow: inset -3px 0 0 var(--brand); }
+.matrix tr.drop-before > * { box-shadow: inset 0 3px 0 var(--brand); }
+.matrix tr.drop-after > * { box-shadow: inset 0 -3px 0 var(--brand); }
 
 /* I giocatori di una squadra, nello stesso colore in tutti i grafici */
 .s1 { --mark: var(--s1); }
@@ -337,8 +370,8 @@ h2.explained { width: fit-content; }
 .chart .mark { fill: var(--s1); }
 .chart .mark.muted { fill: var(--muted-mark); }
 /* Rispetto alla linea della media; abbastanza scuri da leggere il numero bianco dentro la barra */
-.chart .mark.above, .reference-icon .above { fill: light-dark(#1f8a3b, #27883d); }
-.chart .mark.below, .reference-icon .below { fill: light-dark(#c62f2f, #c93a3a); }
+.chart .mark.above, .reference-icon .above { fill: #27883d; }
+.chart .mark.below, .reference-icon .below { fill: #c93a3a; }
 /* Le due letture dei grafici giornalieri (dailyChart in views/overview.js), sulla riga del titolo */
 .card:has(.average-modes) { position: relative; }
 .average-modes { position: absolute; top: 12px; right: 18px; display: flex; gap: 6px; }
@@ -470,6 +503,15 @@ details > .scroll { margin-top: 8px; }
   .mate-row .group { border-left: none; padding-left: 0; }
   .mate-head { display: none; }
 }
+/* Setup: arancione le parti necessarie, blu quelle facoltative */
+.required { --part: var(--brand); }
+.optional { --part: var(--s1); }
+.card.part { border-left: 5px solid var(--part); }
+.part > h2 .tag { margin-left: 12px; vertical-align: 2px; color: var(--part); border-color: var(--part);
+  font-family: system-ui, -apple-system, "Segoe UI", sans-serif; }
+.legend.parts { margin: 0; }
+.legend.parts i { background: var(--part); }
+.card > ul { margin: 0 0 16px; padding-left: 20px; display: grid; gap: 4px; }
 .form { display: grid; gap: 12px; }
 .form label { display: grid; gap: 4px; font-size: 13px; color: var(--text-2); }
 .form input { color: var(--text); font-size: 15px; width: 100%; }
@@ -515,7 +557,7 @@ dialog::backdrop { background: rgba(0, 0, 0, 0.6); }
    screenshot sotto la posizione disegnata e a volte sotto l'altra, così la finestra di correzione tremava. Il margine
    sotto tiene la fine del pulsante dove era */
 dialog > .close { position: sticky; top: 0; float: right; z-index: 1; margin: 0 -8px -8px 12px; }
-/* Il pulsante della guida iniziale, accanto a lingua e tema */
+/* Il pulsante della guida iniziale, accanto alla lingua */
 .preferences .help {
   width: 26px; height: 26px; padding: 0; border-radius: 50%; border: 2px solid var(--text-2); background: none;
   color: var(--text-2); font-size: 14px; font-weight: 700; line-height: 1;

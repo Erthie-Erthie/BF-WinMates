@@ -1,5 +1,5 @@
-// Personal Stats del giocatore scelto: numeri principali, migliori partite e andamento.
-// Con le ranked anche il rank e gli RP dell'utente (views/ranked.js).
+// Personal Stats del giocatore scelto: migliori partite, numeri principali e andamento.
+// Con le ranked anche gli RP dell'utente (views/ranked.js).
 import { chartGrid, columnChart, lineChart, referenceIcon } from '../charts.js';
 import { readOnly } from '../data.js';
 import { attachTooltip, el, heading } from '../dom.js';
@@ -9,9 +9,9 @@ import {
   bestGames, byDayRunning, chosenModes, filterMatches, filterOthers, gamesOf, levels, modeLabel, officialGames, placements,
   players, RANKED, summarize, VICTORY,
 } from '../stats.js';
-import { comparison, tile } from '../tiles.js';
-import { damageTiles } from './damage.js';
-import { rankedCharts, rankedSeason, rankedTiles } from './ranked.js';
+import { tile } from '../tiles.js';
+import { known } from './damage.js';
+import { rankedCharts, rankedSeason } from './ranked.js';
 
 const LAST_DAYS = 30;
 
@@ -28,57 +28,30 @@ export function overview({ matches, allMatches, others, filters, config, ranked_
     ...gamesOf(filters.player, filterMatches(allMatches, { ...filters, days: 0, otherModes: filters.otherModes && isMe })),
     ...officialGames(filterOthers(registered, { ...filters, days: 0 }), filters.player),
   ]);
-  // Rank e RP si conoscono solo per l'utente
+  // Gli RP si conoscono solo per l'utente
   const ranked = isMe && chosenModes(filters).includes(RANKED) ? rankedSeason(allMatches, config.nickname, readings) : null;
 
-  // Con un solo giorno di gioco non c'è un andamento da mostrare
-  const average = (field, show, options) => {
-    const latest = days.at(-1)?.[field];
-    const several = days.length > 1;
-    return {
-      value: show(summary[field]),
-      comparison: several
-        ? comparison(latest, summary[field], {
-          show, text: t('{value} nell’ultimo giorno', { value: show(latest) }), lowerIsBetter: field === 'placement',
-        }) : null,
-      trend: several ? days.map((day) => day[field]) : null,
-      ...options,
-    };
-  };
-
   return el('div', { class: 'stack' },
-    includedNote(withoutScreenshot, filters.mode),
-    ranked && !ranked.known && !readOnly
-      ? el('p', { class: 'note' }, t('Per vedere il rank e l’andamento degli RP, scrivi in Controlli gli RP che vedi nel gioco.'))
-      : null,
-    el('div', { class: 'tiles' },
-      tile({
-        ...average('winRate', format.percent), lead: true, icon: 'trophy', label: t('Vittorie'),
-        rate: summary.winRate, detail: t('{wins} su {matches} partite', { wins: summary.wins, matches: summary.matches }),
-      }),
-      ranked ? rankedTiles(ranked, matches) : null,
-      tile({
-        ...average('top3Rate', format.percent), icon: 'podium', label: 'Top 3',
-        rate: summary.top3Rate, detail: t('{top3} su {ranked}', { top3: summary.top3, ranked: summary.ranked }),
-      }),
-      tile({ ...average('placement', format.decimal), icon: 'position', label: t('Posizione media') }),
-      tile({
-        ...average('kills', format.decimal), icon: 'kills', label: t('Kill a partita'),
-        detail: t('Record: {n}', { n: format.whole(summary.bestKills) }),
-      }),
-      tile({
-        ...average('killDeath', format.ratio), icon: 'ratio', label: t('Kill / morti'),
-        detail: t('{n} morti a partita', { n: format.decimal(summary.deaths) }),
-      }),
-      tile({ ...average('assists', format.decimal), icon: 'assists', label: t('Assist a partita') }),
-      tile({ ...average('score', format.whole), icon: 'score', label: t('Punteggio medio') }),
-      damageTiles(summary)),
     el('section', {},
       heading(t('Migliori partite'), t('Le partite {mode} di {player} con più kill. A parità contano K/D, KDA e punteggio', { mode: modeLabel(filters), player: filters.player }), 'section'),
       el('div', { class: 'best-games' },
-        bestCard(t('Oggi'), best.today, filters.player),
-        bestCard(t('Questa settimana'), best.week, filters.player),
-        bestCard(t('Di sempre'), best.ever, filters.player))),
+        bestCard(t('Di sempre'), best.ever, filters.player),
+        bestCard(t('Questa settimana'), best.week, filters.player))),
+    includedNote(withoutScreenshot, filters.mode),
+    ranked && !ranked.known && !readOnly
+      ? el('p', { class: 'note' }, t('Per vedere l’andamento degli RP, scrivi in Controlli gli RP che vedi nel gioco.'))
+      : null,
+    // Solo queste quattro voci, senza andamento né confronti (chiesto dall'utente)
+    el('div', { class: 'tiles' },
+      tile({
+        icon: 'trophy', label: t('Vittorie'), value: format.percent(summary.winRate), rate: summary.winRate,
+        detail: t('{wins} su {matches} partite', { wins: summary.wins, matches: summary.matches }),
+      }),
+      tile({
+        icon: 'damage', label: t('Danni medi'), value: format.whole(summary.damage), detail: known(summary.damageMatches),
+      }),
+      tile({ icon: 'ratio', label: t('K/D medio'), value: format.ratio(summary.killDeath) }),
+      tile({ icon: 'kills', label: t('KDA media'), value: format.ratio(summary.kda) })),
     chartGrid('panoramica', [
       dailyChart(t('Kill: media giornaliera'), days, 'kills', format.decimal, summary.kills),
       dailyChart(t('Punteggio: media giornaliera'), days, 'score', format.whole, summary.score),
@@ -87,7 +60,7 @@ export function overview({ matches, allMatches, others, filters, config, ranked_
       placementChart(games),
       // In fondo: interessa meno delle statistiche di gioco (chiesto dall'utente)
       levelChart(levels(gamesOf(filters.player, filterMatches(allMatches, { days: filters.days })))),
-    ]));
+    ], { layouts: true }));
 }
 
 // Quante partite senza screenshot sono comprese nei numeri qui sotto

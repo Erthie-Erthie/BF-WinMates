@@ -3,10 +3,11 @@
 Il titolo della finestra di un browser è quello della sua scheda attiva, per esempio "BF WinMates — Mozilla Firefox".
 """
 import ctypes
+import webbrowser
 from ctypes import wintypes
 from pathlib import PureWindowsPath
 
-from .config import NAME
+from .config import NAME, PORT
 
 BROWSERS = {"firefox.exe", "chrome.exe", "msedge.exe", "brave.exe", "opera.exe", "vivaldi.exe", "librewolf.exe",
             "waterfox.exe", "floorp.exe", "zen.exe"}
@@ -29,6 +30,15 @@ _kernel32.OpenProcess.restype = wintypes.HANDLE
 _kernel32.QueryFullProcessImageNameW.argtypes = [wintypes.HANDLE, wintypes.DWORD, wintypes.LPWSTR,
                                                  ctypes.POINTER(wintypes.DWORD)]
 _kernel32.CloseHandle.argtypes = [wintypes.HANDLE]
+
+
+def show_page(page_open):
+    """Porta davanti la pagina già aperta; se non ce n'è una, la apre. page_open: se c'è una pagina del programma."""
+    window = choose(browser_windows(), page_open)
+    if window:
+        bring_forward(window)
+    else:
+        webbrowser.open(f"http://127.0.0.1:{PORT}/")
 
 
 def choose(windows, page_open):
