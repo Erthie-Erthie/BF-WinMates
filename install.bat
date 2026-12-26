@@ -2,17 +2,17 @@
 rem Prepara BF WinMates e crea l'icona sul desktop. Si usa una volta sola,
 rem oppure di nuovo se la cartella viene spostata o copiata su un altro PC.
 cd /d "%~dp0"
-title BF WinMates - installazione
+title BF WinMates - setup
 
 call :trova_python
 if defined PYTHON goto prepara
-echo Manca Python, il linguaggio con cui funziona il programma. Lo installo, e' gratuito...
+echo Python is missing: the program needs it to run. Installing it now, it's free...
 winget install --id Python.Python.3.13 --exact --source winget --scope user --silent --accept-package-agreements --accept-source-agreements
 call :trova_python
 if not defined PYTHON goto senza_python
 
 :prepara
-echo Preparo il programma, ci vuole circa un minuto...
+echo Setting up the program, this takes about a minute...
 %PYTHON% -m venv .venv || goto errore
 ".venv\Scripts\python.exe" -m pip install -q --disable-pip-version-check -r requirements.txt || goto errore
 ".venv\Scripts\python.exe" -m bfstats.shortcut || goto errore
@@ -32,15 +32,15 @@ exit /b 0
 
 :senza_python
 echo.
-echo Non sono riuscito a installare Python da solo. Si apre la pagina per scaricarlo:
-echo installalo, poi fai di nuovo doppio clic su installa.bat.
+echo Python could not be installed automatically. The download page will now open:
+echo install it, then double-click install.bat again.
 start "" https://www.python.org/downloads/windows/
 pause
 exit /b 1
 
 :errore
 echo.
-echo Qualcosa e' andato storto: leggi il messaggio qui sopra.
-echo Se il programma e' aperto, chiudilo e riprova.
+echo Something went wrong: read the message above.
+echo If the program is open, close it and try again.
 pause
 exit /b 1

@@ -3,7 +3,7 @@ rem Disinstalla BF WinMates: chiude il programma, toglie l'icona e la cartella d
 rem Chiede se tenere la cartella degli screenshot e Python. La parte in PowerShell e' in fondo,
 rem dopo :powershell. Prima si esce dalla cartella, altrimenti Windows non la lascia cancellare;
 rem alla fine "(goto)" chiude il .bat senza rileggerlo, perche' non esiste piu'.
-title BF WinMates - disinstallazione
+title BF WinMates - uninstall
 set "BF_SELF=%~f0"
 cd /d "%TEMP%"
 powershell -NoProfile -Command "$text = [IO.File]::ReadAllText($env:BF_SELF); Invoke-Expression ($text -split '(?m)^:powershell\r?$', 2)[1]" & (goto) 2>nul
@@ -15,17 +15,17 @@ Set-Location -LiteralPath $env:TEMP
 function Finish($message) {
     Write-Host ''
     Write-Host $message
-    Read-Host 'Premi Invio per chiudere' | Out-Null
+    Read-Host 'Press Enter to close' | Out-Null
     exit
 }
-trap { Finish "Errore imprevisto, non è stato completato tutto: $($_.Exception.Message)" }
+trap { Finish "Unexpected error, not everything was completed: $($_.Exception.Message)" }
 
 function Ask($question) {
     while ($true) {
-        $answer = Read-Host "$question [s/n]"
+        $answer = Read-Host "$question [y/n]"
         if ($null -eq $answer) { return $false }
         switch ($answer.Trim().ToLower()) {
-            { $_ -in 's', 'si', 'sì' } { return $true }
+            { $_ -in 'y', 'yes' } { return $true }
             { $_ -in 'n', 'no' } { return $false }
         }
     }
@@ -94,7 +94,7 @@ function Remove-Shortcuts {
         $link = $shell.CreateShortcut($_.FullName)
         if ((Inside $link.TargetPath $root) -or ($link.WorkingDirectory -and (Inside $link.WorkingDirectory $root))) {
             Remove-Item -LiteralPath $_.FullName -Force
-            Write-Host "Icona tolta: $($_.Name)"
+            Write-Host "Icon removed: $($_.Name)"
         }
     }
 }
@@ -125,12 +125,12 @@ $uninstallKeys = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\*',
     'HKLM:\Software\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall\*'
 
 if (-not (Test-Path -LiteralPath (Join-Path $root 'bfstats\__main__.py'))) {
-    Finish 'Questo file funziona solo nella cartella del programma.'
+    Finish 'This file only works inside the program folder.'
 }
 $development = Join-Path $root '.dev'
 if ((Test-Path -LiteralPath $development) -and
         (Get-Content -LiteralPath $development -Raw).Trim() -eq [Net.Dns]::GetHostName()) {
-    Finish 'Su questo PC si modifica il programma: non si disinstalla.'
+    Finish 'This PC is used to develop the program: it can''t be uninstalled here.'
 }
 
 $config = $null
@@ -141,29 +141,29 @@ if (Test-Path -LiteralPath $configPath) {
 $screenshots = Join-Path ([Environment]::GetFolderPath('MyDocuments')) 'BF WinMates'     # come config.py
 if ($config -and $config.screenshots_dir) { $screenshots = $config.screenshots_dir }
 
-Write-Host 'Disinstallazione di BF WinMates'
+Write-Host 'Uninstalling BF WinMates'
 Write-Host ''
-Write-Host "Programma: $root"
-Write-Host 'Si cancellano il programma, l''icona sul desktop e i dati salvati su questo PC (partite e impostazioni).'
+Write-Host "Program: $root"
+Write-Host 'This deletes the program, the desktop icon and the data saved on this PC (matches and settings).'
 if ($config -and $config.sheet_id) {
-    Write-Host 'Le partite restano nel foglio Google: dopo una nuova installazione si recuperano con'
-    Write-Host '"Ripristina le partite dal foglio" nelle Impostazioni.'
+    Write-Host 'Your matches stay in the Google Sheet: after a new installation you can get them back with'
+    Write-Host '"Restore matches from the sheet" in Settings.'
 } else {
-    Write-Host 'ATTENZIONE: il foglio Google non è collegato, quindi le partite salvate su questo PC andranno perse.'
+    Write-Host 'WARNING: no Google Sheet is connected, so the matches saved on this PC will be lost.'
 }
 Write-Host ''
-if (-not (Ask 'Vuoi disinstallare il programma?')) { Finish 'Disinstallazione annullata: non è stato cancellato niente.' }
+if (-not (Ask 'Do you want to uninstall the program?')) { Finish 'Uninstall cancelled: nothing was deleted.' }
 
 $keepScreenshots = $true
 if (Test-Path -LiteralPath $screenshots -PathType Container) {
     $files = @(Get-ChildItem -LiteralPath $screenshots -Recurse -File -Force -ErrorAction SilentlyContinue)
     $megabytes = [math]::Round(($files | Measure-Object Length -Sum).Sum / 1MB)
     Write-Host ''
-    Write-Host "Cartella degli screenshot: $screenshots ($($files.Count) file, $megabytes MB)"
+    Write-Host "Screenshots folder: $screenshots ($($files.Count) files, $megabytes MB)"
     if (Is-Protected $screenshots) {
-        Write-Host 'È una cartella di Windows o contiene il programma, quindi resta: gli screenshot si cancellano a mano.'
+        Write-Host 'It is a Windows folder or contains the program, so it stays: delete the screenshots by hand.'
     } else {
-        $keepScreenshots = Ask 'Vuoi tenere la cartella degli screenshot?'
+        $keepScreenshots = Ask 'Do you want to keep the screenshots folder?'
     }
 }
 
@@ -171,11 +171,11 @@ $python = Find-Python
 $removePython = $false
 if ($python -and (Test-Path -LiteralPath $python.Folder)) {
     Write-Host ''
-    Write-Host "Il programma usa $($python.Name)."
-    Write-Host 'Può servire anche ad altri programmi: se non sai a cosa serve, tienilo.'
-    $removePython = -not (Ask 'Vuoi tenere Python?')
+    Write-Host "The program uses $($python.Name)."
+    Write-Host 'Other programs may need it too: if you are not sure, keep it.'
+    $removePython = -not (Ask 'Do you want to keep Python?')
     if ($removePython -and -not $python.Uninstall) {
-        Write-Host 'Questo Python non si può togliere da qui: si toglie da Impostazioni > App > App installate.'
+        Write-Host 'This Python can''t be removed from here: use Settings > Apps > Installed apps.'
         $removePython = $false
     }
 }
@@ -188,31 +188,31 @@ try {
         # Nel Cestino: se ci si è sbagliati, si recuperano
         Add-Type -AssemblyName Microsoft.VisualBasic
         [Microsoft.VisualBasic.FileIO.FileSystem]::DeleteDirectory($screenshots, 'OnlyErrorDialogs', 'SendToRecycleBin')
-        Write-Host 'Screenshot spostati nel Cestino.'
+        Write-Host 'Screenshots moved to the Recycle Bin.'
     }
     if ($keepScreenshots -and (Inside $screenshots $root)) {
         Remove-Folder $root $screenshots
-        Write-Host "Programma cancellato. Nella sua cartella restano solo gli screenshot: $screenshots"
+        Write-Host "Program deleted. Only the screenshots are left in its folder: $screenshots"
     } else {
         Remove-Folder $root $null
-        Write-Host 'Programma cancellato.'
+        Write-Host 'Program deleted.'
     }
 } catch {
-    Finish "Non è stato possibile completare la disinstallazione: $($_.Exception.Message)"
+    Finish "The uninstall could not be completed: $($_.Exception.Message)"
 }
 
 if ($removePython) {
-    Write-Host "Disinstallo $($python.Name), ci vuole qualche minuto..."
-    if (Run-Command $python.Uninstall) { Write-Host 'Python disinstallato.' }
-    else { Write-Host 'Python non è stato disinstallato: si toglie da Impostazioni > App > App installate.' }
+    Write-Host "Uninstalling $($python.Name), this takes a few minutes..."
+    if (Run-Command $python.Uninstall) { Write-Host 'Python uninstalled.' }
+    else { Write-Host 'Python was not uninstalled: use Settings > Apps > Installed apps.' }
     # Il Python Launcher (il comando "py") serve a tutte le versioni: si toglie solo se non ne resta nessuna
     $others = Get-ChildItem 'HKCU:\Software\Python\PythonCore', 'HKLM:\Software\Python\PythonCore',
         'HKLM:\Software\WOW6432Node\Python\PythonCore' -ErrorAction SilentlyContinue
     $launcher = Get-ItemProperty $uninstallKeys -ErrorAction SilentlyContinue |
         Where-Object { $_.DisplayName -eq 'Python Launcher' -and $_.UninstallString } | Select-Object -First 1
     if (-not $others -and $launcher) {
-        if (Run-Command "$($launcher.UninstallString) /passive") { Write-Host 'Python Launcher disinstallato.' }
+        if (Run-Command "$($launcher.UninstallString) /passive") { Write-Host 'Python Launcher uninstalled.' }
     }
 }
 
-Finish 'Disinstallazione completata.'
+Finish 'Uninstall completed.'

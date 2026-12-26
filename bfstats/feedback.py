@@ -13,7 +13,7 @@ from .config import USER_AGENT
 # Finché mancano, la pagina non mostra il pulsante
 FORM_ID = "1FAIpQLSc85SzUF9RSECAEMPouxLU2xt6zYr5capMLZvETcIeuMveExA"
 FIELD = "entry.537364448"
-MAX_LENGTH = 4000
+MAX_LENGTH = 3000         # come in docs/js/views/feedback.js
 TIMEOUT = 15
 
 

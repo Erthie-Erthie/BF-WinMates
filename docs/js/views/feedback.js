@@ -8,7 +8,7 @@ const CHECK_MS = 60_000;
 // Tornando sulla pagina con un clic, quel clic chiuderebbe la nuvoletta prima che si veda
 const SETTLE_MS = 1500;
 const THANKS_MS = 2500;
-const MAX_LENGTH = 4000;            // come in bfstats/feedback.py
+const MAX_LENGTH = 3000;            // come in bfstats/feedback.py
 const SENT_KEY = 'feedback-sent';
 const REMINDED_KEY = 'feedback-reminded';       // l'avvio del programma in cui la nuvoletta si è già vista
 const ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"'
@@ -64,12 +64,15 @@ function openFeedback() {
   const text = el('textarea', {
     rows: '8', maxlength: String(MAX_LENGTH), required: true, 'aria-label': 'Feedback',
     placeholder: t('Problemi, suggerimenti o altro. Il messaggio è anonimo.'),
-    oninput: () => { draft = text.value; },
+    oninput: () => { draft = text.value; count(); },
   });
+  const counter = el('span', { class: 'note' });
+  const count = () => { counter.textContent = `${text.value.length} / ${MAX_LENGTH}`; };
   text.value = draft;
+  count();
   const submit = el('button', { class: 'primary' }, t('Invia'));
   const outcome = el('p', { class: 'note', role: 'status' }, t('Insieme al testo viene inviata solo la versione del programma.'));
-  const form = el('form', { onsubmit: deliver }, text, outcome, el('div', { class: 'actions' }, submit));
+  const form = el('form', { onsubmit: deliver }, text, outcome, el('div', { class: 'actions' }, counter, submit));
   const dialog = el('dialog', { class: 'feedback-form', onclose: () => dialog.remove() },
     closeButton(() => dialog.close()), el('h2', {}, t('Invia un feedback')), form);
 

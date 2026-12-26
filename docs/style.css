@@ -587,8 +587,8 @@ dialog.feedback-form { width: min(560px, 96vw); }
   background: var(--page); border: 1px solid var(--axis); border-radius: 6px;
 }
 .feedback-form textarea::placeholder { color: var(--text-2); opacity: 1; }
-.feedback-form .note { margin: 8px 0 12px; }
-.feedback-form .actions { display: flex; justify-content: flex-end; }
+.feedback-form p.note { margin: 8px 0 12px; }
+.feedback-form .actions { justify-content: space-between; }
 
 /* Guida iniziale (views/welcome.js): lo scuro con un buco sui campi, la luce intorno e un riquadro accanto. Stanno
    nella pagina (absolute), non nella finestra. Lo scuro è l'ombra di un quadrato di 100 px (SHADE in welcome.js)
