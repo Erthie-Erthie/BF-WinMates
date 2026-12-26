@@ -41,7 +41,7 @@ class Config:
     capture_file_name: str = "{number} - {year}-{month}-{day} - {hour}h"     # come lo legge importer.played_at
     # Il riepilogo della partita sopra il gioco, dopo lo screenshot (post_match.py)
     post_match: bool = True
-    recap_hotkey: str = "Ctrl+F11"           # per riaprirlo
+    recap_hotkey: str = "Ctrl+F11"           # per riaprirlo e chiuderlo
     recap_place: list = field(default_factory=list)     # dove l'ha lasciato l'utente: [x, y, zoom] di overlay.Place
     recap_view: str = "ranks"       # il grafico scelto, fra i VIEWS di post_match_picture
     tray_icon: bool = False         # icona nell'area di notifica di Windows (tray.py)

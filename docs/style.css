@@ -566,6 +566,29 @@ dialog > .close { position: sticky; top: 0; float: right; z-index: 1; margin: 0 
   color: var(--text-2); font-size: 14px; font-weight: 700; line-height: 1;
 }
 .preferences .help:hover:not(:disabled) { border-color: var(--brand); color: var(--brand); background: none; }
+/* Il feedback (views/feedback.js): il pulsante, la nuvoletta con la punta verso di lui e la finestra */
+.feedback { position: relative; }
+.feedback .help { display: grid; place-items: center; }
+.feedback .help svg { width: 14px; height: 14px; }
+.bubble { position: absolute; right: -12px; top: calc(100% + 14px); z-index: 20; width: min(290px, calc(100vw - 48px)); }
+.bubble::before {
+  content: ""; position: absolute; right: 18px; top: -7px; width: 14px; height: 14px; rotate: 45deg;
+  background: var(--raised); border: solid var(--brand); border-width: 1px 0 0 1px;
+}
+.bubble button {
+  display: grid; gap: 4px; width: 100%; padding: 12px 16px; text-align: left; white-space: normal; color: var(--text);
+  background: var(--raised); border: 1px solid var(--brand); border-radius: 14px; box-shadow: 0 8px 24px rgb(0 0 0 / 0.45);
+}
+.bubble span { font-size: 13px; color: var(--text-2); }
+dialog.feedback-form { width: min(560px, 96vw); }
+.feedback-form h2 { margin: 0 0 12px; }
+.feedback-form textarea {
+  display: block; width: 100%; resize: vertical; padding: 10px 12px; font: inherit; color: var(--text);
+  background: var(--page); border: 1px solid var(--axis); border-radius: 6px;
+}
+.feedback-form textarea::placeholder { color: var(--text-2); opacity: 1; }
+.feedback-form .note { margin: 8px 0 12px; }
+.feedback-form .actions { display: flex; justify-content: flex-end; }
 
 /* Guida iniziale (views/welcome.js): lo scuro con un buco sui campi, la luce intorno e un riquadro accanto. Stanno
    nella pagina (absolute), non nella finestra. Lo scuro è l'ombra di un quadrato di 100 px (SHADE in welcome.js)

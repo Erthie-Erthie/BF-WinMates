@@ -9,6 +9,7 @@ import {
   modeLabel, onlyRanked, playerNames, players, RANKED, withAliases, withoutTeammateDamage,
 } from './stats.js';
 import { showTeammateDamage } from './views/damage.js';
+import { feedbackButton } from './views/feedback.js';
 import { isFirstVisit, startTour } from './views/welcome.js';
 import { changePage } from './transitions.js';
 import { checks } from './views/checks.js';
@@ -96,6 +97,7 @@ async function refresh({ redraw = true } = {}) {
   }
   if (redraw) draw();
   else drawStatus();
+  if (state.feedback && !document.querySelector('.feedback')) find('preferences').prepend(feedbackButton(state.version.started));
   openRequestedCorrection();
   if (state.job?.running) pollJob();
   // La prima volta, la guida iniziale (una sola volta per pagina)

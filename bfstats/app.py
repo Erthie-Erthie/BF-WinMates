@@ -8,7 +8,7 @@ from datetime import datetime
 from pathlib import Path
 
 from . import config as config_module
-from . import damage, official, page_window, recorder, recycle_bin, sheet_client, sheets, updates
+from . import damage, feedback, official, page_window, recorder, recycle_bin, sheet_client, sheets, updates
 from .capture import MESSAGES, Capturer
 from .checks import find_issues
 from .columns import COLUMNS, EDITABLE, NAME_KEYS, parse_value
@@ -81,6 +81,7 @@ class App:
             "correction": self._correction(),
             "script_outdated": self.updater.script_outdated,
             "version": updates.status(),
+            "feedback": feedback.is_available(),
         }
 
     def ask_correction(self, path, match_id=None):

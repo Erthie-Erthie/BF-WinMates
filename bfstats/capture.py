@@ -132,7 +132,7 @@ class Capturer:
             self.status["error"] = self._listen(self._config.capture_hotkey, self._pressed)
             self.status["active"] = not self.status["error"]
         if self._config.post_match:
-            self.status["recap_error"] = self._listen(self._config.recap_hotkey, self._post_match.reopen)
+            self.status["recap_error"] = self._listen(self._config.recap_hotkey, self._post_match.toggle)
         self._post_match.hotkey_active = self._config.post_match and not self.status["recap_error"]
 
     def _listen(self, combination, action):

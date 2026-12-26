@@ -113,5 +113,8 @@ cartella scelta. Le statistiche ufficiali arrivano da [gametools.network](https:
 ufficiale a cui viene inviato solo il numero utente EA. Il pulsante **Trova il numero** lo cerca
 sul sito EA a partire dal nome dell'account.
 
+I feedback inviati dal pulsante in alto a destra sono anonimi: con il testo parte solo la versione del programma,
+verso un modulo Google.
+
 Progetto amatoriale, non affiliato a Electronic Arts né approvato da EA. Le immagini di Battlefield 6
 sono © Electronic Arts: caricate dalla pagina Steam del gioco e non sono incluse nel progetto.

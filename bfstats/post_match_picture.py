@@ -195,7 +195,10 @@ class _Picture:
         width = max(60, self._width(label, 24, True) + 28)
         self._box(PAD, y, PAD + width, y + 42, _GOLD if first else _RAISED, radius=8)
         self._text(PAD + width / 2, y + 21, label, 24, "#0b0b0b" if first else TEXT, bold=True, anchor="mm")
-        self._text(PAD + width + 16, y + 21, match["mode"] or "–", 24, bold=True, anchor="lm")
+        x, mode = PAD + width + 16, match["mode"] or "–"
+        self._text(x, y + 21, mode, 24, bold=True, anchor="lm")
+        if match["duration"]:
+            self._text(x + self._width(mode, 24, True) + 12, y + 22, match["duration"], 18, DETAIL, anchor="lm")
         if not match["multiplayer"]:
             for field, right in _TOTALS:
                 self._text(right, y - 6, self.texts[field], 14, DETAIL, anchor="ra")

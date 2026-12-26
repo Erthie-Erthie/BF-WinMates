@@ -5,7 +5,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
-from . import official
+from . import feedback, official
 
 WEB_DIR = Path(__file__).resolve().parent.parent / "docs"
 CONTENT_TYPES = {
@@ -78,6 +78,7 @@ class _Handler(BaseHTTPRequestHandler):
             "/api/retake/accept": lambda data: self.app.accept_retake(data["path"]),
             "/api/retake/split": lambda data: self.app.split_retake(data["path"]),
             "/api/choose-folder": lambda data: {"folder": self.app.choose_folder()},
+            "/api/feedback": lambda data: feedback.send(data["text"]),
             "/api/open-folder": lambda data: self.app.open_screenshots_dir(),
         }
         action = actions.get(self.path)

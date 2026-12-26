@@ -78,7 +78,7 @@ export function postMatchCard(config, status) {
       el('label', { class: 'check' },
         el('input', { type: 'checkbox', name: 'post_match', checked: Boolean(config.post_match) }), t('Mostra il post-partita sopra il gioco')),
       config.capture_enabled ? null : el('p', { class: 'note' }, t('Funziona con gli screenshot fatti dal programma: attiva il tasto rapido nella sezione Setup.')),
-      el('div', { class: 'field' }, explained('span', t('Tasto per riaprirlo'), t('Mostra di nuovo l’ultimo post-partita. Scegli una combinazione diversa da quella degli screenshot.')),
+      el('div', { class: 'field' }, explained('span', t('Tasto per riaprirlo o chiuderlo'), t('Mostra di nuovo l’ultimo post-partita, o lo chiude se è aperto. Scegli una combinazione diversa da quella degli screenshot.')),
         hotkeyField('recap_hotkey', config.recap_hotkey ?? '')),
       status?.recap_error ? el('p', { class: 'note', role: 'status' }, `⚠ ${translated(status.recap_error)}`) : null));
 }

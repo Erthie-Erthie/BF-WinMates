@@ -1,9 +1,9 @@
 """Post-partita: dopo uno screenshot fatto con il tasto rapido, il riepilogo della partita sopra il gioco, con il
 le medie dei giocatori; con le linguette in basso si passa alle due partite precedenti della stessa modalità. Il disegno è in post_match_picture.py.
 
-Lo screenshot si rimpicciolisce fino al riquadro (shutter.py). Resta finché non si chiude con la X, o finché non si
+Lo screenshot si rimpicciolisce fino al riquadro (shutter.py). Resta finché non si chiude con la X o con il suo tasto, o finché non si
 torna a giocare. "Correggi" apre la partita nella pagina del programma.
-Si sposta e si ridimensiona: posto e misura restano salvati. Con il suo tasto si riapre (reopen).
+Si sposta e si ridimensiona: posto e misura restano salvati. Il suo tasto lo riapre e lo chiude (toggle).
 I danni dei singoli giocatori arrivano dai totali ufficiali dopo la partita: finché è aperto, si aggiorna da solo.
 """
 import threading
@@ -48,7 +48,7 @@ def summary(match, aliases=None, teammate_damage=True):
             "kill_death": kills / max(1, deaths) if None not in (kills, deaths) else None,
         })
     return {
-        **{key: match.get(key) for key in ("mode", "date", "time", "placement", "squad_kills", "squad_damage")},
+        **{key: match.get(key) for key in ("mode", "duration", "date", "time", "placement", "squad_kills", "squad_damage")},
         "won": match.get("outcome") == VICTORY if match.get("outcome") else None,
         "multiplayer": is_multiplayer(match), "players": players,
     }
@@ -125,7 +125,7 @@ class PostMatch:
         self._last = None       # l'ultimo mostrato: (percorso dello screenshot, partita, esito)
         self._selected = 0      # la partita mostrata: 0 questa, 1 la penultima...
         self._earlier = []      # gli id delle precedenti
-        self.hotkey_active = False      # il tasto per riaprirlo funziona: si ricorda nel riquadro
+        self.hotkey_active = False      # il tasto per riaprirlo e chiuderlo funziona: si ricorda nel riquadro
 
     def hide(self):
         self._cancelled.set()
@@ -138,9 +138,13 @@ class PostMatch:
         self._last = path, match, status
         self._open(path, match, status, animated=True)
 
-    def reopen(self):
-        """L'ultimo mostrato; se da quando il programma è aperto non ce n'è, l'ultima partita con lo screenshot."""
-        if self._overlay.visible or not self._presented.is_set():
+    def toggle(self):
+        """Lo chiude se è aperto; altrimenti riapre l'ultimo mostrato o, se da quando il programma è aperto non ce n'è,
+        l'ultima partita con lo screenshot."""
+        if not self._presented.is_set():
+            return
+        if self._overlay.visible:
+            self.hide()
             return
         path, match, status = self._last or self._latest()
         if match:

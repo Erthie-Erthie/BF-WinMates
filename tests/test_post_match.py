@@ -253,20 +253,21 @@ class FlowTest(unittest.TestCase):
         recap = post_match.PostMatch(Config(), self.storage, Mock())
         recap._overlay = Mock(visible=False)
         with patch.object(recap, "_open") as opened:
-            recap.reopen()
+            recap.toggle()
             opened.assert_not_called()          # ancora nessuna partita
             for day in (20, 21, 22):
                 self.storage.save_match({**make_match(mode="Duo"), "id": f"p-{day}", "date": f"2026-12-{day}", "time": "21:00"})
             self.storage.save_file("a.jpg", "1", "p-21")        # la 22 viene dal foglio: senza screenshot
-            recap.reopen()
+            recap.toggle()
             self.assertEqual(("a.jpg", "p-21"), (opened.call_args.args[0], opened.call_args.args[1]["id"]))
             self.assertFalse(opened.call_args.kwargs["animated"])
             recap._last = "b.jpg", {"mode": "Quad"}, None
-            recap.reopen()
+            recap.toggle()
             self.assertEqual("b.jpg", opened.call_args.args[0])
             recap._overlay.visible = True
-            recap.reopen()
+            recap.toggle()
             self.assertEqual(2, opened.call_count)
+            recap._overlay.hide.assert_called_once()        # era aperto: si chiude
 
     def test_hotkeys_follow_the_settings(self):
         config = Config(capture_enabled=False)
