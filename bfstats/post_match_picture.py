@@ -18,7 +18,7 @@ TEXTS = {
         "won": "Vinta", "lost": "Persa", "unread": "Nickname non letto",
         "matches": ["Questa partita", "Penultima", "Terzultima"], "usual": "Media {mode}: {value} ({count} partite)",
         "few": "Media {mode}: ancora poche partite", "ranks": "Classifica", "petals": "Petali",
-        "damage_later": "I danni arrivano fra qualche minuto", "correct": "Correggi", "reopen": "Per riaprirlo: {key}",
+        "damage_later": "I danni arrivano fra qualche minuto", "correct": "Correggi",
     },
     "en": {
         "title": "Last 3 matches", "damage": "Damage", "kills": "Kills", "assists": "Assists", "kill_death": "K/D",
@@ -26,7 +26,7 @@ TEXTS = {
         "won": "Won", "lost": "Lost", "unread": "Nickname not read",
         "matches": ["This match", "Previous", "Two matches ago"], "usual": "{mode} average: {value} ({count} matches)",
         "few": "{mode} average: not enough matches yet", "ranks": "Ranking", "petals": "Petals",
-        "damage_later": "Damage arrives in a few minutes", "correct": "Correct", "reopen": "Reopen: {key}",
+        "damage_later": "Damage arrives in a few minutes", "correct": "Correct",
     },
 }
 WIDTH, PAD, _RADIUS = 760, 28, 14
@@ -161,7 +161,9 @@ class _Picture:
         """Come quella delle finestre di Windows: si trascina da qui, e a destra c'è la X."""
         close = WIDTH - _CLOSE_WIDTH
         self._box(0, 0, WIDTH, _TITLE_BAR, _BAR_COLOR, radius=_RADIUS, corners=(True, True, False, False))
-        self._text(PAD, _TITLE_BAR / 2, self.texts["title"], 15, bold=True, anchor="lm")
+        # Il tasto per riaprirlo sta nel titolo (chiesto dall'utente)
+        key = f" ({hotkey_label(self.key, self.language).upper()})" if self.key else ""
+        self._text(PAD, _TITLE_BAR / 2, self.texts["title"] + key, 15, bold=True, anchor="lm")
         self._area(TITLE, 0, 0, close, _TITLE_BAR)
         self._box(close, 0, WIDTH, _TITLE_BAR, _RED, radius=_RADIUS, corners=(False, True, False, False))
         x, y, arm = close + _CLOSE_WIDTH / 2, _TITLE_BAR / 2, 6
@@ -198,10 +200,8 @@ class _Picture:
             for field, right in _TOTALS:
                 self._text(right, y - 6, self.texts[field], 14, DETAIL, anchor="ra")
                 self._text(right, y + 12, shown_value(field, match[field], self.language), 24, bold=True, anchor="ra")
-        # Un solo promemoria: prima i danni, se devono arrivare, poi il tasto
-        reopen = self.texts["reopen"].format(key=hotkey_label(self.key, self.language)) if self.key else ""
-        note = self.texts["damage_later"] if self.waits_damage and self.selected == 0 else reopen
-        self._text(PAD, y + 52, self._short(note, 13, False, 360), 13, DETAIL)
+        if self.waits_damage and self.selected == 0:
+            self._text(PAD, y + 52, self.texts["damage_later"], 13, DETAIL)
         return y + _HEADER
 
     def _status(self, y):
