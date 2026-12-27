@@ -386,6 +386,24 @@ h2.explained { width: fit-content; }
 .chart .point .crowded, .chart .point .crosshair { visibility: hidden; }
 .chart .point:hover *, .chart .point:focus-within * { visibility: visible; }
 .chart .crosshair { stroke: var(--axis); }
+/* Fasce dei rank dietro l'andamento degli RP: la linea è chiara per risaltare su tutti i colori */
+.chart .band { --band: var(--text-2); }
+.chart .band.rookie { --band: #8d9488; }
+.chart .band.bronze { --band: #cd7f45; }
+.chart .band.silver { --band: #c3ccd6; }
+.chart .band.gold { --band: #f5c02e; }
+.chart .band.platinum { --band: #3fcfb4; }
+.chart .band.diamond { --band: #5aa2ff; }
+.chart .band.master { --band: #c77dff; }
+.chart .band rect { fill: var(--band); opacity: 0.26; }
+.chart .band text { fill: var(--band); font-weight: 600; }
+.chart.banded .line { stroke: var(--text); stroke-width: 2.5; }
+.chart.banded .line.up { stroke: #62e066; }
+.chart.banded .line.down { stroke: #ff5454; }
+.chart .segment-hit { stroke: var(--text); stroke-width: 16; stroke-linecap: butt; opacity: 0; outline: none; }
+.chart .segment-hit:hover { opacity: 0.18; }
+.chart.banded .point circle { fill: var(--text); }
+.chart.banded .grid-line { stroke: rgb(255 255 255 / 0.12); }
 .chart .last-value { fill: var(--text); font-weight: 600; pointer-events: none; }
 .chart .hit { fill: transparent; outline: none; }
 .chart g.bar:hover .mark, .chart g.bar:focus-within .mark { opacity: 0.75; }

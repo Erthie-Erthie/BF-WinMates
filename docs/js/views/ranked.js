@@ -42,7 +42,7 @@ function pointsChart(season, progress) {
   const start = first.match ? first.total - first.gained : first.total;
   const data = [
     {
-      at: Date.parse(stepDate(first)), label: format.shortDate(stepDate(first)), value: start,
+      at: Date.parse(stepDate(first)), rank: first.match ? null : first.division.name, label: format.shortDate(stepDate(first)), value: start,
       tableLabel: t('{date} (partenza)', { date: format.date(stepDate(first)) }),
       title: t('{points} RP', { points: format.whole(start) }),
       lines: [first.match ? t('Prima della prima partita') : t('Letti nel gioco')],
@@ -51,17 +51,22 @@ function pointsChart(season, progress) {
       const date = stepDate(step);
       return {
         at: Date.parse(step.match ? `${date}T${(step.match.time ?? '23:59').padStart(5, '0')}` : step.reading.at),
-        label: format.shortDate(date), tableLabel: format.date(date), value: step.total,
+        label: format.shortDate(date), tableLabel: format.date(date), value: step.total, rank: step.division.name,
         title: t('{points} RP', { points: format.whole(step.total) }),
         lines: [format.date(date), step.division.name,
           t('{gain} RP nel giorno', { gain: format.signed(step.total - (i ? days[i - 1].total : start)) })],
       };
     }),
   ];
+  // Il tooltip di un segmento: gli RP guadagnati o persi fra i due giorni e, se è cambiato, il rank
+  const change = (from, to) => ({
+    title: t('{points} RP', { points: format.signed(to.value - from.value) }),
+    lines: [`${from.label} → ${to.label}`, ...(from.rank && from.rank !== to.rank ? [`${from.rank} → ${to.rank}`] : [])],
+  });
   return {
     key: 'rp', title: t('Andamento degli RP'), wide: true,
-    note: t('Dall’inizio della stagione {season}: alla partenza e alla fine di ogni giorno di gioco', { season: season.name }),
-    draw: () => lineChart(data, { format: format.whole, valueLabel: 'RP' }),
+    note: t('Dall’inizio della stagione {season}: alla partenza e alla fine di ogni giorno di gioco. La linea è verde quando gli RP salgono e rossa quando scendono', { season: season.name }),
+    draw: () => lineChart(data, { format: format.whole, valueLabel: 'RP', bands: season.bands, change }),
   };
 }
 

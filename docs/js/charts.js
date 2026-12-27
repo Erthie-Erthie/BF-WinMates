@@ -6,6 +6,9 @@ import { icon } from './tiles.js';
 const HEIGHT = 230;
 const MARGIN = { top: 22, right: 8, bottom: 28, left: 48 };
 const REFERENCE_SPACE = 56;     // a destra, per nome e valore della linea di riferimento
+const POINT_REACH = 9;         // attorno a un punto il cursore indica il punto, non il segmento
+const BAND_SPACE = 64;          // a destra, per i nomi delle fasce
+const BAND_NAME_HEIGHT = 12;    // fascia più bassa di così: niente nome
 const MAX_BAR = 24;
 const DIGIT = 7;            // larghezza di una cifra nei numeri dentro le barre
 const INSIDE_HEIGHT = 20;   // barra più bassa di così: il numero va sopra
@@ -31,6 +34,8 @@ export function columnChart(data, options) {
 
 // Linea nel tempo. L'asse verticale non parte da zero: conta la crescita, non la quantità.
 // data: [{ at: istante in millisecondi, label, tableLabel?, value, title, lines }], in ordine di tempo
+// options: { format, valueLabel, bands?: fasce orizzontali colorate, dalla più bassa: [{ name, from }],
+//   change?: (prima, dopo) => { title, lines }: segmenti verdi in salita e rossi in discesa, con questo tooltip }
 export function lineChart(data, options) {
   if (data.length < 2) return el('p', { class: 'empty' }, t('Servono almeno due partite.'));
   return el('div', {}, responsive((width) => drawLine(data, options, width)), dataTable(data, options));
@@ -76,8 +81,38 @@ function hitArea({ title, lines }, left, right, bottom) {
   return hit;
 }
 
-function drawLine(data, { format, valueLabel }, width) {
-  const [left, right, bottom] = [MARGIN.left + 12, width - 24, HEIGHT - MARGIN.bottom];
+// Le fasce che si vedono fra low e high, ognuna fino all'inizio della successiva, con il nome a destra.
+// Il colore è nella classe con il nome della fascia (style.css)
+function drawBands(chart, bands, y, [low, high], right) {
+  bands.forEach(({ name, from }, i) => {
+    const [top, bottom] = [y(Math.min(high, bands[i + 1]?.from ?? high)), y(Math.max(low, from))];
+    if (bottom <= top) return;
+    const band = svg('g', { class: `band ${name.toLowerCase()}` },
+      svg('rect', { x: MARGIN.left, y: top, width: right - MARGIN.left, height: bottom - top }));
+    if (bottom - top >= BAND_NAME_HEIGHT) band.append(svg('text', { x: right + 8, y: (top + bottom) / 2 + 4 }, name));
+    chart.append(band);
+  });
+}
+
+// Un segmento fra due punti, verde se sale e rosso se scende
+function segment(from, to) {
+  const direction = to.value > from.value ? 'up' : to.value < from.value ? 'down' : '';
+  return svg('line', { class: `line ${direction}`, x1: from.x, y1: from.y, x2: to.x, y2: to.y });
+}
+
+// Zona sensibile lungo un segmento, senza i dintorni dei due punti; null se non resta spazio
+function segmentHit(from, to, { title, lines }) {
+  const length = Math.hypot(to.x - from.x, to.y - from.y);
+  if (length <= POINT_REACH * 2) return null;
+  const [dx, dy] = [((to.x - from.x) / length) * POINT_REACH, ((to.y - from.y) / length) * POINT_REACH];
+  const hit = svg('line', { class: 'segment-hit', tabindex: -1, x1: from.x + dx, y1: from.y + dy, x2: to.x - dx, y2: to.y - dy });
+  attachTooltip(hit, title, lines);
+  return hit;
+}
+
+function drawLine(data, { format, valueLabel, bands, change }, width) {
+  const edge = width - (bands ? BAND_SPACE : MARGIN.right);
+  const [left, right, bottom] = [MARGIN.left + 12, edge - 16, HEIGHT - MARGIN.bottom];
   const values = data.map(({ value }) => value);
   const ticks = niceTicks(Math.max(...values), Math.min(...values));
   const [low, high] = [ticks[0], ticks.at(-1)];
@@ -89,8 +124,14 @@ function drawLine(data, { format, valueLabel }, width) {
   }));
 
   const chart = frame(width, valueLabel);
-  drawTicks(chart, ticks, y, width - MARGIN.right, format);
-  chart.append(svg('polyline', { class: 'line', points: points.map((point) => `${point.x},${point.y}`).join(' ') }));
+  if (bands) {
+    chart.classList.add('banded');
+    drawBands(chart, bands, y, [low, high], edge);
+  }
+  drawTicks(chart, ticks, y, edge, format);
+  const pairs = points.slice(1).map((point, i) => [points[i], point]);
+  chart.append(...(change ? pairs.map(([from, to]) => segment(from, to))
+    : [svg('polyline', { class: 'line', points: points.map((point) => `${point.x},${point.y}`).join(' ') })]));
   let labelled = { x: -Infinity };
   points.forEach((point, i) => {
     const [previous, next] = [points[i - 1], points[i + 1]];
@@ -99,12 +140,13 @@ function drawLine(data, { format, valueLabel }, width) {
       svg('line', { class: 'crosshair', x1: point.x, x2: point.x, y1: MARGIN.top, y2: bottom }),
       svg('circle', { class: isCrowded ? 'crowded' : '', cx: point.x, cy: point.y, r: 5 }),
       hitArea(point, previous ? (previous.x + point.x) / 2 : MARGIN.left,
-        next ? (point.x + next.x) / 2 : width - MARGIN.right, bottom)));
+        next ? (point.x + next.x) / 2 : edge, bottom)));
     if (point.label !== labelled.label && point.x - labelled.x >= LABEL_SPACE) {
       labelled = point;
       chart.append(svg('text', { x: point.x, y: HEIGHT - 8, 'text-anchor': 'middle' }, point.label));
     }
   });
+  if (change) chart.append(...pairs.map(([from, to]) => segmentHit(from, to, change(from, to))).filter(Boolean));
   const last = points.at(-1);
   chart.append(svg('text', { class: 'last-value', x: last.x, y: last.y - 11, 'text-anchor': 'middle' }, format(last.value)));
   return chart;

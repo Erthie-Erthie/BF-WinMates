@@ -110,6 +110,7 @@ const RANKED_SEASONS = SEASON_FILE.seasons.map((season, i, all) => ({
   end: all[i + 1]?.start ?? null,
   fullValueUpTo: season.fullValueUpTo,
   placements: season.placements,
+  bands: season.ranks.map(({ rank, thresholds }) => ({ name: rank, from: thresholds[0] })),
   divisions: season.ranks.flatMap(({ rank, thresholds, shields, entryCost }) => thresholds.map((threshold, j) => ({
     name: `${rank} ${ROMAN[j]}`, threshold, shields, cost: entryCost,
   }))),

@@ -565,7 +565,7 @@ export default {
   "Prima della prima partita": "Before the first match",
   "{gain} RP nel giorno": "{gain} RP that day",
   "Andamento degli RP": "RP progress",
-  "Dall’inizio della stagione {season}: alla partenza e alla fine di ogni giorno di gioco": "Since the start of {season}: at the start and at the end of each day played",
+  "Dall’inizio della stagione {season}: alla partenza e alla fine di ogni giorno di gioco. La linea è verde quando gli RP salgono e rossa quando scendono": "Since the start of {season}: at the start and at the end of each day played. The line is green when your RP go up and red when they go down",
   "{gain} RP a partita": "{gain} RP per match",
   "RP a partita: media giornaliera": "RP per match: daily average",
   "Ultimi {n} giorni di gioco, con il costo d’ingresso. Il numero nella barra indica le partite giocate quel giorno": "Last {n} days played, with the entry cost. The number in each bar shows how many matches were played that day",
