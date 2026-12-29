@@ -55,6 +55,8 @@ class Config:
                 setattr(self, name, value is True or str(value).lower() in ("true", "on"))
             else:       # "Copia come percorso" di Windows aggiunge le virgolette
                 setattr(self, name, str(value).strip().strip('"'))
+        # Svuotata nelle Impostazioni: senza, "" varrebbe come la cartella del programma
+        self.screenshots_dir = self.screenshots_dir or default_screenshots_dir()
 
 
 def load(path=CONFIG_PATH):
@@ -62,15 +64,11 @@ def load(path=CONFIG_PATH):
         config = Config()
         save(config, path)      # il token va conservato fin dal primo avvio
         return config
-    stored = json.loads(path.read_text(encoding="utf-8"))
+    stored = json.loads(path.read_text(encoding="utf-8-sig"))      # anche salvato a mano con il BOM
     known = {f.name for f in fields(Config)}
     config = Config(**{name: value for name, value in stored.items() if name in known})
     if not config.screenshots_dir:
         config.screenshots_dir = default_screenshots_dir()
-    if config.capture_folder == "{week}":       # il vecchio predefinito: ora {week} non ha l'anno ("W52")
-        config.capture_folder = Config.capture_folder
-    if "post_match_hotkey" in stored:         # scritto solo dalla 1.3.0, che lo teneva spento se non lo si attivava
-        config.post_match = True
     return config
 
 

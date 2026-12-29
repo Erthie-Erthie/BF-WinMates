@@ -10,18 +10,19 @@ from ctypes import wintypes
 
 from PIL import Image, ImageChops
 
-from .overlay import CLASS_NAME, CLICK_THROUGH_STYLE, POPUP, SHOW_NO_ACTIVATE, TRANSPARENT, BitmapInfo, register_class
+from . import win32
+from .overlay import (
+    CLASS_NAME, CLICK_THROUGH_STYLE, COLOR_ON_COLOR, POPUP, SHOW_NO_ACTIVATE, SOURCE_COPY, TRANSPARENT, BitmapInfo)
 
 FLASH_SECONDS, SHRINK_SECONDS = 0.18, 0.55
 _FLASH = 0.8                    # quanto è bianco il lampo all'inizio
 _DISSOLVE_FROM = 0.55           # a che punto del movimento comincia a comparire il riquadro
 _BORDER = 6                     # la cornice bianca dell'immagine che si rimpicciolisce, a 1080p
 _WHITE = (255, 255, 255)
-_SOURCE_COPY, _ALPHA, _COLOR_ON_COLOR = 0xCC0020, 2, 3
+_ALPHA = 2
 _CLIENT_AREA_ANIMATION = 0x1042
 
-_user32, _gdi32, _msimg32 = ctypes.WinDLL("user32"), ctypes.WinDLL("gdi32"), ctypes.WinDLL("msimg32")
-_kernel32, _dwmapi = ctypes.WinDLL("kernel32"), ctypes.WinDLL("dwmapi")
+_user32, _gdi32, _msimg32, _dwmapi = win32.user32, ctypes.WinDLL("gdi32"), ctypes.WinDLL("msimg32"), ctypes.WinDLL("dwmapi")
 
 
 class _Blend(ctypes.Structure):
@@ -29,11 +30,6 @@ class _Blend(ctypes.Structure):
 
 
 _area = [ctypes.c_int] * 4
-_user32.CreateWindowExW.restype = wintypes.HWND
-_user32.CreateWindowExW.argtypes = [wintypes.DWORD, wintypes.LPCWSTR, wintypes.LPCWSTR, wintypes.DWORD, *_area,
-                                    wintypes.HWND, wintypes.HMENU, wintypes.HINSTANCE, wintypes.LPVOID]
-_user32.DestroyWindow.argtypes = [wintypes.HWND]
-_user32.ShowWindow.argtypes = [wintypes.HWND, ctypes.c_int]
 _user32.UpdateLayeredWindow.argtypes = [wintypes.HWND, wintypes.HDC, ctypes.POINTER(wintypes.POINT), ctypes.POINTER(wintypes.SIZE),
                                         wintypes.HDC, ctypes.POINTER(wintypes.POINT), wintypes.COLORREF,
                                         ctypes.POINTER(_Blend), wintypes.DWORD]
@@ -49,7 +45,6 @@ _gdi32.DeleteDC.argtypes = [wintypes.HDC]
 _gdi32.SetStretchBltMode.argtypes = [wintypes.HDC, ctypes.c_int]
 _gdi32.StretchBlt.argtypes = [wintypes.HDC, *_area, wintypes.HDC, *_area, wintypes.DWORD]
 _msimg32.AlphaBlend.argtypes = [wintypes.HDC, *_area, wintypes.HDC, *_area, _Blend]
-_kernel32.GetModuleHandleW.restype = wintypes.HMODULE
 
 
 def is_wanted():
@@ -88,16 +83,13 @@ class Shutter:
         self._window = None
         self._bitmaps = []
         try:
-            self._frame = _Bitmap(Image.new("RGB", (right - left, bottom - top)), self._bitmaps)
+            self._frame = _Bitmap((right - left, bottom - top), self._bitmaps)
             # Rimpicciolire molto un'immagine grande la sgrana: sotto la metà si parte da una già ridotta bene
             self._shots = [_Bitmap(shot, self._bitmaps), _Bitmap(shot.reduce(2), self._bitmaps)]
             self._panel = _Bitmap(_without_corners(panel), self._bitmaps)
             self._white = _Bitmap(Image.new("RGB", (1, 1), _WHITE), self._bitmaps)
-            _gdi32.SetStretchBltMode(self._frame.device, _COLOR_ON_COLOR)
-            instance = _kernel32.GetModuleHandleW(None)
-            register_class(instance)
-            self._window = _user32.CreateWindowExW(CLICK_THROUGH_STYLE, CLASS_NAME, None, POPUP, left, top, right - left,
-                                                   bottom - top, None, None, instance, None)
+            _gdi32.SetStretchBltMode(self._frame.device, COLOR_ON_COLOR)
+            self._window = win32.create_window(CLASS_NAME, CLICK_THROUGH_STYLE, POPUP, (left, top, right - left, bottom - top))
         except BaseException:
             self.close()
             raise
@@ -133,7 +125,7 @@ class Shutter:
         left, top, right, bottom = frame_at(self._screen_box, self._panel_box, moment)
         width, height = right - left, bottom - top
         shot = self._shots[width <= self._shots[1].size[0]]
-        _gdi32.StretchBlt(self._frame.device, 0, 0, width, height, shot.device, *crop(shot.size, (width, height)), _SOURCE_COPY)
+        _gdi32.StretchBlt(self._frame.device, 0, 0, width, height, shot.device, *crop(shot.size, (width, height)), SOURCE_COPY)
         border = round(self._border * min(1, moment * 6))
         if border:
             for area in ((0, 0, width, border), (0, height - border, width, border), (0, 0, border, height),
@@ -150,19 +142,22 @@ class Shutter:
 
 
 class _Bitmap:
-    """Un'immagine in memoria su cui GDI può disegnare. Si aggiunge da sola a quelle da liberare."""
+    """Un'immagine in memoria su cui GDI può disegnare; con la sola misura (larghezza, altezza) è vuota, da disegnare.
+    Si aggiunge da sola a quelle da liberare."""
 
-    def __init__(self, image, created):
-        self.size = image.size
-        pixels = image.convert("RGBA").tobytes("raw", "BGRA")
-        info = BitmapInfo(ctypes.sizeof(BitmapInfo), image.width, -image.height, 1, 32, 0)
+    def __init__(self, source, created):
+        image = None if isinstance(source, tuple) else source
+        self.size = width, height = image.size if image else source
+        info = BitmapInfo(ctypes.sizeof(BitmapInfo), width, -height, 1, 32, 0)
         address = ctypes.c_void_p()
         self.device = _gdi32.CreateCompatibleDC(None)
         self._bitmap = _gdi32.CreateDIBSection(None, ctypes.byref(info), 0, ctypes.byref(address), None, 0)
         created.append(self)
         if not self._bitmap:
             raise OSError("Memoria grafica non disponibile")
-        ctypes.memmove(address, pixels, len(pixels))
+        if image:
+            pixels = image.convert("RGBA").tobytes("raw", "BGRA")
+            ctypes.memmove(address, pixels, len(pixels))
         self._previous = _gdi32.SelectObject(self.device, self._bitmap)
 
     def delete(self):

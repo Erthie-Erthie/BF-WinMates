@@ -10,6 +10,7 @@
 import { send } from '../data.js';
 import { el } from '../dom.js';
 import { t } from '../i18n.js';
+import { languagePicker } from '../preferences.js';
 
 // Lo screenshot di esempio: uno vero, 21:9, con i nickname sfocati
 const EXAMPLE = 'example-screenshot.jpg';
@@ -60,14 +61,48 @@ const STEPS = [
   },
 ];
 
+// Cambiando lingua la pagina si ricarica: la guida riprende dal passo a cui era, con ciò che era già scritto nei campi.
+// Resta nella scheda del browser solo per il tempo del ricaricamento
+const RESUME_KEY = 'tour';
+const FINAL = 'final';        // la finestra finale
+const formFields = () => [...document.querySelectorAll('#view form [name]')];
+function remember(step) {
+  const values = Object.fromEntries(formFields().map(({ name, type, checked, value }) => [name, type === 'checkbox' ? checked : value]));
+  sessionStorage.setItem(RESUME_KEY, JSON.stringify({ step, values }));
+}
+
+function restore(values) {
+  formFields().filter(({ name }) => name in values).forEach((input) => {
+    if (input.type === 'checkbox') input.checked = values[input.name];
+    else input.value = values[input.name];
+    input.dispatchEvent(new Event('input', { bubbles: true }));      // aggiorna ciò che dipende dal campo
+  });
+}
+
+// Se la pagina è stata ricaricata dalla guida la riprende; dice se l'ha fatto
+export function resumeTour(config) {
+  const saved = sessionStorage.getItem(RESUME_KEY);
+  if (!saved) return false;
+  sessionStorage.removeItem(RESUME_KEY);
+  const { step, values } = JSON.parse(saved);
+  if (step === FINAL) screenshotToTake();
+  else startTour(config, step, values);
+  return true;
+}
+
+// La testata di ogni schermata della guida, con la scelta della lingua. step: a quale passo tornare dopo averla cambiata
+const tourHead = (step) => el('div', { class: 'tour-head' }, el('img', { src: ICON, alt: '' }),
+  el('span', {}, t('Primi passi con BF WinMates')), languagePicker(() => remember(step())));
+
 let running = false;
 
-export async function startTour(config) {
+export async function startTour(config, step = 0, values = {}) {
   if (running) return;
   running = true;
   if (location.hash !== '#impostazioni') location.hash = 'impostazioni';
   await waitFor(() => document.querySelector('#view input[name="nickname"]'));
   await pause(450);        // la fine del cambio di sezione
+  restore(values);
 
   const shade = el('div', { class: 'tour-shade' });
   const light = el('div', { class: 'tour-light' });
@@ -79,7 +114,7 @@ export async function startTour(config) {
   const done = el('button', { type: 'button', class: 'primary', onclick: () => finish(true) }, t('Salva e termina'));
   const skip = el('button', { type: 'button', class: 'skip', onclick: () => finish(false) }, t('Salta la guida'));
   const tip = el('div', { class: 'tour-tip', role: 'dialog', 'aria-modal': 'true', 'aria-label': t('Guida iniziale') },
-    el('div', { class: 'tour-head' }, el('img', { src: ICON, alt: '' }), el('span', {}, t('Primi passi con BF WinMates'))),
+    tourHead(() => current),
     title, text,
     el('div', { class: 'actions' }, back, next, done, skip, counter));
   const layer = el('div', { class: 'tour' }, shade, light, tip);
@@ -188,13 +223,13 @@ export async function startTour(config) {
     screenshotToTake();
   }
 
-  show(0);
+  show(step);
 }
 
 // La finestra finale: lo screenshot di esempio e quando farlo
 function screenshotToTake() {
   const dialog = el('dialog', { class: 'welcome', onclose: () => dialog.remove() },
-    el('div', { class: 'tour-head' }, el('img', { src: ICON, alt: '' }), el('span', {}, t('Primi passi con BF WinMates'))),
+    tourHead(() => FINAL),
     el('h2', {}, t('Lo screenshot da fare')),
     el('div', { class: 'important' }, el('strong', {}, t('IMPORTANTE')),
       el('p', {}, t('Fai lo screenshot nella schermata "Your squad" solo quando i numeri hanno smesso di salire: nelle battle royale le kill e i danni di squadra compaiono per ultimi. Se scatti troppo presto mancano o sono sbagliati, e la partita finisce in Controlli.'))),

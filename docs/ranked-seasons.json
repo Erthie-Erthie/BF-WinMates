@@ -1,9 +1,10 @@
 {
-  "info": "Valori delle stagioni ranked, uguali per tutti. EA non li pubblica: si copiano dalla pagina Regole e punti del gioco. Per una stagione nuova si aggiunge un blocco in fondo, con la data di inizio.",
+  "info": "Valori delle stagioni ranked, uguali per tutti. EA non li pubblica: si copiano dalla pagina Regole e punti del gioco. Per una stagione nuova si aggiunge un blocco in fondo, con la data di inizio (start) e si scrive nella precedente il giorno in cui è finita (end, escluso). Senza end una stagione finisce quando inizia la successiva.",
   "seasons": [
     {
       "name": "Season 5",
       "start": "2026-10-13",
+      "end": null,
       "fullValueUpTo": 8,
       "ranks": [
         { "rank": "Rookie", "thresholds": [0, 150, 300, 450, 600], "shields": 1, "entryCost": 0 },

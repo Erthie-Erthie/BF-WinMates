@@ -58,11 +58,12 @@ MESSAGES = {
 }
 
 
-def tokens(now, number):
-    """I valori che si possono usare nei nomi, fra graffe. La settimana è quella ISO, senza l'anno: W51."""
+def tokens(now):
+    """I valori che si possono usare nei nomi, fra graffe. La settimana è quella ISO, senza l'anno: W51.
+    {number} si conosce solo dopo aver scelto la cartella (target_path)."""
     return {
         "year": f"{now:%Y}", "month": f"{now:%m}", "day": f"{now:%d}", "week": f"W{now:%V}",
-        "hour": f"{now:%H}", "minute": f"{now:%M}", "second": f"{now:%S}", "number": str(number),
+        "hour": f"{now:%H}", "minute": f"{now:%M}", "second": f"{now:%S}", "number": "0",
     }
 
 
@@ -70,7 +71,7 @@ def target_path(root, folder_pattern, name_pattern, now):
     """Dove salvare lo screenshot. Non sovrascrive mai un file che c'è già. {number} conta le immagini della sola
     cartella di destinazione: con una sottocartella a settimana riparte da 1 ogni settimana."""
     root = Path(root)
-    values = tokens(now, 0)
+    values = tokens(now)
     fill = lambda pattern: _NOT_ALLOWED.sub("", _TOKEN.sub(lambda m: values.get(m[1], m[0]), pattern))
     # La sottocartella può averne altre dentro ("{year}/{month}"), ma non uscire dalla cartella scelta
     parts = [part.strip(" .") for part in re.split(r"[\\/]", fill(folder_pattern))]

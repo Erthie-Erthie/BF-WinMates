@@ -1,5 +1,4 @@
 """Nomi degli screenshot fatti dal programma e tasto rapido."""
-import json
 import re
 import tempfile
 import unittest
@@ -7,7 +6,7 @@ from datetime import datetime
 from pathlib import Path
 from unittest.mock import Mock, patch
 
-from bfstats import capture, config, hotkey, toast
+from bfstats import capture, hotkey, toast
 from bfstats.capture import target_path
 from bfstats.config import Config
 from bfstats.importer import played_at
@@ -48,13 +47,6 @@ class Names(unittest.TestCase):
         self.assertEqual("2026 - W53/2.jpg", self.relative("{year} - {week}", "{number}"))
         self.assertEqual("1.jpg", self.relative("", "{number}"))
 
-    def test_old_default_folder_becomes_the_new_one(self):
-        """Il vecchio predefinito "{week}" conteneva l'anno: ora darebbe solo "W53"."""
-        path = self.root / "config.json"
-        path.write_text(json.dumps({"capture_folder": "{week}"}), encoding="utf-8")
-        self.assertEqual("{year} - {week}", config.load(path).capture_folder)
-        path.write_text(json.dumps({"capture_folder": "BF6/{week}"}), encoding="utf-8")
-        self.assertEqual("BF6/{week}", config.load(path).capture_folder)
 
     def test_never_overwrites(self):
         (self.root / "shot.jpg").write_bytes(b"")

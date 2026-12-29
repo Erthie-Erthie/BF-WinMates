@@ -3,6 +3,7 @@ intero). Mostra un'immagine già disegnata; se ha dei pulsanti riceve i loro cli
 ridimensiona dalla zona RESIZE, altrimenti lascia passare i clic al gioco.
 
 La usano l'avviso degli screenshot (toast.py) e il post-partita (post_match.py); shutter.py ne condivide la classe di Windows.
+Le parti comuni a tutte le finestre del programma sono in win32.py.
 """
 import ctypes
 import threading
@@ -10,14 +11,12 @@ import time
 from ctypes import wintypes
 from dataclasses import dataclass, replace
 
-from . import screen
+from . import screen, win32
 
 TRANSPARENT = (255, 0, 255)        # il colore che non si vede: gli angoli fuori dal bordo arrotondato
 _COLOR_KEY, _OPACITY = 0xFF00FF, 250        # quasi opaca: i numeri si leggono anche su uno sfondo chiaro
 
-_user32, _gdi32, _kernel32 = ctypes.WinDLL("user32"), ctypes.WinDLL("gdi32"), ctypes.WinDLL("kernel32")
-_LRESULT = ctypes.c_ssize_t
-_WNDPROC = ctypes.WINFUNCTYPE(_LRESULT, wintypes.HWND, wintypes.UINT, wintypes.WPARAM, wintypes.LPARAM)
+_user32, _gdi32 = win32.user32, ctypes.WinDLL("gdi32")
 
 _TOPMOST, _TOOL_WINDOW, _LAYERED, _CLICK_THROUGH, _NO_ACTIVATE = 0x8, 0x80, 0x80000, 0x20, 0x8000000
 _WITH_CLICKS_STYLE = _TOPMOST | _TOOL_WINDOW | _LAYERED | _NO_ACTIVATE
@@ -30,7 +29,7 @@ _DRAG_MILLISECONDS, _HOVER_MILLISECONDS = 10, 80
 _LEFT_BUTTON, _RIGHT_BUTTON, _SWAPPED_BUTTONS = 1, 2, 23
 _MA_NOACTIVATE = 3
 _ARROW, _HAND, _DIAGONAL = 32512, 32649, 32642
-_SOURCE_COPY, _COLOR_ON_COLOR = 0xCC0020, 3
+SOURCE_COPY, COLOR_ON_COLOR = 0xCC0020, 3
 _MOVE_FLAGS = 0x10 | 0x4                # non attivarla, non cambiare l'ordine delle finestre
 CLASS_NAME = "BFWinMatesOverlay"
 TITLE, RESIZE = "title", "resize"       # i nomi delle zone da cui si sposta e si ridimensiona
@@ -50,26 +49,8 @@ class BitmapInfo(ctypes.Structure):
                 ("biYPelsPerMeter", ctypes.c_long), ("biClrUsed", wintypes.DWORD), ("biClrImportant", wintypes.DWORD)]
 
 
-class _WndClass(ctypes.Structure):
-    _fields_ = [("cbSize", wintypes.UINT), ("style", wintypes.UINT), ("lpfnWndProc", ctypes.c_void_p),
-                ("cbClsExtra", ctypes.c_int), ("cbWndExtra", ctypes.c_int), ("hInstance", wintypes.HINSTANCE),
-                ("hIcon", wintypes.HICON), ("hCursor", wintypes.HANDLE), ("hbrBackground", wintypes.HBRUSH),
-                ("lpszMenuName", wintypes.LPCWSTR), ("lpszClassName", wintypes.LPCWSTR), ("hIconSm", wintypes.HICON)]
-
-
-_user32.DefWindowProcW.argtypes = [wintypes.HWND, wintypes.UINT, wintypes.WPARAM, wintypes.LPARAM]
-_user32.DefWindowProcW.restype = _LRESULT
-_user32.RegisterClassExW.argtypes = [ctypes.POINTER(_WndClass)]
-_user32.CreateWindowExW.restype = wintypes.HWND
-_user32.CreateWindowExW.argtypes = [wintypes.DWORD, wintypes.LPCWSTR, wintypes.LPCWSTR, wintypes.DWORD, ctypes.c_int,
-                                    ctypes.c_int, ctypes.c_int, ctypes.c_int, wintypes.HWND, wintypes.HMENU,
-                                    wintypes.HINSTANCE, wintypes.LPVOID]
-_user32.SetWindowLongPtrW.argtypes = [wintypes.HWND, ctypes.c_int, ctypes.c_void_p]
-_user32.DestroyWindow.argtypes = [wintypes.HWND]
-_user32.PostMessageW.argtypes = [wintypes.HWND, wintypes.UINT, wintypes.WPARAM, wintypes.LPARAM]
 _user32.SetWindowPos.argtypes = [wintypes.HWND, wintypes.HWND] + [ctypes.c_int] * 4 + [wintypes.UINT]
 _user32.InvalidateRect.argtypes = [wintypes.HWND, ctypes.c_void_p, wintypes.BOOL]
-_user32.ShowWindow.argtypes = [wintypes.HWND, ctypes.c_int]
 _user32.UpdateWindow.argtypes = [wintypes.HWND]
 _user32.SetTimer.argtypes = [wintypes.HWND, ctypes.c_size_t, wintypes.UINT, ctypes.c_void_p]
 _user32.SetLayeredWindowAttributes.argtypes = [wintypes.HWND, wintypes.DWORD, wintypes.BYTE, wintypes.DWORD]
@@ -84,7 +65,6 @@ _user32.EndPaint.argtypes = [wintypes.HWND, ctypes.POINTER(_PaintStruct)]
 _gdi32.StretchDIBits.argtypes = [wintypes.HDC] + [ctypes.c_int] * 8 + [ctypes.c_void_p, ctypes.c_void_p, wintypes.UINT, wintypes.DWORD]
 _gdi32.SetStretchBltMode.argtypes = [wintypes.HDC, ctypes.c_int]
 _user32.KillTimer.argtypes = [wintypes.HWND, ctypes.c_size_t]
-_kernel32.GetModuleHandleW.restype = wintypes.HMODULE
 
 
 def scale_of(box):
@@ -210,9 +190,9 @@ class Overlay:
             paint_info = _PaintStruct()
             device = _user32.BeginPaint(window, ctypes.byref(paint_info))
             # Mentre si ridimensiona l'immagine si allarga o si stringe; alla fine si ridisegna nitida
-            _gdi32.SetStretchBltMode(device, _COLOR_ON_COLOR)
+            _gdi32.SetStretchBltMode(device, COLOR_ON_COLOR)
             _gdi32.StretchDIBits(device, 0, 0, *shown["window"][2:], 0, 0, shown["width"], shown["height"], shown["pixels"],
-                                 ctypes.byref(shown["info"]), 0, _SOURCE_COPY)
+                                 ctypes.byref(shown["info"]), 0, SOURCE_COPY)
             _user32.EndPaint(window, ctypes.byref(paint_info))
 
         def place_window(window):
@@ -297,13 +277,11 @@ class Overlay:
             return _user32.DefWindowProcW(window, message, wparam, lparam)
 
         load()
-        callback = _WNDPROC(procedure)      # va tenuto finché la finestra esiste
-        instance = _kernel32.GetModuleHandleW(None)
-        register_class(instance)
         style = _WITH_CLICKS_STYLE if on_click else CLICK_THROUGH_STYLE
-        window = _user32.CreateWindowExW(style, CLASS_NAME, None, POPUP, *shown["window"], None, None, instance, None)
-        # La procedura si collega dopo: la classe ne ha una sola, ogni finestra disegna la sua immagine
-        _user32.SetWindowLongPtrW(window, -4, ctypes.cast(callback, ctypes.c_void_p))
+        window = win32.create_window(CLASS_NAME, style, POPUP, shown["window"])
+        if not window:
+            return
+        callback = win32.set_procedure(window, procedure)      # va tenuto finché la finestra esiste
         _user32.SetLayeredWindowAttributes(window, _COLOR_KEY, _OPACITY, 0x1 | 0x2)
         with self._lock:
             if self._wanted is not request:     # nel frattempo è stata chiusa o ne è arrivata un'altra
@@ -319,10 +297,7 @@ class Overlay:
             _user32.SetTimer(window, _HOVER_TIMER, _HOVER_MILLISECONDS, None)
         if seconds:
             _user32.SetTimer(window, _CLOSE_TIMER, round(seconds * 1000), None)
-        message = wintypes.MSG()
-        while _user32.GetMessageW(ctypes.byref(message), None, 0, 0) > 0:
-            _user32.TranslateMessage(ctypes.byref(message))
-            _user32.DispatchMessageW(ctypes.byref(message))
+        win32.run_messages()
         with self._lock:
             if self._current == window:
                 self._current = None
@@ -340,16 +315,3 @@ def _cursor():
     _user32.GetCursorPos(ctypes.byref(point))
     return point.x, point.y
 
-
-_registered = threading.Lock()
-_class_ready = False
-
-
-def register_class(instance):
-    global _class_ready
-    with _registered:
-        if not _class_ready:
-            default = ctypes.cast(_user32.DefWindowProcW, ctypes.c_void_p)
-            _user32.RegisterClassExW(ctypes.byref(_WndClass(ctypes.sizeof(_WndClass), 0, default, 0, 0, instance, None,
-                                                            None, None, None, CLASS_NAME, None)))
-            _class_ready = True

@@ -17,11 +17,11 @@ CONTENT_TYPES = {
 PRESENCE_SECONDS = 5
 
 
-def create_server(app, presence, port):
+def create_server(app, port):
     class Handler(_Handler):
         pass
 
-    Handler.app, Handler.presence = app, presence
+    Handler.app = app
     return _Server(("127.0.0.1", port), Handler)
 
 
@@ -32,7 +32,6 @@ class _Server(ThreadingHTTPServer):
 
 class _Handler(BaseHTTPRequestHandler):
     app = None
-    presence = None
 
     def do_GET(self):
         if not self._is_local():
@@ -111,7 +110,7 @@ class _Handler(BaseHTTPRequestHandler):
         self.send_response(200)
         self.send_header("Content-Type", "text/event-stream")
         self.end_headers()
-        with self.presence:
+        with self.app.presence:
             try:
                 while True:
                     if requested.is_set():

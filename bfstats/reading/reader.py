@@ -1,5 +1,4 @@
 """Da screenshot della schermata "YOUR SQUAD" a dati della partita."""
-import copy
 import os
 import re
 from collections import Counter
@@ -8,7 +7,7 @@ from functools import lru_cache
 
 from PIL import Image, ImageStat
 
-from ..columns import DEFEAT, MAX_PLAYERS, MULTIPLAYER_MODES, RANKED, SQUAD_SIZE, VICTORY, player_key
+from ..columns import CASUAL, DEFEAT, MAX_PLAYERS, MULTIPLAYER_MODES, RANKED, SQUAD_SIZE, VICTORY, player_key
 from . import layout
 from .digits import read_number, whiteness
 from .east_asian import is_east_asian
@@ -16,7 +15,7 @@ from .glyphs import exact_lookalikes
 from .text import PADDING, WIDE_PADDING, read_lines, read_other_script
 
 # Lettere che l'OCR confonde con cifre nel piazzamento ("IST PLACE" = 1ST)
-_LETTERS_TO_DIGITS = str.maketrans("IlLOoSBZ", "11100582")
+_LETTERS_TO_DIGITS = str.maketrans("ILOSBZ", "110582")
 
 # Specialità viste finora: correggono piccoli errori dell'OCR ("GIJNS" = GUNS).
 # Quelle non in elenco restano come sono state lette.
@@ -35,6 +34,7 @@ _ITALIAN_HIGHLIGHTS = {
     "Uccisioni con carabine": "Kills with carbines",
     "Uccisioni con fucili da cecchino": "Kills with sniper rifles",
     "Uccisioni con smg": "Kills with smgs",
+    "Uccisioni con colpo alla testa": "Headshot kills",
     "Veicoli distrutti": "Vehicles destroyed",
     "Granate lanciate": "Grenades thrown",
 }
@@ -43,11 +43,15 @@ _YOU = re.compile(r"\b(YOU|TU)\b")
 # Il titolo delle ranked: supposto, finché non si vede uno screenshot ("Ranked Battle Royale" nelle pagine di EA;
 # CLASSIFICATA è un'ipotesi per il gioco in italiano)
 _RANKED_TITLE = re.compile(r"\b(RANKED|CLASSIFICAT[AE])\b")
+# Le Quad amatoriali: "AMATORIALE BATTLE ROYALE QUAD", visto in uno screenshot; "Casual Battle Royale" nelle pagine di EA
+_CASUAL_WORDS = ("AMATORIALE", "CASUAL")
 
 
 # Le letture da provare per i testi della testata: com'è, poi tenendo solo i pixel più bianchi di così
 # (provate sugli screenshot con il cielo o le esplosioni dietro alle scritte)
 WHITE_LEVELS = (None, 150, 170, 200, 210)
+# Un'immagine più bassa non è uno screenshot del gioco (un'icona, una miniatura): i riquadri di layout sarebbero vuoti
+MIN_HEIGHT = 360
 
 
 class NotAMatchScreenshot(Exception):
@@ -58,13 +62,25 @@ def read_match(path):
     """Lo stesso file non si legge due volte: lo screenshot del tasto rapido lo controlla capture.py e subito dopo lo
     importa importer.py. Il file è riconosciuto da percorso, dimensione e data: se cambia, si rilegge."""
     info = os.stat(path)
-    return copy.deepcopy(_read_once(str(path), info.st_size, info.st_mtime_ns))
+    return dict(_read_once(str(path), info.st_size, info.st_mtime_ns))
+
+
+def read_mode(path):
+    """Solo la modalità, dal titolo: molto più veloce di read_match. None se non si legge."""
+    image = _open(path)
+    return _read_header(_Screen(image))["mode"] if image.height >= MIN_HEIGHT else None
+
+
+def _open(path):
+    with Image.open(path) as source:
+        return source.convert("RGB")
 
 
 @lru_cache(maxsize=2)
 def _read_once(path, size, modified):
-    with Image.open(path) as source:
-        image = source.convert("RGB")
+    image = _open(path)
+    if image.height < MIN_HEIGHT:
+        raise NotAMatchScreenshot("Non sembra la schermata YOUR SQUAD di fine partita")
     screen = _Screen(image)
 
     match = {**_read_header(screen), "duration": _read_duration(screen)}
@@ -110,7 +126,7 @@ class _Screen:
         image = self._crop(region)
         if white_above:
             stretch = 255 / (255 - white_above)
-            image = whiteness(image).point(lambda value: max(0, round((value - white_above) * stretch))).convert("RGB")
+            image = whiteness(image).point(lambda value: max(0, round((value - white_above) * stretch)))
         return read_lines(image, padding=padding, threshold=threshold)
 
     def other_script(self, region):
@@ -168,9 +184,12 @@ def _read_header(screen):
 
 def _battle_royale(title):
     """Parole intere, anche al plurale ("BATTLE ROYALE QUADS"): "SQUAD DEATHMATCH" contiene QUAD.
-    Le ranked prima di tutto, perché il titolo può contenere anche QUAD."""
+    Le ranked e le amatoriali prima di tutto, perché il titolo contiene anche QUAD: una lettera letta male nella loro
+    parola non deve farle finire fra le Quad."""
     if re.search(_RANKED_TITLE, title):
         return RANKED
+    if any(get_close_matches(word, _CASUAL_WORDS, n=1, cutoff=0.8) for word in title.split()):
+        return CASUAL
     return next((mode for mode in SQUAD_SIZE if re.search(rf"\b{mode.upper()}S?\b", title)), None)
 
 

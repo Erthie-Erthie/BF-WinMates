@@ -10,7 +10,7 @@ if you want, and shows the stats on a local web page.
 **Free and open source** ([MIT](LICENSE) licence). Installation and setup are guided and take about 3 minutes.
 
 - Reads 21:9 and 16:9 screenshots on your PC, with no paid services
-- Keeps Quads, Duos, Trios, Ranked and multiplayer separate
+- Keeps Quads, Duos, Trios, Ranked, Casual and multiplayer separate
 - Compares your teammates' stats: who plays best, and who you play best with
 - Can show a recap of the match you just finished on top of the game, next to the previous two
 - Compares your results with the player's official totals
@@ -24,12 +24,14 @@ Windows 10 or 11, with the game in English or Italian. Python 3.10 or later is a
 
 ## Installation
 
-Three steps, about 3 minutes in all:
+Four steps, about 3 minutes in all:
 
 1. Download the latest version, [BF-WinMates.zip](https://github.com/Erthie-Erthie/BF-WinMates/releases/latest/download/BF-WinMates.zip),
-   and extract it. It's also on the [Releases](https://github.com/Erthie-Erthie/BF-WinMates/releases/latest) page.
-2. Double-click `install.bat`, which creates the **BF WinMates** icon on your desktop and opens the program.
-3. On the page that opens, go to **Settings**, choose your screenshots folder and enter your nickname.
+   also on the [Releases](https://github.com/Erthie-Erthie/BF-WinMates/releases/latest) page.
+2. **Extract the zip before installing**: right-click it, choose **Extract All...** and pick a folder you want to keep.
+   Windows also opens zip files as if they were folders, but the program can't be installed from in there.
+3. In the extracted folder, double-click `install.bat`, which creates the **BF WinMates** icon on your desktop and opens the program.
+4. On the page that opens, go to **Settings**, choose your screenshots folder and enter your nickname.
 
 From then on, just use the icon. The program closes by itself 30 seconds after you close the page.
 If you move the folder, run `install.bat` again.
@@ -132,7 +134,7 @@ dati in un foglio Google e mostra le statistiche in una pagina web locale.
 **Gratuito e open source** (licenza [MIT](LICENSE)). Installazione e configurazione sono guidate e richiedono circa 3 minuti.
 
 - Legge gli screenshot 21:9 e 16:9 sul tuo PC, senza servizi a pagamento
-- Separa Quad, Duo e Trio, le ranked e il multiplayer
+- Separa Quad, Duo e Trio, le ranked, le amatoriali e il multiplayer
 - Confronta le statistiche dei compagni: chi gioca meglio e con chi giochi meglio anche tu
 - Mostra sopra il gioco, se vuoi, il riepilogo della partita appena finita, a confronto con le due precedenti
 - Confronta i risultati con i totali ufficiali del giocatore
@@ -144,12 +146,14 @@ Windows 10 o 11. Serve anche Python 3.10 o successivo: se manca, lo installa `in
 
 ### Installazione e avvio
 
-Tre passaggi, circa 3 minuti in tutto:
+Quattro passaggi, circa 3 minuti in tutto:
 
 1. Scarica l'ultima versione, [BF-WinMates.zip](https://github.com/Erthie-Erthie/BF-WinMates/releases/latest/download/BF-WinMates.zip),
-   ed estraila. Si trova anche nella pagina [Releases](https://github.com/Erthie-Erthie/BF-WinMates/releases/latest).
-2. Fai doppio clic su `install.bat`, che crea l'icona di **BF WinMates** sul desktop e apre il programma.
-3. Nella pagina che si apre vai in **Impostazioni**, scegli la cartella degli screenshot e scrivi il tuo nickname.
+   che si trova anche nella pagina [Releases](https://github.com/Erthie-Erthie/BF-WinMates/releases/latest).
+2. **Estrai lo zip prima di installare**: clic destro sul file, **Estrai tutto...** e scegli una cartella da conservare.
+   Windows apre gli zip come se fossero cartelle, ma da lì dentro il programma non si può installare.
+3. Nella cartella estratta fai doppio clic su `install.bat`, che crea l'icona di **BF WinMates** sul desktop e apre il programma.
+4. Nella pagina che si apre vai in **Impostazioni**, scegli la cartella degli screenshot e scrivi il tuo nickname.
 
 Da lì in poi basta l'icona. Il programma si chiude da solo 30 secondi dopo aver chiuso la pagina.
 Se sposti la cartella, esegui di nuovo `install.bat`.

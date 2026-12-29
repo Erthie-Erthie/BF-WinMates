@@ -7,9 +7,9 @@ import math
 
 from PIL import Image, ImageDraw, ImageFont
 
+from .hotkey import label as hotkey_label
 from .overlay import HINT, RESIZE, TITLE, TRANSPARENT
 from .toast import BACKGROUND, COLORS, DETAIL, FONTS, TEXT, shortened
-from .tray import hotkey_label
 
 TEXTS = {
     "it": {
@@ -17,6 +17,7 @@ TEXTS = {
         "squad_kills": "Kill di squadra", "squad_damage": "Danni di squadra",
         "won": "Vinta", "lost": "Persa", "unread": "Nickname non letto",
         "matches": ["Questa partita", "Penultima", "Terzultima"], "usual": "Media {mode}: {value} ({count} partite)",
+        "mine": "La tua media: {value}",
         "few": "Media {mode}: ancora poche partite", "ranks": "Classifica", "petals": "Petali",
         "damage_later": "I danni arrivano fra qualche minuto", "correct": "Correggi",
     },
@@ -25,6 +26,7 @@ TEXTS = {
         "squad_kills": "Squad kills", "squad_damage": "Squad damage",
         "won": "Won", "lost": "Lost", "unread": "Nickname not read",
         "matches": ["This match", "Previous", "Two matches ago"], "usual": "{mode} average: {value} ({count} matches)",
+        "mine": "Your average: {value}",
         "few": "{mode} average: not enough matches yet", "ranks": "Ranking", "petals": "Petals",
         "damage_later": "Damage arrives in a few minutes", "correct": "Correct",
     },
@@ -34,7 +36,7 @@ _TITLE_BAR, _CLOSE_WIDTH, _TOP = 38, 52, 56        # _TOP: dove comincia il riep
 _LINE, _RAISED, _BAR_COLOR, _HINT_COLOR = "#30343a", "#20242a", "#2a2f37", "#3a414c"
 _BRAND, _ON_BRAND, _RED = "#f47230", "#0b0b0b", "#c62f2f"
 _ABOVE, _BELOW, _GOLD = "#53c556", "#f28183", "#fbb315"
-_MINE, _OTHERS, _DISC = "#f47230", "#5f7690", "#262b32"
+_MINE, _OTHERS, _DISC = _BRAND, "#5f7690", "#262b32"
 RANKS, PETALS = "ranks", "petals"
 VIEWS = (RANKS, PETALS)
 # Le sole voci volute dall'utente. Nei petali, da in alto a sinistra in senso orario, l'ordine è l'altro (chiesto da lui)
@@ -116,8 +118,8 @@ class _Pen:
     def slice(self, x, y, radius, start, end, color):
         self._canvas.pieslice(self._around(x, y, radius), start, end, fill=color)
 
-    def arc(self, x, y, radius, start, end, color):
-        self._canvas.arc(self._around(x, y, radius), start, end, fill=color, width=round(2 * self._factor))
+    def arc(self, x, y, radius, start, end, color, width=2):
+        self._canvas.arc(self._around(x, y, radius), start, end, fill=color, width=round(width * self._factor))
 
     def pill(self, x, y, width, color):
         for grown, fill in ((2, BACKGROUND), (0, color)):       # il bordo la stacca dalle linee
@@ -194,7 +196,7 @@ class _Picture:
             label = "–" if result is None else place(result, self.language)
         width = max(60, self._width(label, 24, True) + 28)
         self._box(PAD, y, PAD + width, y + 42, _GOLD if first else _RAISED, radius=8)
-        self._text(PAD + width / 2, y + 21, label, 24, "#0b0b0b" if first else TEXT, bold=True, anchor="mm")
+        self._text(PAD + width / 2, y + 21, label, 24, _ON_BRAND if first else TEXT, bold=True, anchor="mm")
         x, mode = PAD + width + 16, match["mode"] or "–"
         self._text(x, y + 21, mode, 24, bold=True, anchor="lm")
         if match["duration"]:
@@ -252,9 +254,10 @@ class _Picture:
                 self._name(i, x, heights[field][i], 118, anchor)
 
     def _petals(self, y):
-        """Un fiore per giocatore: l'area del petalo è il valore, l'arco bianco la media del giocatore. La scala di ogni
-        statistica è la stessa per tutti."""
+        """Un fiore per giocatore: l'area del petalo è il valore, l'arco bianco la media del giocatore, quello arancione, sui
+        teammates, la media dell'utente. La scala di ogni statistica è la stessa per tutti."""
         players = self.match["players"]
+        mine = players[0]["usual"] if players else {}
         largest = {field: max([value for player in players for value in (player[field], player["usual"].get(field, (None,))[0])
                                if value is not None], default=0) for field in _PETAL_FIELDS}
         middle = y + _FLOWER_MIDDLE
@@ -268,6 +271,9 @@ class _Picture:
                 radius = lambda value: _PETAL * math.sqrt(value / largest[field])
                 if player[field]:
                     pen.slice(x, middle, radius(player[field]), start + 1.5, start + 88.5, _MINE if i == 0 else _OTHERS)
+                # Più largo di quello bianco e sotto: se le due medie coincidono si vedono tutti e due
+                if i and mine.get(field, (0,))[0]:
+                    pen.arc(x, middle, radius(mine[field][0]) + 1, start + 2, start + 88, _MINE, width=4)
                 if player["usual"].get(field, (0,))[0]:
                     pen.arc(x, middle, radius(player["usual"][field][0]), start + 4, start + 86, TEXT)
         self._paste(pen, y)
@@ -276,7 +282,7 @@ class _Picture:
                 self._text(x + across * 29, middle + down * 27, shown_value(field, player[field], self.language), 15, bold=True, anchor="mm")
                 self._text(x + across * 80, middle + down * 84, self.texts[field], 12, DETAIL, anchor="rm" if across > 0 else "lm")
                 corners = sorted((x, x + across * _PETAL)), sorted((middle, middle + down * _PETAL))
-                self._explain(i, field, (corners[0][0], corners[1][0], corners[0][1], corners[1][1]))
+                self._explain(i, field, (corners[0][0], corners[1][0], corners[0][1], corners[1][1]), mine if i else None)
             self._name(i, x, middle + 118, _FLOWER_STEP - 16, "mm")
 
     def _paste(self, pen, y):
@@ -295,9 +301,12 @@ class _Picture:
         self.canvas.polygon([(self._px(a), self._px(b)) for a, b in points], fill=_ABOVE if above else _BELOW)
 
     # Le spiegazioni che escono passando con il mouse
-    def _explain(self, i, field, area):
+    def _explain(self, i, field, area, mine=None):
+        """mine: le medie dell'utente, da aggiungere a quella del teammate."""
         name = f"{HINT}{i}-{field}"
         self.hints[name] = [self._usual(field, self.match["players"][i]["usual"].get(field))]
+        if mine and field in mine:
+            self.hints[name].append(self.texts["mine"].format(value=self._average(field, mine[field][0])))
         self._area(name, *area)
 
     def _usual(self, field, usual):
@@ -305,10 +314,13 @@ class _Picture:
         if usual is None:
             return self.texts["few"].format(mode=mode)
         average, count = usual
-        # Kill e assist con un decimale, come nella pagina
-        value = shown_value(field, round(average), self.language) if field == "damage" else \
-            ratio(average, self.language) if field == "kill_death" else ratio(average, self.language, 1)
-        return self.texts["usual"].format(mode=mode, value=value, count=count)
+        return self.texts["usual"].format(mode=mode, value=self._average(field, average), count=count)
+
+    def _average(self, field, average):
+        """Kill e assist con un decimale, come nella pagina."""
+        if field == "damage":
+            return whole(round(average), self.language)
+        return ratio(average, self.language, 2 if field == "kill_death" else 1)
 
     def _hint(self, name, height):
         left, top, right, bottom = (value / self.scale for value in self.areas[name])

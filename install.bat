@@ -4,6 +4,11 @@ rem oppure di nuovo se la cartella viene spostata o copiata su un altro PC.
 cd /d "%~dp0"
 title BF WinMates - setup
 
+rem Aperto dentro lo zip, che Windows mostra come una cartella: Windows estrae in una cartella temporanea solo questo
+rem file, quindi mancano gli altri. In una cartella temporanea il programma verrebbe comunque cancellato
+if not exist "requirements.txt" goto nello_zip
+if not exist "bfstats\__main__.py" goto nello_zip
+
 call :trova_python
 if defined PYTHON goto prepara
 echo Python is missing: the program needs it to run. Installing it now, it's free...
@@ -29,6 +34,17 @@ python -c "import sys; sys.exit(sys.version_info < (3, 10))" >nul 2>nul && set "
 if defined PYTHON exit /b 0
 for /d %%D in ("%ProgramFiles%\Python31?" "%LocalAppData%\Programs\Python\Python31?") do if exist "%%~D\python.exe" set PYTHON="%%~D\python.exe"
 exit /b 0
+
+:nello_zip
+echo.
+echo The program files are missing: install.bat was probably opened from inside the zip file.
+echo.
+echo   1. Close this window and the zip file.
+echo   2. Right-click BF-WinMates.zip, choose "Extract All..." and extract it to a folder you want to keep.
+echo   3. Open the extracted folder and double-click install.bat there.
+echo.
+pause
+exit /b 1
 
 :senza_python
 echo.

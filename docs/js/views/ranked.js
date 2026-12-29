@@ -1,31 +1,30 @@
 // Le ranked della stagione in corso: gli RP dell'utente. Non hanno una scheda: l'andamento degli RP, con il rank, è
 // in Personal Stats, gli RP di ogni partita in Partite, i valori letti nel gioco in Controlli.
 // Gli RP si calcolano da posizione, kill e assist (stats.js) e si rimettono a posto con i valori letti nel gioco.
-import { columnChart, lineChart } from '../charts.js';
+import { columnChart, LAST_DAYS, lineChart } from '../charts.js';
 import { send } from '../data.js';
-import { card, el, table } from '../dom.js';
+import { card, el, table, withDetail } from '../dom.js';
 import * as format from '../format.js';
 import { t, translated } from '../i18n.js';
 import { average, gamesOf, isRanked, rankedProgress, seasonOf } from '../stats.js';
 
-const LAST_DAYS = 30;
-const byTime = (a, b) => `${a.date}${a.time}`.localeCompare(`${b.date}${b.time}`);
-
 // Gli RP dell'utente nella stagione in corso; null se non c'è una stagione.
 // points: gli RP di ogni partita per id, ricevuti se i conti partono da un valore letto, altrimenti senza costo d'ingresso.
 // known: ci sono valori letti nel gioco, quindi si conoscono rank e RP totali.
+// stray: i valori letti con una data fuori da ogni stagione; non contano, si vedono solo per poterli togliere.
 export function rankedSeason(allMatches, me, allReadings = []) {
   const season = seasonOf(new Date().toLocaleDateString('sv'));
   if (!season) return null;
-  const inSeason = (date) => Boolean(date) && date >= season.start && (!season.end || date < season.end);
-  const games = gamesOf(me, allMatches.filter((match) => isRanked(match) && inSeason(match.date)).sort(byTime));
+  const inSeason = (date) => seasonOf(date) === season;
+  const games = gamesOf(me, allMatches.filter((match) => isRanked(match) && inSeason(match.date)));
   const readings = allReadings.filter(({ at }) => inSeason(at.slice(0, 10)));
+  const stray = allReadings.filter(({ at }) => !seasonOf(at.slice(0, 10)));
   const progress = rankedProgress(season, games, readings);
   const known = progress.length > 0;
   const steps = new Map(progress.filter(({ match }) => match).map((step) => [step.match.id, step]));
   const points = new Map(games.map(({ match, player }) => [
     match.id, known ? steps.get(match.id)?.gained ?? null : player.rankedPoints]));
-  return { season, readings, progress, known, points };
+  return { season, readings, stray, progress, known, points };
 }
 
 // I grafici degli RP: andamento nella stagione (solo con valori letti) e media giornaliera nel periodo
@@ -42,7 +41,7 @@ function pointsChart(season, progress) {
   const start = first.match ? first.total - first.gained : first.total;
   const data = [
     {
-      at: Date.parse(stepDate(first)), rank: first.match ? null : first.division.name, label: format.shortDate(stepDate(first)), value: start,
+      at: Date.parse(`${stepDate(first)}T00:00`), rank: first.match ? null : first.division.name, label: format.shortDate(stepDate(first)), value: start,
       tableLabel: t('{date} (partenza)', { date: format.date(stepDate(first)) }),
       title: t('{points} RP', { points: format.whole(start) }),
       lines: [first.match ? t('Prima della prima partita') : t('Letti nel gioco')],
@@ -95,10 +94,12 @@ function dailyPoints(matches, points, known) {
 }
 
 // Gli RP letti nel gioco, con il momento: da lì ripartono i conti. Si aggiungono e si tolgono qui.
-export function readingsCard({ season, readings }, refresh) {
+export function readingsCard({ season, readings, stray }, refresh) {
   const now = new Date();
   const points = el('input', { inputmode: 'numeric', placeholder: 'RP', 'aria-label': 'RP', required: true });
-  const date = el('input', { type: 'date', value: now.toLocaleDateString('sv'), 'aria-label': t('Data'), required: true });
+  // Solo nella stagione in corso: una lettura con un'altra data non servirebbe ai conti
+  const today = now.toLocaleDateString('sv');
+  const date = el('input', { type: 'date', value: today, min: season.start, max: today, 'aria-label': t('Data'), required: true });
   const time = el('input', { type: 'time', value: now.toTimeString().slice(0, 5), 'aria-label': t('Ora'), required: true });
   const error = el('p', { role: 'alert' });
   const save = async (at, value) => {
@@ -115,15 +116,15 @@ export function readingsCard({ season, readings }, refresh) {
     el('form', { onsubmit: (event) => { event.preventDefault(); save(`${date.value}T${time.value}`, points.value); } },
       el('div', { class: 'field group' }, points, date, time, el('button', { class: 'primary' }, t('Salva')))),
     error,
-    readings.length ? table([
+    readings.length + stray.length ? table([
       {
         label: t('Letti il'), text: true, get: (reading) => reading.at,
-        show: format.dateTime,
+        show: (at, reading) => (stray.includes(reading) ? withDetail(format.dateTime(at), ` ${t('fuori stagione')}`) : format.dateTime(at)),
       },
       { label: 'RP', get: (reading) => reading.points, show: format.whole },
       {
         label: '', text: true, get: () => '',
         show: (_, reading) => el('button', { type: 'button', onclick: () => save(reading.at, '') }, t('Elimina')),
       },
-    ], [...readings].sort((a, b) => b.at.localeCompare(a.at)), { id: 'rp-letti' }) : null);
+    ], [...readings, ...stray].sort((a, b) => b.at.localeCompare(a.at)), { id: 'rp-letti' }) : null);
 }

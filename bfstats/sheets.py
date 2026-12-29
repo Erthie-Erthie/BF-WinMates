@@ -87,8 +87,9 @@ def _restore_missing(remote, storage):
     """Ricrea le partite presenti solo nel foglio. Restituisce i loro id."""
     known = {match["id"] for match in storage.matches()}
     missing = [row for match_id, row in remote.items() if match_id not in known]
-    for row in missing:
-        storage.save_match(merge({"id": row["id"], "file": row.get("file")}, {}, row))
+    for row in missing:      # le colonne che non si correggono a mano non passano da merge
+        kept = {key: row[key] for key in ("file", "foreign_names") if row.get(key)}
+        storage.save_match(merge({"id": row["id"], "file": None, **kept}, {}, row))
     return {row["id"] for row in missing}
 
 

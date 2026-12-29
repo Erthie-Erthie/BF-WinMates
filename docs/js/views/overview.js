@@ -1,6 +1,6 @@
 // Personal Stats del giocatore scelto: migliori partite, numeri principali e andamento.
 // Con le ranked anche gli RP dell'utente (views/ranked.js).
-import { chartGrid, columnChart, lineChart, referenceIcon } from '../charts.js';
+import { chartGrid, columnChart, LAST_DAYS, lineChart, referenceIcon } from '../charts.js';
 import { readOnly } from '../data.js';
 import { attachTooltip, el, heading } from '../dom.js';
 import * as format from '../format.js';
@@ -13,8 +13,6 @@ import { tile } from '../tiles.js';
 import { known } from './damage.js';
 import { rankedCharts, rankedSeason } from './ranked.js';
 
-const LAST_DAYS = 30;
-
 export function overview({ matches, allMatches, others, filters, config, ranked_points: readings }) {
   const isMe = filters.player === config.nickname;
   // Delle partite senza screenshot si conoscono solo i dati dell'utente
@@ -22,7 +20,7 @@ export function overview({ matches, allMatches, others, filters, config, ranked_
   const withoutScreenshot = filterOthers(registered, filters);
   const games = [...gamesOf(filters.player, matches), ...officialGames(withoutScreenshot, filters.player)];
   const summary = summarize(games);
-  const days = byDayRunning(games).slice(-LAST_DAYS);
+  const days = byDayRunning(games, LAST_DAYS);
   // Le migliori partite hanno già il loro periodo: il filtro non le riguarda
   const best = bestGames([
     ...gamesOf(filters.player, filterMatches(allMatches, { ...filters, days: 0, otherModes: filters.otherModes && isMe })),

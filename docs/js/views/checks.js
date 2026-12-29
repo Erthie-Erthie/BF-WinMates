@@ -1,6 +1,6 @@
 // Possibili errori: partite incomplete, file non riconosciuti, nickname letti male, RP ranked da rimettere a posto.
 import { send } from '../data.js';
-import { attachTooltip, card, el, explained } from '../dom.js';
+import { attachTooltip, card, el, explained, remember, remembered } from '../dom.js';
 import * as format from '../format.js';
 import { t, translated } from '../i18n.js';
 import { FREQUENT_MATCHES, frequentTeammates, isRanked } from '../stats.js';
@@ -15,7 +15,7 @@ export function checks({
   const wrong = allMatches.filter((match) => issues[match.id]).reverse();
   // Gli RP letti nel gioco servono solo a chi gioca le ranked
   const ranked = rankedSeason(allMatches, config.nickname, readings);
-  const playsRanked = ranked && (ranked.readings.length || allMatches.some(isRanked));
+  const playsRanked = ranked && (ranked.readings.length || ranked.stray.length || allMatches.some(isRanked));
   // Sopra gli screenshot uniti per il tempo, se ce ne sono; poi i due elenchi affiancati, ognuno scorre da solo;
   // sotto teammates e RP
   return el('div', { class: 'stack checks fill' },
@@ -68,19 +68,6 @@ function retakesCard(retakes, allMatches, refresh) {
     await send('retake/split', { path });
     return t('✓ Separato: lo screenshot ora è una partita a sé.');
   });
-  const splitButton = (path) => {
-    const button = el('button', { type: 'button' }, t('Separa'));
-    button.addEventListener('click', () => {
-      if (!button.classList.contains('primary')) {
-        button.classList.add('primary');
-        button.textContent = t('Conferma: separa');
-        return;
-      }
-      button.disabled = true;
-      split(path).then(() => { button.disabled = false; });
-    });
-    return button;
-  };
   const row = ({ path, file, match_id: id }) => {
     const match = allMatches.find((other) => other.id === id);
     return el('div', { class: 'issue' },
@@ -91,7 +78,7 @@ function retakesCard(retakes, allMatches, refresh) {
           : t('Unito a un’altra partita'))),
       match ? folderButton(id) : null,
       el('button', { type: 'button', onclick: () => accept(path) }, t('✓ Va bene')),
-      splitButton(path));
+      confirmButton(t('Separa'), t('Conferma: separa'), () => split(path)));
   };
   return card(t('Screenshot uniti a un’altra partita'),
     t('Fatti meno di un minuto dopo un altro, con la stessa modalità e gli stessi dati fissi: sono stati considerati la stessa partita e uniti, tenendo la lettura migliore. Se erano due partite diverse, premi Separa: la partita torna com’era e lo screenshot diventa una partita a sé.'),
@@ -99,34 +86,39 @@ function retakesCard(retakes, allMatches, refresh) {
     el('div', { class: 'list' }, retakes.map(row)));
 }
 
-// Nel Cestino, non eliminati per sempre: si possono recuperare. Il primo clic chiede conferma, il secondo esegue
-function deleteUnused(count, refresh) {
-  const { result, run } = actionRunner('unused', refresh);
-  const button = el('button', { type: 'button' }, t('Sposta tutti nel Cestino'));
+// Il primo clic chiede conferma, il secondo esegue
+function confirmButton(text, confirmText, action) {
+  const button = el('button', { type: 'button' }, text);
   button.addEventListener('click', () => {
     if (!button.classList.contains('primary')) {
       button.classList.add('primary');
-      button.textContent = count === 1 ? t('Conferma: sposta 1 file nel Cestino') : t('Conferma: sposta {n} file nel Cestino', { n: count });
+      button.textContent = confirmText;
       return;
     }
     button.disabled = true;
-    run(async () => {
+    action().then(() => { button.disabled = false; });
+  });
+  return button;
+}
+
+// Nel Cestino, non eliminati per sempre: si possono recuperare
+function deleteUnused(count, refresh) {
+  const { result, run } = actionRunner('unused', refresh);
+  const button = confirmButton(t('Sposta tutti nel Cestino'),
+    count === 1 ? t('Conferma: sposta 1 file nel Cestino') : t('Conferma: sposta {n} file nel Cestino', { n: count }),
+    () => run(async () => {
       const { deleted } = await send('delete-unused-files');
       return deleted === 1 ? t('✓ 1 file spostato nel Cestino.') : t('✓ {n} file spostati nel Cestino.', { n: deleted });
-    }).then(() => { button.disabled = false; });
-  });
+    }));
   return el('div', { class: 'actions unused' }, count ? button : null, result);
 }
 
-// Dopo una modifica la pagina si ridisegna: l’esito di ogni scheda va ricordato per poterlo mostrare
-const lastResults = {};
-
-// action: fa la modifica e restituisce il testo dell’esito
+// action: fa la modifica e restituisce il testo dell’esito, che resta dopo il ridisegno (remember in dom.js)
 function actionRunner(id, refresh) {
-  const result = el('p', { role: 'status' }, lastResults[id] ?? '');
+  const result = el('p', { role: 'status' }, remembered(id));
   const run = async (action) => {
     try {
-      lastResults[id] = await action();
+      remember(id, await action());
       await refresh();
     } catch (problem) {
       result.textContent = `⚠ ${translated(problem.message)}`;

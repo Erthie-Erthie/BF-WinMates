@@ -10,6 +10,7 @@ from datetime import datetime
 SQUAD_SIZE = {"Quad": 4, "Duo": 2, "Trio": 3}      # le battle royale con lo screenshot, come in stats.js
 MAX_PLAYERS = 4
 RANKED = "Ranked"       # battle royale Quad con rank e RP, come in stats.js
+CASUAL = "Casual"       # battle royale Quad amatoriale, con più bot: mai insieme alle altre Quad. Come in stats.js
 CONFIRMED = "Sì"
 # Le modalità multiplayer, scritte come in recorder.mode_label: così screenshot e totali ufficiali si uniscono
 MULTIPLAYER_MODES = [
@@ -122,6 +123,11 @@ def _parse_moment(text, formats):
         except ValueError:
             pass
     raise ValueError(f"Data o ora non valida: {text}")
+
+
+def is_empty(value):
+    """Un dato non letto, o cancellato a mano nel foglio."""
+    return value in (None, "")
 
 
 def slots_used(match):

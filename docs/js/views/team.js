@@ -7,6 +7,7 @@ import * as format from '../format.js';
 import { t } from '../i18n.js';
 import { bestSquad, contributions, FREQUENT_MATCHES, players, SQUAD_SIZE, squad, teams } from '../stats.js';
 import { comparison, tile } from '../tiles.js';
+import { statColumns } from './columns.js';
 import { damageColumns, damageNote } from './damage.js';
 
 const TOP_SQUADS = 8;
@@ -132,12 +133,7 @@ function squadResult(me, current, mine, tableId = 'squadra-giocatori') {
       share(t('Chi fa gli assist'), 'assists', t('assist a partita'))),
     el('details', {}, el('summary', {}, t('Tutti i numeri dei giocatori')), table([
       { label: t('Giocatore'), text: true, get: (row) => row.name },
-      { label: t('Kill'), get: (row) => row.kills, show: format.decimal, best: 'max' },
-      { label: t('Assist'), get: (row) => row.assists, show: format.decimal, best: 'max' },
-      { label: t('Morti'), get: (row) => row.deaths, show: format.decimal, best: 'min' },
-      { label: 'K/D', get: (row) => row.killDeath, show: format.ratio, best: 'max' },
-      { label: 'KDA', get: (row) => row.kda, show: format.ratio, best: 'max' },
-      { label: t('Punteggio'), get: (row) => row.score, show: format.whole, best: 'max' },
+      ...statColumns(['kills', 'assists', 'deaths', 'killDeath', 'kda', 'score']),
       ...damageColumns(),
     ], people, { id: tableId }), damageNote(people)),
   ];

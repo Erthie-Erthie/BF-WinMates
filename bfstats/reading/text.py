@@ -1,5 +1,4 @@
 """Lettura dei testi con l'OCR integrato in Windows 10/11."""
-import asyncio
 import re
 from functools import lru_cache
 
@@ -24,7 +23,7 @@ def read_lines(image, language=None, padding=PADDING, threshold=None):
     """Righe di testo trovate nel ritaglio, dall'alto in basso. language: una lingua diversa da quella di Windows.
     threshold: da 0 a 255, solo bianco e nero dopo l'ingrandimento (più chiaro di così = testo)."""
     prepared = _prepare(image, padding, threshold)
-    return [line.text.strip() for line in asyncio.run(_recognize(prepared, language)).lines]
+    return [line.text.strip() for line in _recognize(prepared, language).lines]
 
 
 def read_other_script(image):
@@ -51,7 +50,7 @@ def _other_script(char):
     return char.isalpha() and ord(char) > 0x24F and char not in _LATIN_LOOKALIKES
 
 
-def _prepare(image, padding=PADDING, threshold=None):
+def _prepare(image, padding, threshold):
     gray = image.convert("L")
     gray = ImageOps.autocontrast(gray.resize((gray.width * TEXT_SCALE, gray.height * TEXT_SCALE), Image.LANCZOS))
     if threshold:
@@ -61,12 +60,13 @@ def _prepare(image, padding=PADDING, threshold=None):
     return ImageOps.expand(dark_on_light, padding, background).convert("RGBA")
 
 
-async def _recognize(image, language=None):
+def _recognize(image, language):
     writer = DataWriter()
     writer.write_bytes(image.tobytes())
     bitmap = SoftwareBitmap.create_copy_from_buffer(
         writer.detach_buffer(), BitmapPixelFormat.RGBA8, image.width, image.height)
-    return await _engine(language).recognize_async(bitmap)
+    # get() aspetta il risultato senza un ciclo asyncio per ogni testo
+    return _engine(language).recognize_async(bitmap).get()
 
 
 @lru_cache(maxsize=None)

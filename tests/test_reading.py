@@ -57,7 +57,7 @@ class ReadingTest(unittest.TestCase):
         for height in (1440, 1080):
             for path, expected, _ in ORIGINAL_21_9:
                 with self.subTest(path.name, height=height), tempfile.TemporaryDirectory() as folder:
-                    target = Path(folder) / "16-9.png"
+                    target = Path(folder) / "16-9.bmp"      # senza compressione: si scrive e si rilegge più in fretta
                     with Image.open(path) as image:
                         to_16_9(image.convert("RGB"), height).save(target)
                     got = read_match(target)
@@ -149,6 +149,10 @@ class TitleTest(unittest.TestCase):
         self.assertEqual(_battle_royale("RANKED BATTLE ROYALE"), "Ranked")
         self.assertEqual(_battle_royale("BATTLE ROYALE CLASSIFICATA"), "Ranked")
         self.assertEqual(_battle_royale("UNRANKED QUAD"), "Quad")
+
+    def test_casual_comes_before_the_squad_size(self):
+        for title in ("AMATORIALE BATTLE ROYALE QUAD", "CASUAL BATTLE ROYALE QUADS", "AMAT0RIALE BATTLE ROYALE QUAD"):
+            self.assertEqual(_battle_royale(title), "Casual")
 
 
 class DurationTest(unittest.TestCase):

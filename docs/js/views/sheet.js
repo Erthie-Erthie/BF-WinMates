@@ -1,6 +1,6 @@
 // Collegamento con il foglio Google: guida, backup, ripristino, aggiornamento dello script.
 import { send, sheetScript, sheetUrl } from '../data.js';
-import { el, externalLink } from '../dom.js';
+import { el, externalLink, remember, remembered } from '../dom.js';
 import { t, tParts, translated } from '../i18n.js';
 
 const sheetName = ({ sheet_id: id }) => (id ? externalLink(sheetUrl(id), t('foglio Google')) : t('foglio Google'));
@@ -13,19 +13,16 @@ export function backupNotice({ sheet_script_url: connected }) {
       : t('⚠ Non è ancora collegato: le partite sono salvate solo su questo PC. Se il PC si rompe o lo cambi, le perdi.')));
 }
 
-// Dopo il ripristino la pagina si ridisegna: l’esito va ricordato per poterlo mostrare
-let lastRestore = '';
-
 export function restoreFromSheet({ sheet_script_url: connected }, refresh) {
-  const result = el('span', { role: 'status' }, lastRestore);
+  const result = el('span', { role: 'status' }, remembered('restore'));
   const restore = async ({ target: button }) => {
     button.disabled = true;
     result.textContent = t('Ripristino in corso…');
     try {
       const { restored } = await send('restore');
-      if (!restored) lastRestore = t('✓ Nessuna partita da recuperare: quelle del foglio sono già su questo PC.');
-      else if (restored === 1) lastRestore = t('✓ {n} partita recuperata dal foglio.', { n: restored });
-      else lastRestore = t('✓ {n} partite recuperate dal foglio.', { n: restored });
+      if (!restored) remember('restore', t('✓ Nessuna partita da recuperare: quelle del foglio sono già su questo PC.'));
+      else if (restored === 1) remember('restore', t('✓ {n} partita recuperata dal foglio.', { n: restored }));
+      else remember('restore', t('✓ {n} partite recuperate dal foglio.', { n: restored }));
       await refresh();
     } catch (problem) {
       result.textContent = `⚠ ${translated(problem.message)}`;

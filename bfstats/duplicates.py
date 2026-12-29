@@ -10,7 +10,7 @@ stavano ancora salendo. Chi la usa deve aver già controllato il tempo fra i due
 from collections import Counter, defaultdict
 
 from .checks import find_issues
-from .columns import ALL_PLAYER_FIELDS, MATCH_FIELDS, MAX_PLAYERS, PLAYER_FIELDS, player_key
+from .columns import ALL_PLAYER_FIELDS, MATCH_FIELDS, MAX_PLAYERS, PLAYER_FIELDS, is_empty, player_key
 
 _FIELDS = ("duration", "placement", "squad_kills", "squad_damage")
 MIN_EQUAL = 4           # con meno valori in comune non si può esserne certi
@@ -81,7 +81,7 @@ def is_retake(first, second):
     agree = False
     for field in _FIXED_FIELDS:
         a, b = first.get(field), second.get(field)
-        if _is_empty(a) or _is_empty(b):
+        if is_empty(a) or is_empty(b):
             continue
         if a != b:
             return False
@@ -135,7 +135,7 @@ def _pair_players(original, other):
         return match.get(player_key(slot, field))
 
     def empty(match, slot):
-        return all(_is_empty(value(match, slot, field.key)) for field in PLAYER_FIELDS)
+        return all(is_empty(value(match, slot, field.key)) for field in PLAYER_FIELDS)
 
     theirs = [slot for slot in _SLOTS if not empty(other, slot)]
     pairs = {}
@@ -143,7 +143,7 @@ def _pair_players(original, other):
     def pair_by(field):
         for mine in _SLOTS:
             wanted = value(original, mine, field)
-            if mine in pairs or _is_empty(wanted):
+            if mine in pairs or is_empty(wanted):
                 continue
             found = [slot for slot in theirs if slot not in pairs.values() and value(other, slot, field) == wanted]
             if len(found) == 1:
@@ -160,11 +160,7 @@ def _pair_players(original, other):
 
 def _quality(match, nickname):
     issues = find_issues([{**match, "id": "", "date": match.get("date") or "-", "confirmed": ""}], nickname)
-    return -len(issues.get("", [])), sum(not _is_empty(match.get(key)) for key in _READ_KEYS)
-
-
-def _is_empty(value):
-    return value in (None, "")
+    return -len(issues.get("", [])), sum(not is_empty(match.get(key)) for key in _READ_KEYS)
 
 
 def _scores(match):

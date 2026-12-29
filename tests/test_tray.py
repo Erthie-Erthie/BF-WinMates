@@ -7,15 +7,15 @@ from bfstats.config import Config
 
 class HotkeyLabelTest(unittest.TestCase):
     def test_reads_like_the_settings_page(self):
-        self.assertEqual(tray.hotkey_label("Ctrl+F12", "it"), "Ctrl + F12")
-        self.assertEqual(tray.hotkey_label("Ctrl+Shift+NumAdd", "it"), "Ctrl + Maiusc + Num +")
-        self.assertEqual(tray.hotkey_label("Alt+Num7", "en"), "Alt + Num 7")
-        self.assertEqual(tray.hotkey_label("Shift+PageDown", "en"), "Shift + Page Down")
+        self.assertEqual(hotkey.label("Ctrl+F12", "it"), "Ctrl + F12")
+        self.assertEqual(hotkey.label("Ctrl+Shift+NumAdd", "it"), "Ctrl + Maiusc + Num +")
+        self.assertEqual(hotkey.label("Alt+Num7", "en"), "Alt + Num 7")
+        self.assertEqual(hotkey.label("Shift+PageDown", "en"), "Shift + Page Down")
 
     def test_every_key_has_a_label(self):
         for key in [*hotkey.KEYS, *hotkey.MODIFIERS]:
             for language in tray.MESSAGES:
-                self.assertTrue(tray.hotkey_label(key, language))
+                self.assertTrue(hotkey.label(key, language))
 
 
 class MenuTest(unittest.TestCase):

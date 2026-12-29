@@ -16,14 +16,10 @@ from collections import Counter
 from datetime import datetime, timedelta
 
 from .columns import MAX_PLAYERS, MULTIPLAYER_MODES, player_key, slots_used
-from .official import MODES, NoAccount, OfficialError, find_user_id, season_stats
+from .official import MODES, NoAccount, OfficialError, find_user_id, named, season_stats
 from .recorder import CONFIRMED_FIELDS, EARLY, LATE, growth, mode_label
 
-# Dmg_Dealt_Total non comprende i danni ai veicoli: nella Season 5 coincide con Dmg_Dealt_human_Total
-FIELDS = {
-    "played_match_total": "matches", "Dmg_Dealt_Total": "damage", "human_kills_total": "kills",
-    "deaths_total": "deaths", "assists_gm_official": "assists",
-}
+FIELDS = {name: field for field, name in named("matches", "damage", "kills", "deaths", "assists").items()}
 COMPARED = ("kills", "deaths", "assists")
 FREQUENT_MATCHES = 5            # come i compagni abituali dell'interfaccia (FREQUENT_MATCHES in stats.js)
 RETRY = timedelta(days=7)       # dopo quanto si cerca di nuovo un account non trovato

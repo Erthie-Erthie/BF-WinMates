@@ -5,8 +5,9 @@ import { el, table, withDetail } from '../dom.js';
 import * as format from '../format.js';
 import { t } from '../i18n.js';
 import {
-  byWinRate, chosenModes, FREQUENT_MATCHES, frequentTeammates, gamesOf, PRIOR_MATCHES, RANKED, summarize,
+  byWinRate, FREQUENT_MATCHES, frequentTeammates, gamesOf, onlyRanked, PRIOR_MATCHES, summarize,
 } from '../stats.js';
+import { statColumns } from './columns.js';
 import { ranking } from './ranking.js';
 import { damageColumns, damageNote } from './damage.js';
 import { squads } from './team.js';
@@ -45,7 +46,7 @@ export function mates({ matches, allMatches, config, filters }) {
 
   return el('div', { class: 'stack' },
     // Gli RP si confrontano solo fra partite ranked
-    ranking(me, others, mine, { ranked: chosenModes(filters).join() === RANKED }),
+    ranking(me, others, mine, { ranked: onlyRanked(filters) }),
     squads(me, others, matches, mine),
     chartGrid('teammates-altro', [
       {
@@ -70,12 +71,7 @@ function statistics(me, others, mine) {
   return el('div', {}, table([
     { label: t('Giocatore'), text: true, get: (row) => row.name },
     ...RESULTS,
-    { label: t('Punteggio'), get: (row) => row.score, show: format.whole, best: 'max' },
-    { label: t('Kill'), get: (row) => row.kills, show: format.decimal, best: 'max' },
-    { label: t('Morti'), get: (row) => row.deaths, show: format.decimal, best: 'min' },
-    { label: t('Assist'), get: (row) => row.assists, show: format.decimal, best: 'max' },
-    { label: 'K/D', get: (row) => row.killDeath, show: format.ratio, best: 'max' },
-    { label: 'KDA', get: (row) => row.kda, show: format.ratio, best: 'max' },
+    ...statColumns(['score', 'kills', 'deaths', 'assists', 'killDeath', 'kda']),
     ...damageColumns(),
   ], others, { id: 'teammates', pinned: { name: me, ...mine } }),
   damageNote([mine, ...others]),

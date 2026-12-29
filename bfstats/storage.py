@@ -72,18 +72,15 @@ CREATE TABLE IF NOT EXISTS ranked_points (
 """
 
 
+_SAVE_MATCH = "INSERT INTO matches (id, data) VALUES (?, ?) ON CONFLICT (id) DO UPDATE SET data = excluded.data"
+
+
 class Storage:
     def __init__(self, path=DB_PATH):
         self._path = Path(path)
         self._path.parent.mkdir(parents=True, exist_ok=True)
         with closing(self._connect()) as db:
             db.executescript(_SCHEMA)
-            # Colonne aggiunte dopo: gli archivi creati prima non le hanno
-            for table, column in (("renames", "changed_at TEXT NOT NULL DEFAULT ''"),
-                                  ("accounts", "tracked INTEGER NOT NULL DEFAULT 1")):
-                if column.split()[0] not in {row[1] for row in db.execute(f"PRAGMA table_info({table})")}:
-                    db.execute(f"ALTER TABLE {table} ADD COLUMN {column}")
-            _forget_removed_data(db)
 
     def _connect(self):
         return sqlite3.connect(self._path, timeout=10)
@@ -107,10 +104,7 @@ class Storage:
         return json.loads(rows[0][0]) if rows else None
 
     def save_match(self, match):
-        self._execute(
-            "INSERT INTO matches (id, data) VALUES (?, ?) "
-            "ON CONFLICT (id) DO UPDATE SET data = excluded.data",
-            match["id"], json.dumps(match, ensure_ascii=False))
+        self._execute(_SAVE_MATCH, match["id"], json.dumps(match, ensure_ascii=False))
 
     def merge_copy(self, copy_id, original):
         """Toglie la copia e salva l'originale, a cui passano anche i suoi screenshot."""
@@ -150,8 +144,7 @@ class Storage:
         """La partita torna com'era prima dell'unione e lo screenshot diventa una partita sua."""
         with closing(self._connect()) as db, db:
             for match in (restored, separated):
-                db.execute("INSERT INTO matches (id, data) VALUES (?, ?) ON CONFLICT (id) DO UPDATE SET data = excluded.data",
-                           (match["id"], json.dumps(match, ensure_ascii=False)))
+                db.execute(_SAVE_MATCH, (match["id"], json.dumps(match, ensure_ascii=False)))
             db.execute("UPDATE files SET match_id = ? WHERE path = ?", (separated["id"], path))
             db.execute("DELETE FROM retakes WHERE path = ?", (path,))
 
@@ -169,6 +162,14 @@ class Storage:
     # File già esaminati
     def file_stamps(self):
         return dict(self._query("SELECT path, stamp FROM files"))
+
+    # PRAGMA user_version, un numero che SQLite tiene nel file del database e che parte da 0
+    def casual_checked(self):
+        """Se le partite amatoriali salvate come Quad sono già state cercate (old_casual.py)."""
+        return self._query("PRAGMA user_version")[0][0] >= 1
+
+    def set_casual_checked(self):
+        self._execute("PRAGMA user_version = 1")
 
     def file_matches(self):
         """{percorso: id della partita} dei file diventati una partita."""
@@ -293,17 +294,3 @@ class Storage:
 
 def _now():
     return datetime.now().isoformat(timespec="seconds")
-
-
-# Dati tolti dal programma (chiesto dall'utente il 22/12/2026): i danni ai veicoli dei giocatori
-REMOVED_SUFFIX = "vehicle_damage"
-
-
-def _forget_removed_data(db):
-    """Toglie dalle partite e dai danni salvati i dati che il programma non usa più."""
-    with db:
-        for table in ("matches", "damage_events"):
-            rows = db.execute(f"SELECT id, data FROM {table} WHERE data LIKE ?", (f"%{REMOVED_SUFFIX}%",)).fetchall()
-            for row_id, data in rows:
-                kept = {key: value for key, value in json.loads(data).items() if not key.endswith(REMOVED_SUFFIX)}
-                db.execute(f"UPDATE {table} SET data = ? WHERE id = ?", (json.dumps(kept, ensure_ascii=False), row_id))

@@ -16,6 +16,13 @@ KEYS = {
     "PrintScreen": 0x2C, "Pause": 0x13, "ScrollLock": 0x91, "Insert": 0x2D, "Delete": 0x2E,
     "Home": 0x24, "End": 0x23, "PageUp": 0x21, "PageDown": 0x22,
 }
+# Come si leggono sulla tastiera (gli stessi nomi di docs/js/views/capture.js)
+_KEY_NAMES = {
+    "it": {"Shift": "Maiusc", "PrintScreen": "Stamp", "Pause": "Pausa", "ScrollLock": "Bloc Scorr", "Insert": "Ins",
+           "Delete": "Canc", "End": "Fine", "PageUp": "Pag su", "PageDown": "Pag giù"},
+    "en": {"PrintScreen": "Print Screen", "ScrollLock": "Scroll Lock", "PageUp": "Page Up", "PageDown": "Page Down"},
+}
+_NUMPAD = {"NumAdd": "Num +", "NumSubtract": "Num −", "NumMultiply": "Num *", "NumDivide": "Num /", "NumDecimal": "Num ."}
 _NO_REPEAT = 0x4000         # tenendo premuto non si ripete
 _WM_HOTKEY, _WM_QUIT = 0x0312, 0x0012
 _user32, _kernel32 = ctypes.windll.user32, ctypes.windll.kernel32
@@ -34,6 +41,20 @@ def parse(text):
     for part in parts[:-1]:
         modifiers |= MODIFIERS[part]
     return modifiers, KEYS[parts[-1]]
+
+
+def label(text, language):
+    """"Ctrl+Shift+NumAdd" -> "Ctrl + Maiusc + Num +", come nelle Impostazioni."""
+    names = _KEY_NAMES.get(language, _KEY_NAMES["en"])
+
+    def part_label(part):
+        if part in _NUMPAD:
+            return _NUMPAD[part]
+        if part.startswith("Num") and part[3:].isdigit():
+            return f"Num {part[3:]}"
+        return names.get(part, part)
+
+    return " + ".join(part_label(part) for part in text.split("+"))
 
 
 class Hotkey:

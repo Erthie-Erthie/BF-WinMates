@@ -1,5 +1,4 @@
 """Post-partita: dati, partite a confronto, disegno e apertura della correzione."""
-import json
 import tempfile
 import threading
 import unittest
@@ -7,14 +6,14 @@ from datetime import datetime, timedelta
 from pathlib import Path
 from unittest.mock import Mock, patch
 
-from PIL import Image
+from PIL import Image, ImageColor
 
 from bfstats import config as config_module
 from bfstats import capture, overlay, page_window, post_match, screen, shutter
 from bfstats.app import App
 from bfstats.config import Config
 from bfstats.hotkey import HotkeyError
-from bfstats.post_match_picture import PETALS, TEXTS, VIEWS, picture, place, standings
+from bfstats.post_match_picture import _MINE, PETALS, TEXTS, VIEWS, picture, place, standings
 from bfstats.storage import Storage
 from tests.test_logic import make_match
 
@@ -92,22 +91,37 @@ class PictureTest(unittest.TestCase):
         empty = post_match.summary({"p1_name": "Io"})
         for matches in ([full], [full] * 4, [empty, full], [multiplayer] * 2):
             shown = [post_match.with_usual(i, matches) for i in range(min(post_match.SHOWN, len(matches)))]
-            for language, view in (("it", VIEWS[0]), ("en", PETALS), ("xx", "?")):
-                for status in (("T", "D", "ok"), ("T", "D " * 200, "problem"), None):
-                    heights = set()
-                    for selected in range(len(shown)):
-                        with self.subTest(mode=matches[0]["mode"], selected=selected, language=language, status=status and status[2]):
-                            draw = lambda hovered=None: picture(shown, selected, status, language, "Ctrl+F11", True, view, 1, hovered)
-                            image, areas = draw()
-                            heights.add(image.height)
-                            choices = {f"match:{i}" for i in range(len(shown))} | {f"view:{name}" for name in VIEWS}
-                            hints = {name for name in areas if name.startswith(overlay.HINT)}
-                            self.assertEqual({"title", "close", "correct", "resize"} | choices, set(areas) - hints)
-                            for name in hints | choices:
-                                self.assertNotEqual(image, draw(name)[0])
-                            for left, top, right, bottom in areas.values():
-                                self.assertTrue(0 <= left < right <= image.width and 0 <= top < bottom <= image.height)
-                    self.assertEqual(1, len(heights))       # cambiando partita la finestra non si muove
+            # Lingua, vista e stato non dipendono l'uno dall'altro: basta che ogni valore sia disegnato una volta
+            for language, view, status in (("it", VIEWS[0], ("T", "D", "ok")), ("en", PETALS, ("T", "D " * 200, "problem")),
+                                           ("xx", "?", None)):
+                heights = set()
+                for selected in range(len(shown)):
+                    with self.subTest(mode=matches[0]["mode"], selected=selected, language=language, status=status and status[2]):
+                        draw = lambda hovered=None: picture(shown, selected, status, language, "Ctrl+F11", True, view, 1, hovered)
+                        image, areas = draw()
+                        heights.add(image.height)
+                        choices = {f"match:{i}" for i in range(len(shown))} | {f"view:{name}" for name in VIEWS}
+                        hints = {name for name in areas if name.startswith(overlay.HINT)}
+                        self.assertEqual({"title", "close", "correct", "resize"} | choices, set(areas) - hints)
+                        for name in hints | choices:
+                            self.assertNotEqual(image, draw(name)[0])
+                        for left, top, right, bottom in areas.values():
+                            self.assertTrue(0 <= left < right <= image.width and 0 <= top < bottom <= image.height)
+                self.assertEqual(1, len(heights))       # cambiando partita la finestra non si muove
+
+    def test_petals_of_the_teammates_have_the_average_of_the_user(self):
+        """Un arco arancione su ogni teammate, solo se la media dell'utente si conosce."""
+        def orange_beside_the_user(count):
+            matches = [post_match.summary({**make_match(), **DAMAGE})] * count
+            shown = [post_match.with_usual(0, matches)]
+            image, areas = picture(shown, 0, None, "it", "", False, PETALS)
+            left, top, _, _ = areas[f"{overlay.HINT}1-damage"]          # il petalo in alto a sinistra
+            _, _, right, bottom = areas[f"{overlay.HINT}1-assists"]     # e quello in basso a destra
+            flower = image.crop((left, top, right, bottom)).convert("RGB")
+            return sum(pixel == ImageColor.getrgb(_MINE) for pixel in flower.getdata())
+
+        self.assertEqual(0, orange_beside_the_user(1))
+        self.assertGreater(orange_beside_the_user(5), 50)
 
 
 class ShutterTest(unittest.TestCase):
@@ -191,12 +205,6 @@ class FlowTest(unittest.TestCase):
         toast.assert_called_once()
         shown.assert_not_called()
 
-    def test_on_even_if_the_first_version_saved_it_off(self):
-        """La 1.3.0 lo teneva spento se non lo si attivava; dopo, vale la scelta dell'utente."""
-        path = self.root / "config.json"
-        for stored, expected in (({}, True), ({"post_match": False, "post_match_hotkey": "Ctrl+F11"}, True), ({"post_match": False}, False)):
-            path.write_text(json.dumps(stored), encoding="utf-8")
-            self.assertEqual(expected, config_module.load(path).post_match)
 
     def test_opens_again_for_a_screenshot_already_taken(self):
         self.storage.save_match({**make_match(mode="Duo"), "id": "p-1", "date": "2026-12-20", "time": "21:00"})

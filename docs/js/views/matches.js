@@ -4,14 +4,14 @@ import { card, closeButton, el, table } from '../dom.js';
 import * as format from '../format.js';
 import { t, translated } from '../i18n.js';
 import {
-  filterMatches, isRanked, isWin, MULTIPLAYER_MODES, players, RANKED, SCREENSHOT_MODES, SQUAD_SIZE,
+  CASUAL, filterMatches, isRanked, isWin, MULTIPLAYER_MODES, players, RANKED, SCREENSHOT_MODES, SQUAD_SIZE,
 } from '../stats.js';
 import { teammateDamages } from './damage.js';
 import { matchBadge, playedOn } from './overview.js';
 import { rankedSeason } from './ranked.js';
 
-// Le battle royale, ranked comprese ('Solo' come in recorder.mode_label); tutto il resto è multiplayer
-const BATTLE_ROYALE = [...SCREENSHOT_MODES, 'Solo', RANKED];
+// Le battle royale, ranked e amatoriali comprese ('Solo' come in recorder.mode_label); tutto il resto è multiplayer
+const BATTLE_ROYALE = [...SCREENSHOT_MODES, 'Solo', RANKED, CASUAL];
 const isBattleRoyale = ({ mode }) => BATTLE_ROYALE.includes(mode);
 const CATEGORIES = {
   all: { label: t('Tutte'), keep: () => true },

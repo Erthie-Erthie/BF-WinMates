@@ -12,7 +12,7 @@ from pathlib import Path
 
 from PIL import Image
 
-from . import page_window
+from . import hotkey, page_window, win32
 from .config import NAME, PROJECT_DIR
 
 # I testi del menu, nella lingua scelta nella pagina (come gli avvisi di capture.py)
@@ -22,20 +22,8 @@ MESSAGES = {
     "en": {"open": "Open BF WinMates in your browser", "folder": "Open the screenshots folder",
            "hotkey": "Screenshot hotkey: {key}", "quit": "Exit BF WinMates"},
 }
-# Come si leggono sulla tastiera i tasti di hotkey.KEYS (gli stessi nomi di docs/js/views/capture.js)
-_KEY_NAMES = {
-    "it": {"Shift": "Maiusc", "PrintScreen": "Stamp", "Pause": "Pausa", "ScrollLock": "Bloc Scorr", "Insert": "Ins",
-           "Delete": "Canc", "End": "Fine", "PageUp": "Pag su", "PageDown": "Pag giù"},
-    "en": {"PrintScreen": "Print Screen", "ScrollLock": "Scroll Lock", "PageUp": "Page Up", "PageDown": "Page Down"},
-}
-_NUMPAD = {"NumAdd": "Num +", "NumSubtract": "Num −", "NumMultiply": "Num *", "NumDivide": "Num /", "NumDecimal": "Num ."}
 
-# Una copia propria di user32: i tipi degli argomenti dichiarati qui non toccano quelli degli altri moduli
-_user32 = ctypes.WinDLL("user32")
-_shell32 = ctypes.WinDLL("shell32")
-_kernel32 = ctypes.WinDLL("kernel32")
-_LRESULT = ctypes.c_ssize_t
-_WNDPROC = ctypes.WINFUNCTYPE(_LRESULT, wintypes.HWND, wintypes.UINT, wintypes.WPARAM, wintypes.LPARAM)
+_user32, _shell32 = win32.user32, ctypes.WinDLL("shell32")
 
 _WM_DESTROY, _WM_CLOSE, _WM_NULL = 0x2, 0x10, 0x0
 _WM_LBUTTONUP, _WM_RBUTTONUP = 0x202, 0x205
@@ -61,23 +49,6 @@ class _NotifyIconData(ctypes.Structure):
                 ("dwInfoFlags", wintypes.DWORD), ("guidItem", ctypes.c_byte * 16), ("hBalloonIcon", wintypes.HICON)]
 
 
-class _WndClass(ctypes.Structure):
-    _fields_ = [("cbSize", wintypes.UINT), ("style", wintypes.UINT), ("lpfnWndProc", ctypes.c_void_p),
-                ("cbClsExtra", ctypes.c_int), ("cbWndExtra", ctypes.c_int), ("hInstance", wintypes.HINSTANCE),
-                ("hIcon", wintypes.HICON), ("hCursor", wintypes.HANDLE), ("hbrBackground", wintypes.HBRUSH),
-                ("lpszMenuName", wintypes.LPCWSTR), ("lpszClassName", wintypes.LPCWSTR), ("hIconSm", wintypes.HICON)]
-
-
-_user32.DefWindowProcW.argtypes = [wintypes.HWND, wintypes.UINT, wintypes.WPARAM, wintypes.LPARAM]
-_user32.DefWindowProcW.restype = _LRESULT
-_user32.RegisterClassExW.argtypes = [ctypes.POINTER(_WndClass)]
-_user32.CreateWindowExW.argtypes = [wintypes.DWORD, wintypes.LPCWSTR, wintypes.LPCWSTR, wintypes.DWORD, ctypes.c_int,
-                                    ctypes.c_int, ctypes.c_int, ctypes.c_int, wintypes.HWND, wintypes.HMENU,
-                                    wintypes.HINSTANCE, wintypes.LPVOID]
-_user32.CreateWindowExW.restype = wintypes.HWND
-_user32.SetWindowLongPtrW.argtypes = [wintypes.HWND, ctypes.c_int, ctypes.c_void_p]
-_user32.DestroyWindow.argtypes = [wintypes.HWND]
-_user32.PostMessageW.argtypes = [wintypes.HWND, wintypes.UINT, wintypes.WPARAM, wintypes.LPARAM]
 _user32.RegisterWindowMessageW.argtypes = [wintypes.LPCWSTR]
 _user32.RegisterWindowMessageW.restype = wintypes.UINT
 _user32.SetThreadDpiAwarenessContext.argtypes = [ctypes.c_void_p]
@@ -95,21 +66,6 @@ _user32.TrackPopupMenu.argtypes = [wintypes.HMENU, wintypes.UINT, ctypes.c_int, 
 _user32.DestroyMenu.argtypes = [wintypes.HMENU]
 _user32.SetForegroundWindow.argtypes = [wintypes.HWND]
 _shell32.Shell_NotifyIconW.argtypes = [wintypes.DWORD, ctypes.POINTER(_NotifyIconData)]
-_kernel32.GetModuleHandleW.restype = wintypes.HMODULE
-
-
-def hotkey_label(text, language):
-    """"Ctrl+Shift+NumAdd" -> "Ctrl + Maiusc + Num +", come nelle Impostazioni."""
-    names = _KEY_NAMES.get(language, _KEY_NAMES["en"])
-
-    def label(part):
-        if part in _NUMPAD:
-            return _NUMPAD[part]
-        if part.startswith("Num") and part[3:].isdigit():
-            return f"Num {part[3:]}"
-        return names.get(part, part)
-
-    return " + ".join(label(part) for part in text.split("+"))
 
 
 def menu_items(config, hotkey_active):
@@ -117,7 +73,7 @@ def menu_items(config, hotkey_active):
     texts = MESSAGES.get(config.language, MESSAGES["en"])
     items = [(_OPEN, texts["open"], True), (_FOLDER, texts["folder"], Path(config.screenshots_dir).is_dir())]
     if hotkey_active:       # solo un promemoria: non si può scegliere
-        items += [None, (_HOTKEY, texts["hotkey"].format(key=hotkey_label(config.capture_hotkey, config.language)), False)]
+        items += [None, (_HOTKEY, texts["hotkey"].format(key=hotkey.label(config.capture_hotkey, config.language)), False)]
     return items + [None, (_QUIT, texts["quit"], True)]
 
 
@@ -158,7 +114,6 @@ class Tray:
 
     def _run(self, ready):
         _user32.SetThreadDpiAwarenessContext(_PER_MONITOR_AWARE)
-        instance = _kernel32.GetModuleHandleW(None)
         icon = _make_icon()
         restarted = _user32.RegisterWindowMessageW("TaskbarCreated")       # Esplora risorse riavviato
         data = _NotifyIconData()
@@ -185,22 +140,17 @@ class Tray:
                 return 0
             return _user32.DefWindowProcW(window, message, wparam, lparam)
 
-        callback = _WNDPROC(procedure)      # va tenuto finché la finestra esiste
-        _register_class(instance)
         # Una finestra mai mostrata, che riceve i clic sull'icona. Non "solo messaggi" (HWND_MESSAGE): quelle non
         # ricevono TaskbarCreated
-        window = _user32.CreateWindowExW(0, _CLASS_NAME, NAME, 0, 0, 0, 0, 0, None, None, instance, None)
-        _user32.SetWindowLongPtrW(window, -4, ctypes.cast(callback, ctypes.c_void_p))
+        window = win32.create_window(_CLASS_NAME, 0, 0, title=NAME)
+        callback = win32.set_procedure(window, procedure)      # va tenuto finché la finestra esiste
         data.cbSize, data.hWnd, data.uID = ctypes.sizeof(_NotifyIconData), window, 1
         data.uFlags, data.uCallbackMessage, data.hIcon, data.szTip = (
             _NIF_MESSAGE | _NIF_ICON | _NIF_TIP, _WM_CALLBACK, icon, NAME)
         show()
         self._window = window
         ready.set()
-        message = wintypes.MSG()
-        while _user32.GetMessageW(ctypes.byref(message), None, 0, 0) > 0:
-            _user32.TranslateMessage(ctypes.byref(message))
-            _user32.DispatchMessageW(ctypes.byref(message))
+        win32.run_messages()
         if icon:
             _user32.DestroyIcon(icon)
         del callback
@@ -247,16 +197,3 @@ def _make_icon():
     data = buffer.getvalue()
     return _user32.CreateIconFromResourceEx(data, len(data), True, _ICON_VERSION, size, size, 0)
 
-
-_registered = threading.Lock()
-_class_ready = False
-
-
-def _register_class(instance):
-    global _class_ready
-    with _registered:
-        if not _class_ready:
-            default = ctypes.cast(_user32.DefWindowProcW, ctypes.c_void_p)
-            _user32.RegisterClassExW(ctypes.byref(_WndClass(ctypes.sizeof(_WndClass), 0, default, 0, 0, instance,
-                                                            None, None, None, None, _CLASS_NAME, None)))
-            _class_ready = True

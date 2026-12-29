@@ -13,7 +13,7 @@ class FeedbackTest(unittest.TestCase):
         self.error = None
         self.requests = []
         for target, name, value in (
-                (feedback, "FORM_ID", "modulo"), (feedback, "FIELD", "entry.1"),
+                (feedback, "ADDRESS", self.answer_url), (feedback, "FIELD", "entry.1"),
                 (feedback.updates, "status", lambda: {"installed": {"version": "1.2.3"}}),
                 (feedback.urllib.request, "urlopen", self.urlopen)):
             patcher = patch.object(target, name, value)
@@ -52,11 +52,6 @@ class FeedbackTest(unittest.TestCase):
         with self.assertRaisesRegex(feedback.FeedbackError, "connessione"):
             feedback.send("ciao")
 
-    def test_not_available_without_a_form(self):
-        with patch.object(feedback, "FORM_ID", ""):
-            self.assertFalse(feedback.is_available())
-            with self.assertRaises(feedback.FeedbackError):
-                feedback.send("ciao")
 
 
 if __name__ == "__main__":

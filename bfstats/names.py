@@ -25,6 +25,8 @@ class NameBook:
             for match in matches for key in NAME_KEYS if match.get(key)
         }
         self._known.update({skeleton(old): new for old, new in (renames or {}).items()})
+        if my_name:     # anche prima che una partita salvata lo contenga: serve a riconoscerlo in una scheda non sua
+            self._known[skeleton(my_name)] = my_name
         self._taught = set((renames or {}).values())
 
     def apply(self, match):
@@ -38,7 +40,7 @@ class NameBook:
         # lo screenshot è di un compagno, che può avere un nick simile (per esempio lo stesso clan).
         read_name = match.get(NAME_KEYS[0]) or ""
         is_elsewhere = self._my_name in [match.get(key) for key in NAME_KEYS[1:]]
-        if self._my_name and not is_elsewhere and _similarity(read_name, self._my_name) >= MIN_SIMILARITY:
+        if self._my_name and not is_elsewhere and similar(read_name, self._my_name):
             match[NAME_KEYS[0]] = self._my_name
         _put_first(match, self._my_name)
 

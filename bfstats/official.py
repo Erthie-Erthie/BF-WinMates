@@ -24,15 +24,34 @@ MIN_INTERVAL = timedelta(minutes=4)
 MODES = {"GraniteSquad0": "Quad", "GraniteDuo0": "Duo", "GraniteRapidTrio0": "Trio"}     # quelle con lo screenshot
 # Qui la fonte conta meno partite del vero (es. più top 3 che partite giocate)
 UNRELIABLE_SEASONS = {"Season1", "Season2"}
-FIELDS = {
-    "played_match_total": "matches",
-    "won_match_total": "wins",
-    "top3_br_total": "top3",                # dalla stagione 2
-    "human_kills_total": "kills",
-    "deaths_total": "deaths",
-    "assists_gm_official": "assists",       # dalla stagione 3
-    "score_total": "score",
+# Come la fonte chiama ogni totale: l'unico posto in cui stanno questi nomi (li usano anche recorder.py e damage.py)
+NAMES = {
+    "matches": "played_match_total",
+    "wins": "won_match_total",
+    "kills": "human_kills_total",
+    "deaths": "deaths_total",
+    "assists": "assists_gm_official",       # dalla stagione 3
+    "score": "score_total",
+    "seconds": "tp_level",                  # tempo giocato, c'è in ogni stagione (tp_gm_all solo dalla terza)
+    # Solo nelle battle royale: ogni piazzamento comprende i precedenti (chi vince è anche fra i primi 10)
+    "top2": "toptwo_gm_all",
+    "top3": "top3_br_total",                # dalla stagione 2
+    "top5": "topfive_gm_all",
+    "top10": "topten_gm_all",
+    # Nelle battle royale kill e assist comprendono anche i nemici abbattuti e poi rianimati: la schermata di fine
+    # partita conta solo quelli confermati (Quad Season 5: 3536 kill confermate su 3965)
+    "confirmed_kills": "killconfirm_human_y_total",
+    "confirmed_assists": "assistconfirm_human_y_total",
+    "damage": "Dmg_Dealt_Total",    # senza i danni ai veicoli: nella Season 5 coincide con Dmg_Dealt_human_Total
 }
+
+
+def named(*fields):
+    """{campo: nome nella fonte} per questi campi, nell'ordine dato."""
+    return {field: NAMES[field] for field in fields}
+
+
+FIELDS = {name: field for field, name in named("matches", "wins", "top3", "kills", "deaths", "assists", "score").items()}
 
 
 class OfficialError(ValueError):

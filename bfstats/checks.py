@@ -2,8 +2,8 @@
 from bisect import bisect_right
 
 from .columns import (
-    BATTLE_ROYALE_FIELDS, BY_KEY, CONFIRMED, MULTIPLAYER_FIELDS, PLAYER_FIELDS, PLAYER_NUMBERS, RANKED, SQUAD_SIZE,
-    foreign_name_slots, is_multiplayer, player_key, slots_used)
+    BATTLE_ROYALE_FIELDS, BY_KEY, CASUAL, CONFIRMED, MULTIPLAYER_FIELDS, PLAYER_FIELDS, PLAYER_NUMBERS, RANKED,
+    SQUAD_SIZE, foreign_name_slots, is_empty, is_multiplayer, player_key, slots_used)
 
 
 def find_issues(matches, my_name=""):
@@ -31,10 +31,6 @@ def _issue(field, message):
     return {"field": field, "message": message}
 
 
-def _is_missing(match, key):
-    return match.get(key) in (None, "")
-
-
 WEAPONS_VIEW = ('Screenshot fatto con le armi al posto dei numeri: mancano punteggio, kill, morti, assist e specialità. '
                 'I tuoi arrivano dai totali ufficiali, se il programma era aperto mentre giocavi. La prossima volta premi '
                 'F ("View stats") prima dello screenshot; se ti va bene così, conferma la partita.')
@@ -44,14 +40,14 @@ def weapons_view_slots(match):
     """I giocatori presenti (con nome o livello) ma senza nessun numero. Se sono almeno due lo screenshot mostrava
     le armi: una scheda vuota ha comunque i suoi numeri (100, 0, 2, 0)."""
     slots = [slot for slot in range(1, slots_used(match) + 1)
-             if not all(_is_missing(match, player_key(slot, field)) for field in ("name", "level"))
-             and all(_is_missing(match, player_key(slot, field)) for field in PLAYER_NUMBERS)]
+             if not all(is_empty(match.get(player_key(slot, field))) for field in ("name", "level"))
+             and all(is_empty(match.get(player_key(slot, field))) for field in PLAYER_NUMBERS)]
     return slots if len(slots) >= 2 else []
 
 
 def players_present(match):
     """Quanti giocatori ha la partita: quelli con almeno un dato."""
-    return sum(any(not _is_missing(match, player_key(slot, field.key)) for field in PLAYER_FIELDS)
+    return sum(any(not is_empty(match.get(player_key(slot, field.key))) for field in PLAYER_FIELDS)
                for slot in range(1, slots_used(match) + 1))
 
 
@@ -70,14 +66,14 @@ def _squad_complete(match):
     if small_squad(match):
         return True
     kills = [match.get(player_key(slot, "kills")) for slot in range(1, slots_used(match) + 1)]
-    known = [value for value in kills if value not in (None, "")]
-    return bool(known) and match.get("squad_kills") not in (None, "") and sum(known) == match["squad_kills"]
+    known = [value for value in kills if not is_empty(value)]
+    return bool(known) and not is_empty(match.get("squad_kills")) and sum(known) == match["squad_kills"]
 
 
 def _missing_values(match):
     required = ["date", *(MULTIPLAYER_FIELDS if is_multiplayer(match) else BATTLE_ROYALE_FIELDS)]
     for key in required:
-        if _is_missing(match, key):
+        if is_empty(match.get(key)):
             yield _issue(key, f"Manca: {BY_KEY[key].label}")
     weapons = weapons_view_slots(match)
     if weapons:
@@ -88,7 +84,7 @@ def _missing_values(match):
                   if (slot not in weapons or field.key in ("name", "level"))
                   and (slot not in foreign or field.key != "name")]
         keys = [player_key(slot, field) for field in fields]
-        missing = [key for key in keys if _is_missing(match, key)]
+        missing = [key for key in keys if is_empty(match.get(key))]
         if len(missing) == len(keys):
             if not _squad_complete(match):
                 yield _issue(keys[0], f"Manca il giocatore {slot} su {slots_used(match)}")
@@ -98,7 +94,7 @@ def _missing_values(match):
 
 
 def _unknown_mode(match):
-    if match.get("mode") and match["mode"] not in (*SQUAD_SIZE, RANKED) and not is_multiplayer(match):
+    if match.get("mode") and match["mode"] not in (*SQUAD_SIZE, RANKED, CASUAL) and not is_multiplayer(match):
         yield _issue("mode", f"Modalità non riconosciuta: {match['mode']}")
 
 

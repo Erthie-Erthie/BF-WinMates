@@ -9,19 +9,13 @@ import re
 from datetime import datetime, timedelta
 
 from .columns import CONFIRMED, MULTIPLAYER_MODES, PLAYER_NUMBERS, VICTORY
-from .official import season_stats
+from .official import named, season_stats
 
-COUNTS = {
-    "matches": "played_match_total", "wins": "won_match_total", "kills": "human_kills_total",
-    "deaths": "deaths_total", "assists": "assists_gm_official", "score": "score_total",
-    "seconds": "tp_level",      # tempo giocato, c'è in ogni stagione (tp_gm_all solo dalla terza)
-}
-# Solo nelle battle royale: ognuno comprende i precedenti (chi vince è anche fra i primi 10)
-PLACINGS = {"top2": "toptwo_gm_all", "top3": "top3_br_total", "top5": "topfive_gm_all", "top10": "topten_gm_all"}
-PLACING_LIMITS = {"wins": 1, "top2": 2, "top3": 3, "top5": 5, "top10": 10}
-# Nelle battle royale kill e assist dei totali sopra comprendono anche i nemici abbattuti e poi rianimati: la schermata
-# di fine partita conta solo quelli confermati (Quad Season 5: 3536 kill confermate su 3965)
-CONFIRMED_FIELDS = {"confirmed_kills": "killconfirm_human_y_total", "confirmed_assists": "assistconfirm_human_y_total"}
+# {campo: nome nella fonte} (official.NAMES)
+COUNTS = named("matches", "wins", "kills", "deaths", "assists", "score", "seconds")
+PLACING_LIMITS = {"top2": 2, "top3": 3, "top5": 5, "top10": 10}
+PLACINGS = named(*PLACING_LIMITS)           # solo nelle battle royale
+CONFIRMED_FIELDS = named("confirmed_kills", "confirmed_assists")    # solo nelle battle royale: vedi official.NAMES
 BATTLE_ROYALE = {
     "GraniteSquad0": "Quad", "GraniteDuo0": "Duo", "GraniteSolo0": "Solo", "GraniteRapidTrio0": "Trio",
 }

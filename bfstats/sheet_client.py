@@ -33,8 +33,9 @@ class Table:
 
     def written(self, row):
         """Le celle da scrivere: con l'apostrofo davanti un testo resta testo. Il foglio non lo mostra e
-        non lo restituisce, quindi il confronto con le righe lette si fa con cells."""
-        return [f"'{cell}" if column.kind == "text" and cell.startswith(FORMULA_START) else cell
+        non lo restituisce, quindi il confronto con le righe lette si fa con cells. L'id resta com'è: lo script
+        cerca la riga con quel valore (un nickname può cominciare con un trattino) e la sua colonna è già testo."""
+        return [f"'{cell}" if column.kind == "text" and column.key != "id" and cell.startswith(FORMULA_START) else cell
                 for column, cell in zip(self.columns, self.cells(row))]
 
     @property

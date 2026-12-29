@@ -4,11 +4,12 @@ import os
 import subprocess
 import sys
 import threading
+from ctypes import wintypes
 from datetime import datetime
 from pathlib import Path
 
 from . import config as config_module
-from . import damage, feedback, official, page_window, recorder, recycle_bin, sheet_client, sheets, updates
+from . import damage, official, old_casual, page_window, recorder, recycle_bin, sheet_client, sheets, updates
 from .capture import MESSAGES, Capturer
 from .checks import find_issues
 from .columns import COLUMNS, EDITABLE, NAME_KEYS, parse_value
@@ -20,6 +21,10 @@ from .tray import Tray
 
 WATCH_SECONDS = 5 * 60
 THREAD_MODE_BACKGROUND_BEGIN = 0x00010000
+# Copia propria di kernel32: senza questi tipi, a 64 bit, l'handle del thread arriva troncato e la chiamata fallisce
+_kernel32 = ctypes.WinDLL("kernel32")
+_kernel32.GetCurrentThread.restype = wintypes.HANDLE
+_kernel32.SetThreadPriority.argtypes = [wintypes.HANDLE, ctypes.c_int]
 _EXPECTED = {"date": "serve una data, per esempio 2026-12-13", "time": "serve un orario, per esempio 18:30"}
 
 _FOLDER_DIALOG = """
@@ -81,7 +86,6 @@ class App:
             "correction": self._correction(),
             "script_outdated": self.updater.script_outdated,
             "version": updates.status(),
-            "feedback": feedback.is_available(),
         }
 
     def ask_correction(self, path, match_id=None):
@@ -95,7 +99,11 @@ class App:
         if not self._to_correct:
             return None
         path, match_id = self._to_correct
-        return {"id": match_id or self.storage.file_matches().get(path)}
+        match_id = match_id or self.storage.file_matches().get(path)
+        if not match_id and any(entry["file"] == path for entry in self.storage.rejected_files()):
+            self.correction_opened()        # screenshot scartato: non diventerà mai una partita
+            return None
+        return {"id": match_id}
 
     def correction_opened(self):
         self._to_correct = None
@@ -278,8 +286,7 @@ class App:
 def _yield_to_game():
     """Il lavoro in sottofondo cede processore, disco e memoria al gioco: priorità bassa, solo per questo thread
     (il tasto rapido e lo screenshot restano pronti)."""
-    kernel32 = ctypes.windll.kernel32
-    kernel32.SetThreadPriority(kernel32.GetCurrentThread(), THREAD_MODE_BACKGROUND_BEGIN)
+    _kernel32.SetThreadPriority(_kernel32.GetCurrentThread(), THREAD_MODE_BACKGROUND_BEGIN)
 
 
 class Updater:
@@ -368,6 +375,21 @@ class Updater:
         if joined:
             self.status["text"] += (", 1 screenshot unito a un'altra partita: controlla in Controlli" if joined == 1
                                     else f", {joined} screenshot uniti ad altre partite: controlla in Controlli")
+        self._fix_old_casual()
+
+    def _fix_old_casual(self):
+        text = self.status["text"]
+
+        def progress(done, total):
+            self.status["text"] = f"Ricerca delle partite Casual fra le Quad: {done + 1} di {total}…"
+
+        try:
+            fixed = old_casual.fix(self._storage, progress)
+        finally:
+            self.status["text"] = text
+        if fixed:
+            self.status["text"] += (", 1 partita Quad riconosciuta come Casual" if fixed == 1
+                                    else f", {fixed} partite Quad riconosciute come Casual")
 
     def _merge_duplicates(self):
         merged = len(merge_duplicates(self._storage))

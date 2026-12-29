@@ -2,7 +2,8 @@
 import { card, el, table, withDetail } from '../dom.js';
 import * as format from '../format.js';
 import { t } from '../i18n.js';
-import { SCREENSHOT_MODES, gamesOf, summarize } from '../stats.js';
+import { SCREENSHOT_MODES, gamesOf, officialSummary, summarize } from '../stats.js';
+import { statColumns } from './columns.js';
 
 const seasonNumber = (name) => Number(name.replace(/\D/g, ''));
 
@@ -26,7 +27,7 @@ export function officialView({ allMatches, official, config }) {
         { label: t('Modalità'), text: true, get: (row) => row.mode },
         ...OFFICIAL_COLUMNS,
       ], seasons.flatMap((season) => SCREENSHOT_MODES.filter((mode) => totals[season][mode]?.matches)
-        .map((mode) => ({ season, mode, ...perGame(totals[season][mode]) }))), { id: 'storico' })));
+        .map((mode) => ({ season, mode, ...officialSummary([totals[season][mode]]) }))), { id: 'storico' })));
 }
 
 const OFFICIAL_COLUMNS = [
@@ -36,26 +37,14 @@ const OFFICIAL_COLUMNS = [
     show: (value, row) => withDetail(format.percent(value), ` ${format.whole(row.wins)}`),
   },
   { label: 'Top 3', get: (row) => row.top3Rate, show: format.percent },
-  { label: t('Kill'), get: (row) => row.kills, show: format.decimal },
-  { label: t('Morti'), get: (row) => row.deaths, show: format.decimal },
-  { label: t('Assist'), get: (row) => row.assists, show: format.decimal },
-  { label: t('Punteggio'), get: (row) => row.score, show: format.whole },
+  ...statColumns(['kills', 'deaths', 'assists', 'score'], { starred: false }),
 ];
-
-function perGame(total = {}) {
-  const rate = (field) => total[field] / total.matches;     // dato assente -> "–"
-  return {
-    matches: total.matches ?? 0, wins: total.wins ?? 0,
-    winRate: rate('wins'), top3Rate: rate('top3'), kills: rate('kills'),
-    deaths: rate('deaths'), assists: rate('assists'), score: rate('score'),
-  };
-}
 
 const summarizeScreenshots = (matches, mode, name) =>
   summarize(gamesOf(name, matches.filter((match) => match.mode === mode)));
 
 function modeCard(mode, season, total, screenshots) {
-  const rows = [{ source: t('Ufficiale'), ...perGame(total) }, { source: t('Screenshot'), ...screenshots }];
+  const rows = [{ source: t('Ufficiale'), ...officialSummary(total ? [total] : []) }, { source: t('Screenshot'), ...screenshots }];
   return card(t('{mode}, stagione {n}', { mode, n: seasonNumber(season) }),
     t('Medie a partita: più screenshot importi, più le due righe dovrebbero avvicinarsi.'),
     table([{ label: t('Fonte'), text: true, get: (row) => row.source }, ...OFFICIAL_COLUMNS], rows, { id: `ufficiali-${mode}` }));

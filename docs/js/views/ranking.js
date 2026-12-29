@@ -1,25 +1,19 @@
 // La risposta principale della scheda Teammates: chi gioca meglio e con chi gioca meglio anche l'utente.
 // In alto i riquadri sulle kill, sotto una tabella con tutte le voci: per ognuna quanto fa il teammate e quanto fa
 // l'utente insieme a lui.
-import { el } from '../dom.js';
+import { el, withCount } from '../dom.js';
 import * as format from '../format.js';
 import { t, tParts } from '../i18n.js';
 import { matrixCard } from '../matrix.js';
 import { PRIOR_MATCHES, rankTeammates } from '../stats.js';
 import { comparison, tile } from '../tiles.js';
+import { STATS } from './columns.js';
 import { damageNote, teammateDamages } from './damage.js';
 
 // count: in quante partite il valore è noto, da mostrare fra parentesi (i danni non si conoscono sempre).
 // I danni solo se attivati nelle Impostazioni.
-const METRICS = [
-  { label: t('Kill'), field: 'kills', show: format.decimal },
-  { label: 'K/D', field: 'killDeath', show: format.ratio },
-  { label: 'KDA', field: 'kda', show: format.ratio },
-  { label: t('Punteggio'), field: 'score', show: format.whole },
-];
-const metricsWithDamage = () => [
-  ...METRICS, ...teammateDamages().map(({ label, field, count }) => ({ label, field, count, show: format.whole })),
-];
+const METRICS = ['kills', 'killDeath', 'kda', 'score'].map((field) => ({ field, ...STATS[field] }));
+const metricsWithDamage = () => [...METRICS, ...teammateDamages()];
 
 // Solo con le ranked: gli RP prima del costo d'ingresso, che dipende dal rank di ognuno e dei teammates non si conosce
 const RANKED_METRIC = { label: 'RP', field: 'rankedPoints', show: format.whole };
@@ -75,8 +69,7 @@ function cell(value, { row, isMe }, { metric: { field, show, count } }, usual) {
   if (!Number.isFinite(value)) return null;
   const mine = isMe ? NaN : row.mine[field];
   return [
-    show(value),
-    count ? el('small', { class: 'count' }, ` (${row[count]})`) : null,
+    ...(count ? withCount(show(value), row[count]) : [show(value)]),
     Number.isFinite(mine) ? el('small', { class: 'mine' }, t('Tu: {value}', { value: show(mine) }), ' ',
       comparison(mine, usual[field], { show, inline: true })) : null,
   ];

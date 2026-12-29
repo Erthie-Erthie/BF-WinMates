@@ -10,7 +10,7 @@ Il cirillico ha la forma del latino: l'OCR lo legge con lettere latine simili.
 """
 from PIL import Image
 
-from .digits import whiteness
+from .digits import percentile, whiteness
 
 HEIGHT = 40             # il riquadro del nome di uno screenshot alto 1440 px; gli altri si portano a questa altezza
 MIN_CONTRAST = 60       # sotto, nel riquadro non c'è scritto nulla (la scheda di chi è uscito dalla partita)
@@ -21,19 +21,10 @@ MIN_FULL_ROWS = 28
 def is_east_asian(image):
     gray = whiteness(image)
     gray = gray.resize((max(1, round(gray.width * HEIGHT / gray.height)), HEIGHT), Image.BICUBIC)
-    background, text = _percentile(gray, 0.5), _percentile(gray, 0.99)
+    background, text = percentile(gray, 0.5), percentile(gray, 0.99)
     if text - background < MIN_CONTRAST:
         return False
     threshold = (background + text) / 2
     pixels = gray.load()
     ink = [sum(pixels[x, y] > threshold for x in range(gray.width)) for y in range(HEIGHT)]
     return sum(count >= max(ink) * FULL_ROW for count in ink) >= MIN_FULL_ROWS
-
-
-def _percentile(gray, fraction):
-    seen, total = 0, gray.width * gray.height
-    for value, count in enumerate(gray.histogram()):
-        seen += count
-        if seen > total * fraction:
-            return value
-    return 255

@@ -1,5 +1,4 @@
 """Cerca nuovi screenshot nella cartella scelta e li trasforma in partite."""
-import copy
 import hashlib
 import re
 import time
@@ -55,16 +54,12 @@ def import_folder(folder, storage, nickname="", on_progress=lambda done, total: 
         path for path in sorted(root.rglob("*"))
         if path.suffix.lower() in IMAGE_TYPES and known.get(str(path)) != expected(path)
     ]
-    linked = storage.file_matches()
-    saved = _Saved(storage.matches(), linked)
+    saved = _Saved(storage.matches(), storage.file_matches())
     names = NameBook(saved.matches, nickname, storage.renames())
     added = 0
     for done, path in enumerate(new_files):
         on_progress(done, len(new_files))
-        # Un file immutato, da rileggere solo per i livelli, resta della sua partita: cercata di nuovo dai dati, se
-        # nel frattempo è stata corretta potrebbe entrare una seconda volta
-        unchanged = known.get(str(path)) == _file_stamp(path)
-        added += _import_file(path, storage, names, saved, nickname, linked.get(str(path)) if unchanged else None)
+        added += _import_file(path, storage, names, saved, nickname)
     return added
 
 
@@ -101,12 +96,10 @@ class _Saved:
                 and (match["id"] in self.new or self.close_in_time(match, time.time(), RECENT_SECONDS)))
 
 
-def _import_file(path, storage, names, saved, nickname, linked=None):
+def _import_file(path, storage, names, saved, nickname):
     stamp = _stamp(path)
-    match_id = linked if linked in saved.ids else _content_id(path)
-    if match_id in saved.ids:        # stesso file spostato o copiato, oppure da rileggere per i livelli
-        if linked == match_id:
-            _reread_levels(path, next(match for match in saved.matches if match["id"] == match_id), storage, names)
+    match_id = _content_id(path)
+    if match_id in saved.ids:        # stesso file spostato o copiato
         storage.save_file(str(path), stamp, match_id)
         return False
     try:
@@ -124,7 +117,7 @@ def _import_file(path, storage, names, saved, nickname, linked=None):
     retaken = None if original else saved.retaken(match, moment)
     original = original or retaken
     if original:
-        before = copy.deepcopy(original)
+        before = dict(original)
         if saved.may_replace(original, moment) and is_better(match, original, nickname):
             better = with_better_reading(original, match)
             original.clear()        # la stessa partita resta nell'elenco
@@ -148,16 +141,6 @@ def _import_file(path, storage, names, saved, nickname, linked=None):
     saved.add_time(match_id, path)
     return True
 
-
-def _reread_levels(path, saved, storage, names):
-    """Corregge i livelli di una partita già salvata rileggendo il suo screenshot."""
-    try:
-        match = read_match(path)
-    except (NotAMatchScreenshot, OSError):
-        return
-    names.apply(match)
-    if _fix_levels(saved, match):
-        storage.save_match(saved)
 
 
 def _fix_levels(saved, read):
@@ -199,14 +182,11 @@ def played_at(path):
     return date, f"{hour:02d}:{modified.minute if same_hour else 0:02d}"
 
 
-def _file_stamp(path):
-    info = path.stat()
-    return f"{info.st_size}-{int(info.st_mtime)}"
-
-
 def _stamp(path):
-    """"livelli": gli screenshot importati prima che i livelli si leggessero bene si rileggono una volta."""
-    return f"{_file_stamp(path)} livelli"
+    """Dimensione e data del file: se cambiano, si rilegge. "livelli" resta da una vecchia rilettura: toglierlo
+    farebbe riesaminare tutti i file già importati."""
+    info = path.stat()
+    return f"{info.st_size}-{int(info.st_mtime)} livelli"
 
 
 def _rejected_stamp(path, nickname):

@@ -43,6 +43,8 @@ export const externalLink = (href, text) => el('a', { href, target: '_blank', re
 
 // Un valore con un dettaglio più piccolo accanto, es. "30%  3 su 10"
 export const withDetail = (value, detail) => [value, el('small', {}, detail)];
+// Un valore con accanto, fra parentesi, il numero di partite o di volte da cui viene
+export const withCount = (value, count) => [value, el('small', { class: 'count' }, ` (${count})`)];
 
 const hasValue = (value) => value !== null && value !== undefined && !Number.isNaN(value);
 const compare = (a, b) => (typeof a === 'string' ? a.localeCompare(b, locale, { numeric: true }) : a - b);
@@ -101,7 +103,8 @@ export function table(columns, rows, {
   draw();
   return el('div', { class: 'scroll' }, el('table', {},
     el('thead', {}, el('tr', {}, headings),
-      pinned ? el('tr', { class: 'pinned' }, columns.map((column) => cell(column, pinned, bests.get(column)))) : null),
+      // La riga fissa non è fra quelle confrontate: niente evidenza del migliore
+      pinned ? el('tr', { class: 'pinned' }, columns.map((column) => cell(column, pinned, NaN))) : null),
     body));
 }
 
@@ -148,3 +151,10 @@ export function attachTooltip(node, title, lines = []) {
   });
   node.addEventListener('blur', hide);
 }
+
+// L'esito di un'azione dopo la quale la pagina si ridisegna: si ricorda per mostrarlo nella scheda ridisegnata, anche
+// dopo la sincronizzazione che segue, ma non a distanza di tempo
+const OUTCOME_MS = 60_000;
+const outcomes = {};
+export const remember = (id, text) => { outcomes[id] = { text, at: Date.now() }; };
+export const remembered = (id) => (outcomes[id] && Date.now() - outcomes[id].at < OUTCOME_MS ? outcomes[id].text : '');

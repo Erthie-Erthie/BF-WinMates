@@ -5,6 +5,7 @@ isolate. Il font del gioco però è sempre lo stesso, quindi basta un confronto
 diretto con i modelli in digit_templates.json (creati da tools/build_digits.py).
 """
 import json
+import operator
 from functools import lru_cache
 from pathlib import Path
 
@@ -70,17 +71,17 @@ def whiteness(image):
 
 def _brightness_range(gray):
     """Livelli di sfondo e testo, ignorando i pochi pixel estremi."""
-    histogram, total = gray.histogram(), gray.width * gray.height
+    return percentile(gray, 0.30), percentile(gray, 0.995)
 
-    def percentile(fraction):
-        seen = 0
-        for value, count in enumerate(histogram):
-            seen += count
-            if seen >= total * fraction:
-                return value
-        return 255
 
-    return percentile(0.30), percentile(0.995)
+def percentile(gray, fraction):
+    """Il livello di grigio sotto cui sta questa parte dei pixel."""
+    seen, total = 0, gray.width * gray.height
+    for value, count in enumerate(gray.histogram()):
+        seen += count
+        if seen >= total * fraction:
+            return value
+    return 255
 
 
 def _components(mask):
@@ -125,7 +126,7 @@ def _normalize(glyph):
 
 
 def distance(glyph, template):
-    return sum(abs(a - b) for a, b in zip(glyph, template)) / (255 * len(glyph))
+    return sum(map(abs, map(operator.sub, glyph, template))) / (255 * len(glyph))
 
 
 @lru_cache(maxsize=1)

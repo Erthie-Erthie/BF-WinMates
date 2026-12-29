@@ -2,11 +2,9 @@ import copy
 import json
 import os
 import re
-import sqlite3
 import tempfile
 import threading
 import unittest
-from contextlib import closing
 from datetime import datetime
 from pathlib import Path
 from unittest.mock import patch
@@ -16,7 +14,7 @@ from urllib.request import urlopen
 from bfstats import damage, official, recorder, sheet_client, sheets
 from bfstats.app import App
 from bfstats.checks import find_issues, small_squad
-from bfstats.columns import COLUMNS, CONFIRMED, Column, MULTIPLAYER_MODES, PLAYER_NUMBERS, RANKED, SQUAD_SIZE, parse_value
+from bfstats.columns import CASUAL, COLUMNS, CONFIRMED, Column, MULTIPLAYER_MODES, PLAYER_NUMBERS, RANKED, SQUAD_SIZE, parse_value
 from bfstats.config import Config
 from bfstats.importer import import_folder, played_at
 from bfstats.names import NameBook, rename, skeleton
@@ -86,6 +84,7 @@ class ChecksTest(unittest.TestCase):
     def test_ranked_is_a_known_quad(self):
         self.assertEqual(messages(make_match(mode="Ranked")), {})
         self.assertIn("Manca il giocatore 4 su 4", messages(make_match(mode="Ranked", squad_kills=9))["p-1"])
+        self.assertEqual(messages(make_match(mode="Casual")), {})
         self.assertIn("Modalità non riconosciuta", messages(make_match(mode="Ranked Royale"))["p-1"][0])
 
     def test_confirmed_match_has_no_issues(self):
@@ -129,27 +128,6 @@ class LevelTest(unittest.TestCase):
         self.assertEqual(messages(make_match(p2_level=1)),
                          {"p-1": ["Livello 1 per il giocatore 2: probabilmente è letto male"]})
         self.assertEqual(messages(make_match(p2_level=1, confirmed="Sì")), {})
-
-    def test_old_levels_are_read_again_from_the_screenshot(self):
-        """Gli screenshot importati prima della correzione si rileggono una volta: cambiano solo i livelli, anche
-        se la partita è stata corretta a mano ed è collegata con un altro id."""
-        with tempfile.TemporaryDirectory() as folder:
-            shots = Path(folder) / "screen"
-            shots.mkdir()
-            path = shots / "1.png"
-            path.write_bytes(b"mio")
-            storage = Storage(Path(folder) / "test.db")
-            storage.save_match(make_match("p-altro", p1_level=1, p2_level=1, squad_damage=9999, p2_name="Corretto"))
-            storage.save_file(str(path), f"{path.stat().st_size}-{int(path.stat().st_mtime)}", "p-altro")
-            with patch("bfstats.importer.read_match",
-                       side_effect=lambda path: make_match(p1_level=300, p2_level=45)) as read:
-                self.assertEqual(import_folder(shots, storage, "Io"), 0)
-                self.assertEqual(import_folder(shots, storage, "Io"), 0)
-                self.assertEqual(read.call_count, 1)
-            [match] = storage.matches()
-        self.assertEqual((match["p1_level"], match["p2_level"]), (300, 45))
-        self.assertEqual((match["squad_damage"], match["p2_name"]), (9999, "Corretto"))
-
 
 class NamesTest(unittest.TestCase):
     def test_lookalike_names_become_the_known_one(self):
@@ -640,8 +618,7 @@ class OfficialTest(unittest.TestCase):
 
 def official_answer(user="42", **modes):
     """La risposta di gametools.network: official_answer(Conquest0={"matches": 3, "kills": 20})."""
-    names = {**recorder.COUNTS, **recorder.PLACINGS, **recorder.CONFIRMED_FIELDS, "damage": "Dmg_Dealt_Total",
-             "vehicle_damage": "Dmg_Dealt_To_Veh_Total"}
+    names = official.NAMES
     return {"playerStats": [{"player": {"nucleusId": user, "platformId": 1}, "categories": [{"catFields": [
         {"name": names[field], "value": float(value),
          "fields": [{"name": "GameMode", "value": mode}, {"name": "Season", "value": "Season5"}]}
@@ -692,21 +669,6 @@ class DamageTest(unittest.TestCase):
         self.assertEqual(damage.fill(self.storage), 1)
         self.assertEqual(self.storage.match("p-1")["p1_damage"], 2500)
 
-    def test_vehicle_damage_is_not_kept(self):
-        """I danni ai veicoli dei totali ufficiali non si usano, e quelli salvati prima si tolgono all'apertura."""
-        before = {"matches": 10, "damage": 20000, "vehicle_damage": 500, "kills": 30, "deaths": 10, "assists": 5}
-        self.read("15:00", **{"42": before})
-        self.read("15:30", **{"42": {**before, "matches": 11, "damage": 22500, "vehicle_damage": 800, "kills": 33}})
-        self.storage.save_match(make_match(mode="Quad", time="15:25"))
-        self.storage.save_match(make_match("p-2", p2_vehicle_damage=300, p2_damage=1000))
-        damage.fill(self.storage)
-        self.assertEqual(self.storage.match("p-1")["p1_damage"], 2500)
-        self.assertTrue(all("vehicle_damage" not in event for event in self.storage.damage_events()))
-        self.storage.save_damage_event({"id": "vecchio", "until": "2026-01-01T10:00", "vehicle_damage": 300})
-        reopened = Storage(self.storage._path)
-        self.assertTrue(all("vehicle_damage" not in key for match in reopened.matches() for key in match))
-        self.assertTrue(all("vehicle_damage" not in event for event in reopened.damage_events()))
-        self.assertEqual(reopened.match("p-2")["p2_damage"], 1000)
 
     def test_two_matches_between_readings_are_not_split(self):
         before = {"matches": 10, "damage": 20000, "kills": 30, "deaths": 10, "assists": 5}
@@ -788,14 +750,6 @@ class DamageTest(unittest.TestCase):
             self.assertEqual(damage.players(self.config, self.storage), {"42": "Io"})
         self.assertFalse(self.storage.accounts()["Amico"]["tracked"])
 
-    def test_accounts_saved_before_the_choice_are_followed(self):
-        with tempfile.TemporaryDirectory() as folder:
-            path = Path(folder) / "old.db"
-            with closing(sqlite3.connect(path)) as db, db:
-                db.execute("CREATE TABLE accounts (name TEXT PRIMARY KEY, ea_id TEXT NOT NULL, "
-                           "user_id TEXT NOT NULL, checked_at TEXT NOT NULL)")
-                db.execute("INSERT INTO accounts VALUES ('Amico', '', '7', '2026-01-01T00:00:00')")
-            self.assertTrue(Storage(path).accounts()["Amico"]["tracked"])
 
     def test_an_account_is_followed_only_while_he_is_a_regular_teammate(self):
         self.storage.save_account("Vecchio", "", "8", "2026-01-01T00:00:00")
@@ -1003,9 +957,10 @@ class RecorderTest(unittest.TestCase):
         self.assertEqual(list(official.MODES.values()), list(SQUAD_SIZE))
         self.assertTrue(all(recorder.mode_label(name) == mode for name, mode in official.MODES.items()))
 
-    def test_the_interface_knows_the_ranked_mode(self):
+    def test_the_interface_knows_the_ranked_and_casual_modes(self):
         script = (Path(__file__).parent.parent / "docs/js/stats.js").read_text(encoding="utf-8")
         self.assertEqual(re.search(r"export const RANKED = '([^']+)'", script)[1], RANKED)
+        self.assertEqual(re.search(r"export const CASUAL = '([^']+)'", script)[1], CASUAL)
 
     def test_a_screenshot_is_taken_out_of_the_sum(self):
         self.play_two_duos()
@@ -1078,9 +1033,12 @@ class RankedTest(unittest.TestCase):
         starts = [season["start"] for season in seasons]
         self.assertEqual(starts, sorted(starts))
         self.assertEqual(len({season["name"] for season in seasons}), len(seasons))
-        for season in seasons:
+        for season, following in zip(seasons, [*seasons[1:], {"start": "9999-12-31"}]):
             with self.subTest(season["name"]):
                 datetime.strptime(season["start"], "%Y-%m-%d")
+                if season.get("end"):       # dopo l'inizio e non oltre l'inizio della stagione successiva
+                    datetime.strptime(season["end"], "%Y-%m-%d")
+                    self.assertTrue(season["start"] < season["end"] <= following["start"])
                 thresholds = [value for rank in season["ranks"] for value in rank["thresholds"]]
                 self.assertTrue(all(len(rank["thresholds"]) == 5 for rank in season["ranks"]))
                 self.assertEqual(thresholds[0], 0)
@@ -1227,7 +1185,7 @@ class ServerTest(unittest.TestCase):
             def state(self):
                 raise RuntimeError("guasto")
 
-        server = create_server(BrokenApp(), Presence(), 0)
+        server = create_server(BrokenApp(), 0)
         self.addCleanup(server.server_close)
         threading.Thread(target=server.serve_forever, daemon=True).start()
         self.addCleanup(server.shutdown)

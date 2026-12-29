@@ -69,7 +69,7 @@ export function captureCard(config, status, folderInput) {
 export function postMatchCard(config, status) {
   return card(t('Post-partita'), t('Dopo ogni screenshot fatto con il tasto rapido, un riquadro sopra il gioco riepiloga la partita rispetto alle medie dei giocatori. In basso si scelgono il grafico e la partita: questa o le due precedenti della stessa modalità.'),
     el('ul', {},
-      el('li', {}, t('Due grafici con danni, kill, assist e K/D di ogni giocatore: la classifica della squadra in ogni statistica e i petali, dove l’arco bianco è la media del giocatore. Passa con il mouse su un valore per vedere la media.')),
+      el('li', {}, t('Due grafici con danni, kill, assist e K/D di ogni giocatore: la classifica della squadra in ogni statistica e i petali, dove l’arco bianco è la media del giocatore e quello arancione, sui teammates, la tua. Passa con il mouse su un valore per vedere la media.')),
       el('li', {}, t('I danni dei singoli giocatori arrivano dai totali ufficiali: compaiono qualche minuto dopo la partita, se il riquadro è ancora aperto.')),
       el('li', {}, t('Se un dato è stato letto male, il pulsante Correggi apre la partita nella pagina del programma.')),
       el('li', {}, t('Resta visibile finché non lo chiudi con la X; se torni a giocare sparisce da solo.')),
@@ -104,13 +104,11 @@ function statusLine({ capture_enabled: enabled, capture_hotkey: key }, { active,
 // La combinazione si sceglie con i pulsanti e l'elenco, non premendola: il browser intercetterebbe Alt, Win e le sue
 // scorciatoie. Un tasto da solo si può premere per sbaglio mentre si gioca
 function hotkeyField(name, value) {
-  const parts = value.split('+');
   const input = el('input', { type: 'hidden', name, value });
   const key = el('select', { 'aria-label': t('Tasto') }, KEY_GROUPS.map(([group, keys]) =>
     el('optgroup', { label: group }, keys.map(([code, label]) => el('option', { value: code }, label)))));
-  key.value = parts.at(-1) in LABELS ? parts.at(-1) : 'F12';
   const modifiers = MODIFIERS.map(([code, label]) => el('button', {
-    type: 'button', 'aria-pressed': String(parts.slice(0, -1).includes(code)),
+    type: 'button', 'data-key': code,
     onclick: ({ currentTarget }) => { currentTarget.setAttribute('aria-pressed', String(currentTarget.getAttribute('aria-pressed') !== 'true')); update(); },
   }, label));
   const warning = el('p', { class: 'note warning', role: 'status' });
@@ -120,8 +118,16 @@ function hotkeyField(name, value) {
     warning.textContent = chosen.length ? ''
       : t('⚠ Un tasto da solo si può premere per sbaglio mentre giochi: meglio una combinazione, per esempio Ctrl + F12.');
   };
+  const show = (combination) => {
+    const parts = combination.split('+');
+    key.value = parts.at(-1) in LABELS ? parts.at(-1) : 'F12';
+    modifiers.forEach((button) => button.setAttribute('aria-pressed', String(parts.slice(0, -1).includes(button.dataset.key))));
+    update();
+  };
   key.addEventListener('change', update);
-  update();
+  // La guida iniziale rimette la combinazione già scelta dopo il cambio della lingua (views/welcome.js)
+  input.addEventListener('input', () => show(input.value));
+  show(value);
   return el('div', { class: 'hotkey' }, el('div', { class: 'toggles' }, modifiers, el('span', {}, '+'), key), input, warning);
 }
 

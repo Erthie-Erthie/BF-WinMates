@@ -104,7 +104,7 @@ async function sheetRows(tab, firstLabel) {
 
 function toValue(key, text) {
   if (!text) return null;
-  return /_name$|^(id|file|map)$/.test(key) || !/^\d+$/.test(text) ? text : Number(text);
+  return /_name$|^(id|file|map)$/.test(key) || !/^-?\d+$/.test(text) ? text : Number(text);      // -30: RP ricevuti
 }
 
 function mostFrequent(matches, key) {

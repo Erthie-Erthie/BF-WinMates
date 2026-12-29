@@ -348,8 +348,6 @@ h2.explained { width: fit-content; }
 .s3 { --mark: var(--s3); }
 .s4 { --mark: var(--s4); }
 .others { --mark: var(--muted-mark); }
-.team-choice { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; }
-.team-choice select { font-weight: 600; max-width: 100%; }
 
 /* Grafici */
 .charts { display: grid; gap: 12px; grid-template-columns: minmax(0, 1fr); }
@@ -642,6 +640,7 @@ dialog.feedback-form { width: min(560px, 96vw); }
 }
 .tour-head { display: flex; align-items: center; gap: 12px; font-size: 13px; font-weight: 600; color: var(--text-2); text-transform: uppercase; letter-spacing: .06em; }
 .tour-head img { width: 44px; height: 44px; margin: 0; }
+.tour-head .languages { margin-left: auto; font-size: 14px; font-weight: 400; text-transform: none; letter-spacing: normal; }
 /* La finestra finale con lo screenshot da fare */
 dialog.welcome { width: min(1000px, 96vw); display: grid; gap: 14px; }
 dialog.welcome:not([open]) { display: none; }

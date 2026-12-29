@@ -5,7 +5,6 @@ import { el } from './dom.js';
 const ICONS = {
   trophy: 'M8 4h8v6a4 4 0 0 1-8 0zM8 5H4c0 4 2 5 4 5M16 5h4c0 4-2 5-4 5M12 14v4M8 20h8',
   podium: 'M3 20v-6h6v6M9 20V8h6v12M15 20v-9h6v9M2 20h20',
-  position: 'M6 21V4M6 5h12l-3 4 3 4H6',
   kills: 'M12 5a7 7 0 1 0 0 14a7 7 0 0 0 0-14M12 2v6M12 16v6M2 12h6M16 12h6',
   ratio: 'M12 3l8 3v6c0 5-4 8-8 9c-4-1-8-4-8-9V6z',
   assists: 'M12 5v14M5 12h14',
@@ -45,7 +44,7 @@ export function tile({ icon: name, label, value, detail, rate, comparison, lead 
 // "▲ testo", verde se "value" è migliore di "usual" e rosso se è peggiore. show: come si scrivono i valori
 // (da format.js); il confronto è fra i valori come appaiono, così 8% e 8% sono uguali. text: senza, la differenza.
 // inline: dentro una frase, fra parentesi
-export function comparison(value, usual, { show, text, lowerIsBetter = false, inline = false }) {
+export function comparison(value, usual, { show, text, inline = false }) {
   const [shown, shownUsual] = show.round ? [show.round(value), show.round(usual)] : [value, usual];
   const difference = shown - shownUsual;
   if (!Number.isFinite(difference)) return null;
@@ -53,6 +52,5 @@ export function comparison(value, usual, { show, text, lowerIsBetter = false, in
     inline ? `(${content})` : content);
   if (Math.abs(difference) < 1e-9) return node('', text ? `= ${text}` : '=');
   text ??= show(Math.abs(difference));
-  const better = difference > 0 !== lowerIsBetter;
-  return node(better ? 'better' : 'worse', `${difference > 0 ? '▲' : '▼'} ${text}`);
+  return node(difference > 0 ? 'better' : 'worse', `${difference > 0 ? '▲' : '▼'} ${text}`);
 }

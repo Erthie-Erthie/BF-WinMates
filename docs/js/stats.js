@@ -86,28 +86,34 @@ export const SCREENSHOT_MODES = Object.keys(SQUAD_SIZE);
 export const RANKED = 'Ranked';
 export const isRanked = ({ mode }) => mode === RANKED;
 
-// Con la Quad si sceglie anche se contare le ranked: 'quad' (solo Quad), 'ranked' (solo ranked) o 'both'
-export const RANKED_CHOICES = ['quad', 'ranked', 'both'];
-const RANKED_BASE = 'Quad';
-export const hasRankedChoice = ({ mode }) => mode === RANKED_BASE;
-// Le modalità da contare per mode e ranked dei filtri
-export function chosenModes({ mode, ranked }) {
-  if (!hasRankedChoice({ mode }) || !ranked || ranked === 'quad') return [mode];
-  return ranked === 'ranked' ? [RANKED] : [RANKED_BASE, RANKED];
-}
-export const modeLabel = (filters) => chosenModes(filters).join(' + ');
-// "Conta anche le altre modalità" vale con le Quad, non con le sole ranked: sarebbero partite di altre modalità
-// contate come ranked
-export const onlyRanked = (filters) => hasRankedChoice(filters) && filters.ranked === 'ranked';
-const countsOtherModes = (filters) => Boolean(filters.otherModes) && !onlyRanked(filters);
+// Le amatoriali: battle royale Quad con più bot (come CASUAL in bfstats/columns.py). Alzerebbero le medie: si guardano
+// solo da sole
+export const CASUAL = 'Casual';
 
-// Le stagioni ranked di docs/ranked-seasons.json, in ordine di inizio. Una stagione finisce quando inizia la
-// successiva (end escluso). Le divisioni vanno dalla più bassa: [{ name: 'Gold II', threshold, shields, cost }]
+// Con la Quad si sceglie quali contare: 'quad' (solo Quad), 'ranked' (solo ranked), 'both' (Quad e ranked) o 'casual'
+const QUAD = 'Quad';
+const QUAD_CHOICES = { quad: [QUAD], ranked: [RANKED], both: [QUAD, RANKED], casual: [CASUAL] };
+export const RANKED_CHOICES = Object.keys(QUAD_CHOICES);
+export const hasRankedChoice = ({ mode, multiplayer }) => mode === QUAD && !multiplayer;
+// Le modalità da contare per mode, ranked e multiplayer (tutte quelle multiplayer insieme) dei filtri
+export function chosenModes(filters) {
+  if (filters.multiplayer) return MULTIPLAYER_MODES;
+  return (hasRankedChoice(filters) && QUAD_CHOICES[filters.ranked]) || [filters.mode];
+}
+export const modeLabel = (filters) => (filters.multiplayer ? 'multiplayer' : chosenModes(filters).join(' + '));
+export const onlyRanked = (filters) => hasRankedChoice(filters) && filters.ranked === 'ranked';
+// "Conta anche le altre modalità" vale con le Quad, non con le sole ranked o amatoriali: sarebbero partite di altre
+// modalità contate come ranked o amatoriali
+export const canCountOtherModes = (filters) => !hasRankedChoice(filters) || !['ranked', 'casual'].includes(filters.ranked);
+const countsOtherModes = (filters) => Boolean(filters.otherModes) && canCountOtherModes(filters);
+
+// Le stagioni ranked di docs/ranked-seasons.json, in ordine di inizio, ognuna con inizio e fine (end escluso; senza,
+// finisce quando inizia la successiva). Le divisioni vanno dalla più bassa: [{ name: 'Gold II', threshold, shields, cost }]
 const ROMAN = ['I', 'II', 'III', 'IV', 'V'];
 const RANKED_SEASONS = SEASON_FILE.seasons.map((season, i, all) => ({
   name: season.name,
   start: season.start,
-  end: all[i + 1]?.start ?? null,
+  end: season.end ?? all[i + 1]?.start ?? null,
   fullValueUpTo: season.fullValueUpTo,
   placements: season.placements,
   bands: season.ranks.map(({ rank, thresholds }) => ({ name: rank, from: thresholds[0] })),
@@ -116,8 +122,8 @@ const RANKED_SEASONS = SEASON_FILE.seasons.map((season, i, all) => ({
   }))),
 }));
 
-// La stagione di un giorno (AAAA-MM-GG); null prima della prima
-export const seasonOf = (date) => (date ? RANKED_SEASONS.findLast(({ start }) => date >= start) ?? null : null);
+// La stagione di un giorno (AAAA-MM-GG); null se quel giorno non è in nessuna stagione
+export const seasonOf = (date) => RANKED_SEASONS.find(({ start, end }) => date >= start && (!end || date < end)) ?? null;
 const divisionIndex = (season, points) => Math.max(0, season.divisions.findLastIndex(({ threshold }) => points >= threshold));
 const divisionOf = (season, points) => season.divisions[divisionIndex(season, points)];
 
@@ -189,7 +195,7 @@ function startingPoints(season, events) {
   return points;
 }
 
-// Senza "mode" restano tutte le modalità; con la Quad "ranked" dice se contare anche, o solo, le ranked; otherModes
+// Senza "mode" restano tutte le modalità; con la Quad "ranked" dice quali Quad contare (RANKED_CHOICES); otherModes
 // aggiunge il multiplayer, i cui screenshot hanno preso il posto delle partite registrate
 export function filterMatches(matches, filters, today = new Date()) {
   const { mode, days } = filters;
@@ -259,7 +265,6 @@ export function summarize(games) {
     matches: countAll(games),
     wins,
     top3,
-    ranked: countAll(ranked),
     winRate: wins / countAll(finished),
     top3Rate: top3 / countAll(ranked),
     placement: average(games.map(({ match }) => match.placement)),
@@ -275,23 +280,40 @@ export function summarize(games) {
     kda: perDeath(sum(of('kills')) + sum(of('assists'))),
     killsPerMinute: perMinute('kills'),
     scorePerMinute: perMinute('score'),
-    bestKills: Math.max(...games.filter((game) => countOf(game) === 1).map(({ player }) => player.kills).filter(isNumber)),
+
     squadKills: average(games.filter(({ match }) => !match.official).map(({ match }) => squadKills(match))),
-    squadDamage: average(games.map(({ match }) => match.squad_damage)),
+  };
+}
+
+// Le medie a partita di uno o più totali ufficiali: [{ matches, wins, top3, kills, deaths, assists, score, ... }].
+// Un dato che manca in tutti i totali resta sconosciuto ("–"), non zero
+export function officialSummary(totals) {
+  const total = (field) => (totals.some((each) => field in each)
+    ? sum(totals.map((each) => each[field])) : NaN);
+  const matches = total('matches') || 0;
+  const perMatch = (field) => total(field) / matches;
+  // Il tempo manca in alcune stagioni: kill e punteggio al minuto contano solo quelle in cui c'è (recorder.mode_totals)
+  const minutes = total('seconds') / 60 || NaN;
+  return {
+    matches, wins: total('wins') || 0, winRate: perMatch('wins'), top3Rate: perMatch('top3'), kills: perMatch('kills'),
+    deaths: perMatch('deaths'), assists: perMatch('assists'), score: perMatch('score'),
+    killDeath: total('kills') / Math.max(1, total('deaths')),
+    killsPerMinute: total('timed_kills') / minutes, scorePerMinute: total('timed_score') / minutes,
   };
 }
 
 // Un riepilogo per ogni giorno in cui si è giocato: [{ date, ...summarize }]
-export function byDay(games) {
+function byDay(games) {
   const days = Map.groupBy(games.filter(({ match }) => match.date), ({ match }) => match.date);
   return [...days].map(([date, played]) => ({ date, ...summarize(played) }))
     .sort((a, b) => a.date.localeCompare(b.date));
 }
 
-// Come byDay, con in `sofar` i numeri di tutte le partite fino a quel giorno compreso
-export function byDayRunning(games) {
+// Come byDay per gli ultimi `last` giorni di gioco, con in `sofar` i numeri di tutte le partite fino a quel giorno compreso
+export function byDayRunning(games, last) {
   const dated = games.filter(({ match }) => match.date);
-  return byDay(dated).map((day) => ({ ...day, sofar: summarize(dated.filter(({ match }) => match.date <= day.date)) }));
+  return byDay(dated).slice(-last)
+    .map((day) => ({ ...day, sofar: summarize(dated.filter(({ match }) => match.date <= day.date)) }));
 }
 
 // La crescita del livello: la prima partita, poi l'ultima di ogni giorno. [{ date, time, level, gained }]

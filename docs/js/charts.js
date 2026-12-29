@@ -3,6 +3,7 @@ import { attachTooltip, card, el, table } from './dom.js';
 import { t } from './i18n.js';
 import { icon } from './tiles.js';
 
+export const LAST_DAYS = 30;    // i giorni di gioco nei grafici con un valore per giorno
 const HEIGHT = 230;
 const MARGIN = { top: 22, right: 8, bottom: 28, left: 48 };
 const REFERENCE_SPACE = 56;     // a destra, per nome e valore della linea di riferimento
