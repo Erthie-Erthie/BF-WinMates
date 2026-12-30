@@ -43,7 +43,7 @@ _YOU = re.compile(r"\b(YOU|TU)\b")
 # Il titolo delle ranked: supposto, finché non si vede uno screenshot ("Ranked Battle Royale" nelle pagine di EA;
 # CLASSIFICATA è un'ipotesi per il gioco in italiano)
 _RANKED_TITLE = re.compile(r"\b(RANKED|CLASSIFICAT[AE])\b")
-# Le Quad amatoriali: "AMATORIALE BATTLE ROYALE QUAD", visto in uno screenshot; "Casual Battle Royale" nelle pagine di EA
+# Le Quad amatoriali: "AMATORIALE BATTLE ROYALE QUAD" e "CASUAL BATTLE ROYALE QUADS", visti negli screenshot
 _CASUAL_WORDS = ("AMATORIALE", "CASUAL")
 
 
@@ -326,18 +326,26 @@ def _read_name(screen, region):
     """Il nome in lettere latine, su una riga sola. Sullo sfondo chiaro di alcuni stemmi l'OCR lo spezza (un nick con
     il trattino basso diventava due pezzi): allora si riprova tenendo solo il bianco del testo, come per la testata, e
     poi con più margine (WIDE_PADDING) e infine con una soglia netta (_NAME_THRESHOLDS).
-    Accanto allo stemma chiaro l'OCR perde la prima lettera ("ilvestro84" per Silvestro84), che la lettura del solo
-    bianco trova: se questa contiene la lettura normale e qualcosa in più, è la più completa.
+    Sullo stemma chiaro l'OCR perde anche la prima lettera ("ilvestro84" per Silvestro84) o diverse in mezzo, che la
+    lettura del solo bianco trova: se questa completa la lettura normale (_completes), si tiene.
     Infine o, O, 0, 1, l e I si decidono dalla forma (glyphs.py): l'OCR le scambia, il font del gioco no."""
     lines = screen.lines(region)
     if len(lines) != 1:
         attempts = ([{"white_above": white_above} for white_above in WHITE_LEVELS[1:]] + [{"padding": WIDE_PADDING}]
                     + [{"threshold": threshold} for threshold in _NAME_THRESHOLDS])
         lines = next((read for options in attempts if len(read := screen.lines(region, **options)) == 1), lines)
-    elif len(whiter := screen.lines(region, WHITE_LEVELS[1])) == 1 and lines[0] in whiter[0]:
+    elif len(whiter := screen.lines(region, WHITE_LEVELS[1])) == 1 and _completes(whiter[0], lines[0]):
         lines = whiter
     name = " ".join(lines).translate(_DASHES)
     return screen.lookalikes(region, name) if name else None
+
+
+def _completes(whiter, usual):
+    """Se whiter ha tutte le lettere di usual, nello stesso ordine, e almeno una in più. Gli spazi non contano: stanno
+    al posto delle lettere perse ("il est o8" per Silvestro84)."""
+    letters, found = usual.replace(" ", ""), whiter.replace(" ", "")
+    rest = iter(found)
+    return len(found) > len(letters) and all(letter in rest for letter in letters)
 
 
 # L'OCR allunga il trattino dei nick ("Nome—X"): nei nomi dei giocatori c'è sempre quello normale

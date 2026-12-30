@@ -10,7 +10,8 @@ from bfstats.names import skeleton
 from bfstats.reading import layout
 from bfstats.reading.digits import GLYPH_HEIGHT, GLYPH_WIDTH, _templates, read_number
 from bfstats.reading.glyphs import exact_lookalikes
-from bfstats.reading.reader import NotAMatchScreenshot, _battle_royale, _read_duration, _read_name, read_match
+from bfstats.reading.reader import (
+    NotAMatchScreenshot, _battle_royale, _completes, _read_duration, _read_name, read_match)
 from bfstats.reading.text import best_other_script
 from tests.local_data import load_verified
 
@@ -222,6 +223,14 @@ class NameTest(unittest.TestCase):
                 return name
 
         self.assertEqual(_read_name(Screen(), None), "Nome-X")
+
+    def test_the_reading_that_finds_the_lost_letters(self):
+        """Nomi inventati, con gli errori visti su uno stemma chiaro: manca la prima lettera o diverse in mezzo."""
+        for usual in ("ilvestro84", "il est o8", "ilv s"):
+            self.assertTrue(_completes("Silvestro84", usual), usual)
+        # Una lettera diversa, le stesse lettere o qualcuna in meno: resta la lettura normale
+        for whiter, usual in (("SilvestroHlJN", "SilvestroHUN"), ("Silvestro84", "Silvestro 84"), ("ilvestro84", "Silvestro84")):
+            self.assertFalse(_completes(whiter, usual), usual)
 
     def test_lookalikes_by_shape(self):
         """Disegnate con le misure del font a 1440p: O alta, o bassa, 0 con la barra, 1 con il trattino, l un'asta."""
