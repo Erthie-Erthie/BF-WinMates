@@ -54,7 +54,8 @@ const chosenSorts = new Map();
 
 // columns: [{ label, get: (riga) => valore usato per ordinare, show?: (valore, riga) => cosa mostrare,
 //   text?: true, best?: 'max' | 'min' (evidenzia il migliore),
-//   cellClass?: (riga) => classe }]
+//   cellClass?: (riga) => classe,
+//   bands?: true (sfondo alternato a ogni cambio di valore, nell'ordine iniziale o ordinando per questa colonna) }]
 // options: { id, onRowClick, pinned: riga che resta sempre in vista sotto le intestazioni,
 //   selected: riga evidenziata, poi lo diventa quella cliccata, canClick: (riga) => se si può cliccare }
 export function table(columns, rows, {
@@ -83,9 +84,15 @@ export function table(columns, rows, {
       else heading.removeAttribute('aria-sort');
     });
     const sorted = column ? sortRows(rows, column, sort.descending) : rows;
-    body.replaceChildren(...sorted.map((row) => {
+    // Con un altro ordinamento i valori uguali non sono più vicini: niente sfondo alternato
+    const banded = columns.find(({ bands }) => bands);
+    const striped = banded && (!column || column === banded);
+    let band = false;
+    body.replaceChildren(...sorted.map((row, i) => {
+      if (striped && i && banded.get(row) !== banded.get(sorted[i - 1])) band = !band;
       const line = el('tr', onRowClick && canClick(row) ? clickable(() => choose(row, line)) : {},
         columns.map((each) => cell(each, row, bests.get(each))));
+      if (band) line.classList.add('band');
       if (row === selected) line.setAttribute('aria-current', 'true');
       return line;
     }));

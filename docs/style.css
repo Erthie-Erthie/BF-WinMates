@@ -454,6 +454,7 @@ tbody tr:last-child td { border-bottom: 0; }
 .pinned td { background: color-mix(in srgb, var(--brand) 12%, var(--surface)); border-bottom: 3px solid var(--brand); font-weight: 600; }
 tbody tr.clickable { cursor: pointer; }
 td { transition: background-color 120ms; }
+tbody tr.band td { background: color-mix(in srgb, var(--page) 75%, var(--surface)); }
 tbody tr:hover td { background: var(--raised); }
 tbody tr[aria-current] td { background: color-mix(in srgb, var(--brand) 12%, var(--surface)); }
 tbody tr[aria-current] td:first-child { box-shadow: inset 4px 0 0 var(--brand); }

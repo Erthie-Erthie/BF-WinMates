@@ -222,7 +222,8 @@ export function matchList({
     ? t('Dalla più recente. Clicca un’intestazione per ordinare. Le partite senza screenshot vengono dai totali ufficiali: si conoscono solo i tuoi dati, e quelle giocate fra due letture restano insieme.')
     : t('Dalla più recente. Clicca un’intestazione per ordinare, una riga per vedere lo screenshot e correggere i dati. Le partite senza screenshot vengono dai totali ufficiali: si conoscono solo i tuoi dati, e quelle giocate fra due letture restano insieme.'),
   table([
-    { label: t('Data'), text: true, get: dayOf, show: (_, match) => playedOn(match) },
+    // Lo sfondo cambia a ogni giorno, per riconoscere a colpo d'occhio le partite della stessa giornata
+    { label: t('Data'), text: true, bands: true, get: dayOf, show: (_, match) => playedOn(match) },
     column('time', t('Ora'), format.hour, { text: true }),
     ...(new Set(rows.map(({ mode }) => mode)).size > 1 ? [column('mode', t('Modalità'), (value) => value, { text: true })] : []),
     {
